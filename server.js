@@ -1,5 +1,5 @@
 "use strict";
-// BV Forge - authoritative server with Admin Panel, Moderation & QoL.
+// BV Forge server
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -1057,7 +1057,7 @@ const handlers = {
   admin_gift_drop(u, msg) {
     if (!u.isAdmin) return;
     const gold = Math.max(0, int(msg.gold, 0, 100000)), gems = Math.max(0, int(msg.gems, 0, 10000)), iron = Math.max(0, int(msg.iron, 0, 10000)), tokens = Math.max(0, int(msg.tokens, 0, 10000));
-    const label = clean(msg.label, 60) || "BV Forge Gift Drop";
+    const label = clean(msg.label, 60) || "Gift drop";
     if (!gold && !gems && !iron && !tokens) return toast(u.id, "Set at least one resource amount for the drop.");
     let countUsers = 0;
     for (const target of Object.values(db.users)) {
@@ -1109,6 +1109,10 @@ function authenticate(ws, msg, ip) {
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health") return res.end("ok");
+  if (req.url === "/manifest.json") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    return res.end(JSON.stringify({ name: "BV Forge", short_name: "BV Forge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
+  }
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
