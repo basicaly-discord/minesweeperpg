@@ -1,6 +1,6 @@
 {
-  "name": "minesweeper-online-rpg",
-  "version": "12.0.0",
+  "name": "bv-forge",
+  "version": "12.1.0",
   "private": true,
   "main": "server.js",
   "scripts": { "start": "node server.js" },

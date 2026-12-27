@@ -1,5 +1,5 @@
 "use strict";
-// Minesweeper Online RPG v12 - authoritative server with Admin Panel & Moderation.
+// BV Forge - authoritative server with Admin Panel, Moderation & QoL.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -22,8 +22,14 @@ const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 /* ---------------- storage ---------------- */
 const db = { users: {}, clubs: {}, modLog: [] };
 const dirty = { users: new Set(), clubs: new Set() };
-const touch = (u) => dirty.users.add(u.id);
-const touchClub = (c) => dirty.clubs.add(c.id);
+let flushTimer = null;
+const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
+const touchClub = (c) => { dirty.clubs.add(c.id); scheduleFlush(); };
+
+function scheduleFlush() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => { flushTimer = null; flush(); }, 4000);
+}
 
 async function redis(cmd) {
   const res = await fetch(REDIS_URL, {
@@ -239,29 +245,23 @@ ach("win25",    "Getting Good",   "Win 25 games",           (u) => u.won, 25, 3,
 ach("win100",   "Century",        "Win 100 games",          (u) => u.won, 100, 8,        { type: "boardStyle", id: "checker", label: "Checker Grid board" });
 ach("win500",   "Veteran",        "Win 500 games",          (u) => u.won, 500, 20,       { type: "textFont", id: "slab", label: "Slab Display name font" });
 ach("win2000",  "Unstoppable",    "Win 2000 games",         (u) => u.won, 2000, 60,      { type: "textFont", id: "smallcaps", label: "Small Caps name font" });
-
 ach("duel1",    "First Blood",    "Win 1 duel",             (u) => u.duelsWon, 1, 2,     { type: "numColor", id: "contrast", label: "High Contrast numbers" });
 ach("duel10",   "Duelist",        "Win 10 duels",           (u) => u.duelsWon, 10, 5,    { type: "boardStyle", id: "rounded", label: "Soft Tiles board" });
 ach("duel50",   "Gladiator",      "Win 50 duels",           (u) => u.duelsWon, 50, 15,   { type: "numFont", id: "condensed", label: "Condensed numbers" });
 ach("duel250",  "Arena King",     "Win 250 duels",          (u) => u.duelsWon, 250, 50,  { type: "numColor", id: "warm", label: "Amber & Rust numbers" });
-
 ach("streak3",  "Warm Up",        "Win 3 in a row",         (u) => u.bestStreak, 3, 2,   { type: "numColor", id: "muted", label: "Muted Earth numbers" });
 ach("streak10", "On Fire",        "Win 10 in a row",        (u) => u.bestStreak, 10, 8,  { type: "numFont", id: "serif", label: "Classic Serif numbers" });
 ach("streak25", "Untouchable",    "Win 25 in a row",        (u) => u.bestStreak, 25, 25, { type: "numColor", id: "mono", label: "Monochrome numbers" });
-
 ach("floor5",   "Delver",         "Clear dungeon floor 5",  (u) => u.deepest, 5, 3,      { type: "boardStyle", id: "slate", label: "Tactile Slate board" });
 ach("floor10",  "Spelunker",      "Clear dungeon floor 10", (u) => u.deepest, 10, 8,     { type: "numColor", id: "ocean", label: "Cobalt & Teal numbers" });
 ach("floor20",  "Abyss Walker",   "Clear dungeon floor 20", (u) => u.deepest, 20, 25,    { type: "boardStyle", id: "blueprint", label: "Blueprint board" });
 ach("floor30",  "Core Breaker",   "Clear dungeon floor 30", (u) => u.deepest, 30, 60,    { type: "textFont", id: "condensed", label: "Condensed Pro name font" });
-
 ach("cells1000",   "Digger",      "Open 1,000 squares",     (u) => u.cellsTotal, 1000, 2,   { type: "numFont", id: "rounded", label: "Soft Round numbers" });
 ach("cells25000",  "Excavator",   "Open 25,000 squares",    (u) => u.cellsTotal, 25000, 10, { type: "textFont", id: "mono", label: "Typewriter name font" });
 ach("cells250000", "Earth Mover", "Open 250,000 squares",   (u) => u.cellsTotal, 250000, 50);
-
 ach("lvl10",    "Level 10",       "Reach level 10",         (u) => u.level, 10, 5,       { type: "textFont", id: "serif", label: "Editorial Serif name font" });
 ach("lvl25",    "Level 25",       "Reach level 25",         (u) => u.level, 25, 15,      { type: "numFont", id: "terminal", label: "System Code numbers" });
 ach("lvl50",    "Level 50",       "Reach level 50",         (u) => u.level, 50, 40);
-
 ach("speed1",   "Quick Fingers",  "Win a board at 1 3BV/s", (u) => u.bestBvs, 1, 3);
 ach("speed3",   "Lightning",      "Win a board at 3 3BV/s", (u) => u.bestBvs, 3, 20);
 ach("gear10",   "Well Equipped",  "Own 10 gear levels",     gearScore, 10, 8);
@@ -288,9 +288,7 @@ function checkTrophies(u) {
   let gained = [];
   for (const t of TROPHIES) {
     if (!u.trophies.includes(t.id) && t.check(u)) {
-      u.trophies.push(t.id);
-      gained.push(t.name);
-      touch(u);
+      u.trophies.push(t.id); gained.push(t.name); touch(u);
       toast(u.id, `Trophy Earned: ${t.name}`);
     }
   }
@@ -320,9 +318,7 @@ function unlockedCosmetics(u) {
 function award(u) {
   for (const a of ACH) {
     if (u.ach.includes(a.id) || a.val(u) < a.goal) continue;
-    u.ach.push(a.id);
-    u.gems += a.gems;
-    touch(u);
+    u.ach.push(a.id); u.gems += a.gems; touch(u);
     const extra = a.reward ? ` | Unlocked: ${a.reward.label}` : "";
     toast(u.id, `Achievement: ${a.name} (+${a.gems} gems${extra})`);
   }
@@ -362,7 +358,7 @@ function newUser(name, pass) {
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
-    radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "SysOp" : "", club: "",
+    radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "ForgeMaster" : "", club: "",
     isAdmin, textFont: isAdmin ? "neon" : "default",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
     played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
@@ -376,15 +372,9 @@ function refresh(u) {
   if (u.season === s.id) return null;
   const tier = rankIndex(u.peak);
   const reward = u.played ? { gold: 100 * (tier + 1), gems: 2 * tier } : { gold: 0, gems: 0 };
-  u.gold += reward.gold + u.tokens * 5;
-  u.gems += reward.gems;
-  u.tokens = 0;
-  u.elo = Math.round(1000 + (u.elo - 1000) / 2);
-  u.peak = u.elo;
-  u.seasonBest = {};
-  u.seasonDeepest = 0;
-  u.season = s.id;
-  touch(u);
+  u.gold += reward.gold + u.tokens * 5; u.gems += reward.gems; u.tokens = 0;
+  u.elo = Math.round(1000 + (u.elo - 1000) / 2); u.peak = u.elo;
+  u.seasonBest = {}; u.seasonDeepest = 0; u.season = s.id; touch(u);
   return reward.gold ? `New season! Last season's ${RANKS[tier][1]} reward: ${reward.gold} gold, ${reward.gems} gems.` : null;
 }
 
@@ -402,18 +392,13 @@ function count(u, stat, n = 1) {
 }
 function addXP(u, n) {
   u.xp += Math.round(n * (1 + 0.1 * u.gear.amulet));
-  while (u.xp >= u.level * 100) {
-    u.xp -= u.level * 100;
-    u.level++;
-    u.gems++;
-  }
+  while (u.xp >= u.level * 100) { u.xp -= u.level * 100; u.level++; u.gems++; }
 }
 function clubPoints(u, n) {
   const c = db.clubs[u.club];
   if (!c) return;
   if (c.season !== season().id) Object.assign(c, { season: season().id, points: 0 });
-  c.points += n;
-  touchClub(c);
+  c.points += n; touchClub(c);
 }
 
 /* ---------------- board ---------------- */
@@ -450,8 +435,7 @@ function solvable(b, w, h, start) {
     while (stack.length) {
       const c = stack.pop();
       if (open[c] || b.mine[c]) continue;
-      open[c] = 1;
-      left--;
+      open[c] = 1; left--;
       if (!b.num[c]) stack.push(...neighbors(c, w, h));
     }
   };
@@ -506,8 +490,7 @@ function threeBV(b, w, h) {
   for (let i = 0; i < w * h; i++) {
     if (seen[i] || b.mine[i] || b.num[i]) continue;
     score++;
-    const stack = [i];
-    seen[i] = 1;
+    const stack = [i]; seen[i] = 1;
     while (stack.length) {
       const c = stack.pop();
       if (b.num[c]) continue;
@@ -543,8 +526,7 @@ const makeGame = (kind, mode, w, h, m) => ({
 function ensureBoard(g, start) {
   if (g.board) return;
   g.board = generate(g.w, g.h, g.m, start);
-  g.started = Date.now();
-  g.status = "playing";
+  g.started = Date.now(); g.status = "playing";
 }
 
 function openCells(g, list) {
@@ -554,8 +536,7 @@ function openCells(g, list) {
     const i = stack.pop();
     if (g.open.has(i) || g.flags.has(i)) continue;
     if (g.board.mine[i]) { hit = i; continue; }
-    g.open.add(i);
-    g.fresh.push(i);
+    g.open.add(i); g.fresh.push(i);
     if (!g.board.num[i]) stack.push(...neighbors(i, g.w, g.h));
   }
   return hit;
@@ -583,6 +564,7 @@ const broadcast = (msg) => { for (const id of sockets.keys()) send(id, msg); };
 
 function logMod(admin, action, targetName, detail) {
   db.modLog = [{ ts: Date.now(), admin: admin.name, action, target: targetName, detail }, ...db.modLog.slice(0, 99)];
+  scheduleFlush();
 }
 
 function adminUsersList() {
@@ -596,13 +578,7 @@ function adminUsersList() {
 
 function sendAdminState(u) {
   if (!u.isAdmin) return;
-  send(u.id, {
-    t: "admin_state",
-    users: adminUsersList(),
-    modLog: db.modLog.slice(0, 50),
-    duelsLocked,
-    textFonts: Object.keys(TEXT_FONTS),
-  });
+  send(u.id, { t: "admin_state", users: adminUsersList(), modLog: db.modLog.slice(0, 50), duelsLocked, textFonts: Object.keys(TEXT_FONTS) });
 }
 
 function profile(u) {
@@ -613,44 +589,22 @@ function profile(u) {
   });
   const club = db.clubs[u.club];
   const unl = unlockedCosmetics(u);
-  const freeThemes = Object.entries(THEMES)
-    .filter(([, t]) => !t[10])
-    .map(([id, t]) => ({ id, name: t[0], colors: t.slice(1, 10) }));
+  const freeThemes = Object.entries(THEMES).filter(([, t]) => !t[10]).map(([id, t]) => ({ id, name: t[0], colors: t.slice(1, 10) }));
   const { salt, hash, tokenHash, counters, claimed, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
-    achievements: ACH.map((a) => ({
-      id: a.id, name: a.name, text: a.text, gems: a.gems,
-      have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id),
-      reward: a.reward,
-    })),
-    trophies: TROPHIES.map((t) => ({
-      id: t.id, tier: t.tier, name: t.name, desc: t.desc, done: u.trophies.includes(t.id),
-    })),
-    cosmetics: {
-      boardStyle: BOARD_STYLES,
-      numFont: NUM_FONTS,
-      numColor: NUM_COLORS,
-      textFont: TEXT_FONTS,
-    },
-    unlocked: {
-      boardStyle: [...unl.boardStyle],
-      numFont: [...unl.numFont],
-      numColor: [...unl.numColor],
-      textFont: [...unl.textFont],
-    },
-    avatars: AVATARS,
-    countries: COUNTRIES,
-    freeThemes,
+    achievements: ACH.map((a) => ({ id: a.id, name: a.name, text: a.text, gems: a.gems, have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id), reward: a.reward })),
+    trophies: TROPHIES.map((t) => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc, done: u.trophies.includes(t.id) })),
+    cosmetics: { boardStyle: BOARD_STYLES, numFont: NUM_FONTS, numColor: NUM_COLORS, textFont: TEXT_FONTS },
+    unlocked: { boardStyle: [...unl.boardStyle], numFont: [...unl.numFont], numColor: [...unl.numColor], textFont: [...unl.textFont] },
+    avatars: AVATARS, countries: COUNTRIES, freeThemes,
     colors: (THEMES[u.theme] || THEMES.classic).slice(1, 10),
     night: NIGHT.has(u.theme),
     canClaimDaily: u.loginDay !== dayId(),
     dailyPlayed: u.dailyDone === dayId(),
     me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
-    season: s,
-    quests,
-    craft: CRAFT,
+    season: s, quests, craft: CRAFT,
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -679,23 +633,15 @@ const sendGame = (uid, partial) => {
   if (g) send(uid, view(g, g.kind === "dungeon" ? runs.get(uid) : null, partial));
 };
 
-/* ---------------- dungeon (roguelike) ---------------- */
+/* ---------------- dungeon ---------------- */
 const RELICS = {
-  heart: "Heart Container: +1 heart now",
-  greed: "Greed Idol: +50% dungeon gold",
-  scout: "Scout's Map: one free square opens on each floor",
-  calm: "Calm Charm: 10% fewer mines",
-  medic: "Field Medic: heal 1 heart every 3rd floor",
-  satchel: "Satchel: +1 Radar Charm now",
-  sage: "Sage's Tome: +50% dungeon XP",
-  miner: "Ore Cart: +2 iron per floor",
-  aegis: "Aegis: +2 Shield Charms now",
-  prism: "Gem Prism: +1 gem every 2nd floor",
+  heart: "Heart Container: +1 heart now", greed: "Greed Idol: +50% dungeon gold", scout: "Scout's Map: one free square opens on each floor",
+  calm: "Calm Charm: 10% fewer mines", medic: "Field Medic: heal 1 heart every 3rd floor", satchel: "Satchel: +1 Radar Charm now",
+  sage: "Sage's Tome: +50% dungeon XP", miner: "Ore Cart: +2 iron per floor", aegis: "Aegis: +2 Shield Charms now", prism: "Gem Prism: +1 gem every 2nd floor",
 };
 
 function floorGame(run) {
-  const f = run.floor;
-  const w = Math.min(8 + f, 24), h = Math.min(8 + Math.floor(f * 0.6), 16);
+  const f = run.floor, w = Math.min(8 + f, 24), h = Math.min(8 + Math.floor(f * 0.6), 16);
   let m = Math.floor(w * h * Math.min(0.11 + f * 0.008 + (f % 5 === 0 ? 0.02 : 0), 0.22));
   if (run.relics.includes("calm")) m = Math.floor(m * 0.9);
   return makeGame("dungeon", "dungeon", w, h, m);
@@ -710,8 +656,7 @@ function safeHidden(g) {
 function freeOpening(u, run) {
   if (!run.relics.includes("scout") && !chance(20 * u.gear.lantern)) return;
   const g = run.game, start = crypto.randomInt(g.w * g.h);
-  ensureBoard(g, start);
-  openCells(g, [start]);
+  ensureBoard(g, start); openCells(g, [start]);
 }
 
 function endRun(u, run) {
@@ -723,8 +668,7 @@ function endRun(u, run) {
 }
 
 function floorCleared(u, run) {
-  const g = run.game;
-  const boss = run.floor % 5 === 0;
+  const g = run.game, boss = run.floor % 5 === 0;
   const gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * (boss ? 2 : 1)));
   const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
   let gems = 0;
@@ -733,58 +677,38 @@ function floorCleared(u, run) {
   const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1));
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp); count(u, "floors"); clubPoints(u, 1);
-  u.deepest = Math.max(u.deepest, run.floor);
-  u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
+  u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
   const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
-  const trophies = checkTrophies(u);
-  award(u);
+  const trophies = checkTrophies(u); award(u);
   run.choices = [];
   while (run.choices.length < 3 && pool.length) {
     const k = pool.splice(crypto.randomInt(pool.length), 1)[0];
     run.choices.push({ id: k, text: RELICS[k] });
   }
-  const time = Math.max(0.01, (Date.now() - g.started) / 1000);
-  const bv = threeBV(g.board, g.w, g.h);
-  const zini = estimateZiNi(g.board, g.w, g.h, bv);
-  const clicks = Math.max(1, g.clicks);
+  const time = Math.max(0.01, (Date.now() - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv), clicks = Math.max(1, g.clicks);
   send(u.id, {
-    t: "win_popup",
-    mode: `Dungeon Floor ${run.floor}${boss ? " (Boss)" : ""}`,
-    time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
+    t: "win_popup", mode: `Dungeon Floor ${run.floor}${boss ? " (Boss)" : ""}`, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
     eff: Math.min(100, Math.round((bv / clicks) * 100)), clicks, cps: +(clicks / time).toFixed(2),
-    gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak,
-    pb: false, assisted: g.assisted, runLoot: run.loot, trophies,
+    gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: g.assisted, runLoot: run.loot, trophies,
   });
 }
 
 /* ---------------- moves ---------------- */
-function streak(u, won) {
-  u.streak = won ? u.streak + 1 : 0;
-  u.bestStreak = Math.max(u.bestStreak, u.streak);
-}
+function streak(u, won) { u.streak = won ? u.streak + 1 : 0; u.bestStreak = Math.max(u.bestStreak, u.streak); }
 
 function finishSolo(u, g, won) {
-  g.status = won ? "won" : "lost";
-  g.ended = Date.now();
-  u.played++;
-  const daily = g.kind === "daily";
-  const mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
+  g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
+  const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
   if (mode && !g.assisted) streak(u, won);
   if (won) {
-    const time = Math.max(0.01, (g.ended - g.started) / 1000);
-    const bv = threeBV(g.board, g.w, g.h);
-    const zini = estimateZiNi(g.board, g.w, g.h, bv);
-    const speed = +(bv / time).toFixed(2);
-    const clicks = Math.max(1, g.clicks);
-    const cps = +(clicks / time).toFixed(2);
-    const eff = Math.min(100, Math.round((bv / clicks) * 100));
+    const time = Math.max(0.01, (g.ended - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv);
+    const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.min(100, Math.round((bv / clicks) * 100));
     u.won++;
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false;
     if (mode) {
       gold = goldFor(u, mode.gold); iron = mode.iron + u.gear.gloves; xp = mode.xp;
-      u.gold += gold; u.iron += iron; addXP(u, xp);
-      count(u, "wins");
+      u.gold += gold; u.iron += iron; addXP(u, xp); count(u, "wins");
       if (g.mode !== "beginner") count(u, "hardWins");
       clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
       if (!g.assisted) {
@@ -798,27 +722,21 @@ function finishSolo(u, g, won) {
     }
     const trophies = checkTrophies(u);
     send(u.id, {
-      t: "win_popup",
-      mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)),
-      time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps,
-      gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak,
-      pb, assisted: g.assisted, trophies,
+      t: "win_popup", mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps,
+      gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, trophies,
     });
   }
-  award(u);
-  touch(u);
+  award(u); touch(u);
 }
 
 let dailyCache = null;
 function dailyBoard() {
   if (dailyCache?.id === dayId()) return dailyCache;
-  const id = dayId(), w = 16, h = 16, m = 40, start = 8 * w + 8;
-  const safe = new Set([start, ...neighbors(start, w, h)]);
+  const id = dayId(), w = 16, h = 16, m = 40, start = 8 * w + 8, safe = new Set([start, ...neighbors(start, w, h)]);
   let board, n = 0;
   const rand = (max) => crypto.createHmac("sha256", REDIS_TOKEN || "local").update(`${id}:${n++}`).digest().readUInt32BE(0) % max;
   for (let tries = 0; tries < 60; tries++) {
-    const pool = [...Array(w * h).keys()].filter((i) => !safe.has(i));
-    const mine = new Uint8Array(w * h);
+    const pool = [...Array(w * h).keys()].filter((i) => !safe.has(i)), mine = new Uint8Array(w * h);
     for (let k = 0; k < m; k++) mine[pool.splice(rand(pool.length), 1)[0]] = 1;
     const num = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) num[i] = neighbors(i, w, h).reduce((a, c) => a + mine[c], 0);
@@ -836,19 +754,14 @@ function applyMove(u, g, type, i) {
   if (run && run.choices.length) return;
 
   if (type === "flag") {
-    if (!g.open.has(i) && !g.boom.includes(i)) {
-      g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i);
-      g.clicks++; g.rightClicks++;
-    }
+    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; }
     return;
   }
   g.fresh = [];
   let targets;
   if (type === "reveal") {
     if (g.flags.has(i) || g.open.has(i)) return;
-    ensureBoard(g, i);
-    g.clicks++; g.leftClicks++;
-    targets = [i];
+    ensureBoard(g, i); g.clicks++; g.leftClicks++; targets = [i];
   } else {
     if (!g.board || !g.open.has(i)) return;
     const around = neighbors(i, g.w, g.h);
@@ -857,10 +770,7 @@ function applyMove(u, g, type, i) {
     if (!targets.length) return;
     g.clicks++; g.chords++;
   }
-
-  const before = g.open.size;
-  const hit = openCells(g, targets);
-  const opened = g.open.size - before;
+  const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
   if (opened && g.mode !== "custom") { count(u, "cells", opened); u.cellsTotal += opened; }
 
   if (hit >= 0) {
@@ -870,12 +780,10 @@ function applyMove(u, g, type, i) {
       if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
       else if (u.shield > 0) { u.shield--; toast(u.id, "Shield Charm absorbed the blast."); }
       else run.hearts--;
-      g.flags.add(hit);
-      touch(u);
+      g.flags.add(hit); touch(u);
       if (run.hearts <= 0) { g.status = "lost"; endRun(u, run); }
       else if (cleared(g)) { g.status = "won"; floorCleared(u, run); }
-      send(u.id, view(g, run));
-      return sendMe(u);
+      send(u.id, view(g, run)); return sendMe(u);
     }
     finishSolo(u, g, false);
   } else if (cleared(g)) {
@@ -889,52 +797,33 @@ function applyMove(u, g, type, i) {
 }
 
 /* ---------------- duels ---------------- */
-function leaveLobby(uid) {
-  queue = queue.filter((q) => q.uid !== uid);
-  for (const [name, r] of rooms) if (r.host === uid) rooms.delete(name);
-}
-
+function leaveLobby(uid) { queue = queue.filter((q) => q.uid !== uid); for (const [name, r] of rooms) if (r.host === uid) rooms.delete(name); }
 function startDuel(a, b, mode) {
   leaveLobby(a); leaveLobby(b);
-  const { w, h, m } = MODES[mode];
-  const start = Math.floor(h / 2) * w + Math.floor(w / 2);
-  const board = generate(w, h, m, start);
-  const startsAt = Date.now() + 3000;
+  const { w, h, m } = MODES[mode], start = Math.floor(h / 2) * w + Math.floor(w / 2), board = generate(w, h, m, start), startsAt = Date.now() + 3000;
   const duel = { players: [a, b], mode, startsAt, over: false, votes: new Set() };
   for (const uid of duel.players) {
     const g = makeGame("duel", mode, w, h, m);
     Object.assign(g, { board, started: startsAt, status: "playing" });
-    openCells(g, [start]);
-    games.set(uid, g);
-    duels.set(uid, duel);
-    send(uid, { t: "countdown", ms: 3000 });
-    sendGame(uid);
+    openCells(g, [start]); games.set(uid, g); duels.set(uid, duel);
+    send(uid, { t: "countdown", ms: 3000 }); sendGame(uid);
   }
   sendDuel(duel);
 }
-
 function sendDuel(duel, result) {
   const players = duel.players.map((id) => {
     const u = db.users[id], g = games.get(id), total = g.w * g.h - g.m;
-    return {
-      id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin,
-      elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0
-    };
+    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
   });
-  duel.players.forEach((id) => {
-    if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result });
-  });
+  duel.players.forEach((id) => { if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result }); });
 }
-
 function endDuel(duel, winnerId, reason) {
   if (duel.over) return;
   duel.over = true;
   const w = db.users[winnerId], l = db.users[duel.players.find((p) => p !== winnerId)];
-  const key = dayId() + ":" + [w.id, l.id].sort().join(":");
-  const played = pairCount.get(key) || 0;
+  const key = dayId() + ":" + [w.id, l.id].sort().join(":"), played = pairCount.get(key) || 0;
   pairCount.set(key, played + 1);
-  const rated = played < 5;
-  let delta = 0;
+  const rated = played < 5; let delta = 0;
   if (rated) {
     delta = Math.max(1, Math.round(32 * (1 - 1 / (1 + 10 ** ((l.elo - w.elo) / 400)))));
     w.elo += delta; l.elo = Math.max(100, l.elo - delta); w.peak = Math.max(w.peak, w.elo);
@@ -946,16 +835,13 @@ function endDuel(duel, winnerId, reason) {
   award(w); award(l); touch(w); touch(l);
   for (const id of duel.players) {
     if (duels.get(id) !== duel) continue;
-    const g = games.get(id);
-    g.status = id === winnerId ? "won" : "lost"; g.ended = Date.now();
+    const g = games.get(id); g.status = id === winnerId ? "won" : "lost"; g.ended = Date.now();
     sendGame(id); sendMe(db.users[id]);
   }
   sendDuel(duel, { winner: w.name, winnerId, reason, delta, rated });
 }
-
 function leaveDuel(uid) {
-  const duel = duels.get(uid);
-  if (!duel) return;
+  const duel = duels.get(uid); if (!duel) return;
   const other = duel.players.find((p) => p !== uid);
   if (!duel.over) endDuel(duel, other, "Opponent left");
   duels.delete(uid); games.delete(uid);
@@ -964,27 +850,18 @@ function leaveDuel(uid) {
 
 /* ---------------- leaderboards ---------------- */
 function leaderboard(type) {
-  const sid = season().id;
-  const users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now());
-  const cur = users.filter((u) => u.season === sid);
+  const sid = season().id, users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now()), cur = users.filter((u) => u.season === sid);
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
-  const top = (list, val, asc) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0))
-    .sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
+  const top = (list, val, asc) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
     .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u) }));
   const [scope, mode] = type.split(":");
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
   if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true);
   if (scope === "alltime" && MODES[mode]) return top(users, (u) => u.best[mode], true);
   if (scope === "daily") return top(users.filter((u) => u.dailyDay === dayId()), (u) => u.dailyTime, true);
-  const simple = {
-    dungeon: (u) => (u.season === sid ? u.seasonDeepest : 0), deepest: (u) => u.deepest, wins: (u) => u.won,
-    duels: (u) => u.duelsWon, streak: (u) => u.bestStreak, speed: (u) => u.bestBvs, level: (u) => u.level,
-    gold: (u) => u.gold, gems: (u) => u.gems, cells: (u) => u.cellsTotal, achievements: (u) => u.ach.length,
-    trophies: (u) => u.trophies.length, gear: gearScore,
-  };
+  const simple = { dungeon: (u) => (u.season === sid ? u.seasonDeepest : 0), deepest: (u) => u.deepest, wins: (u) => u.won, duels: (u) => u.duelsWon, streak: (u) => u.bestStreak, speed: (u) => u.bestBvs, level: (u) => u.level, gold: (u) => u.gold, gems: (u) => u.gems, cells: (u) => u.cellsTotal, achievements: (u) => u.ach.length, trophies: (u) => u.trophies.length, gear: gearScore };
   if (Object.hasOwn(simple, scope)) return top(users, simple[scope]);
-  if (scope === "clubs") return Object.values(db.clubs).map((c) => ({ name: `[${c.tag}] ${c.name} (${c.members.length})`, value: c.season === sid ? c.points : 0 }))
-    .sort((a, b) => b.value - a.value).slice(0, 25);
+  if (scope === "clubs") return Object.values(db.clubs).map((c) => ({ name: `[${c.tag}] ${c.name} (${c.members.length})`, value: c.season === sid ? c.points : 0 })).sort((a, b) => b.value - a.value).slice(0, 25);
   return [];
 }
 
@@ -993,61 +870,35 @@ const invites = new Map();
 function doing(id) {
   if (duels.has(id) && !duels.get(id).over) return "Duelling";
   if (queue.some((q) => q.uid === id)) return "Looking for a duel";
-  const g = games.get(id);
-  if (!g) return "In the lobby";
+  const g = games.get(id); if (!g) return "In the lobby";
   return g.kind === "dungeon" ? `Dungeon floor ${runs.get(id)?.floor || 1}` : g.kind === "daily" ? "Daily board" : `Sweeping ${g.mode}`;
 }
 let lastCount = -1;
-function broadcastCount() {
-  if (sockets.size === lastCount) return;
-  lastCount = sockets.size;
-  for (const id of sockets.keys()) send(id, { t: "count", n: sockets.size });
-}
+function broadcastCount() { if (sockets.size === lastCount) return; lastCount = sockets.size; for (const id of sockets.keys()) send(id, { t: "count", n: sockets.size }); }
 
 /* ---------------- messages ---------------- */
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo));
 const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g, "").trim().slice(0, n);
-
-function abandon(u) {
-  const g = games.get(u.id);
-  if (g && g.status === "playing" && ["solo", "daily"].includes(g.kind) && g.mode !== "custom") streak(u, false);
-}
+function abandon(u) { const g = games.get(u.id); if (g && g.status === "playing" && ["solo", "daily"].includes(g.kind) && g.mode !== "custom") streak(u, false); }
 
 const handlers = {
   ping(u) { send(u.id, { t: "pong" }); },
   solo(u, msg) {
-    abandon(u);
-    if (duels.has(u.id)) leaveDuel(u.id);
-    leaveLobby(u.id);
-    let g;
-    if (MODES[msg.mode]) {
-      const { w, h, m } = MODES[msg.mode];
-      g = makeGame("solo", msg.mode, w, h, m);
-    } else {
-      const w = int(msg.w, 5, 50), h = int(msg.h, 5, 40);
-      g = makeGame("solo", "custom", w, h, int(msg.m, 1, w * h - 10));
-    }
-    games.set(u.id, g);
-    sendGame(u.id);
+    abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
+    const g = MODES[msg.mode] ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
+    games.set(u.id, g); sendGame(u.id);
   },
   daily(u) {
     const d = dailyBoard();
     if (u.dailyDone === d.id) return games.get(u.id)?.kind === "daily" ? sendGame(u.id) : toast(u.id, "You've had today's try. A new board arrives at midnight UTC.");
-    abandon(u);
-    if (duels.has(u.id)) leaveDuel(u.id);
-    leaveLobby(u.id);
-    const g = makeGame("daily", "daily", d.w, d.h, d.m);
-    Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
-    openCells(g, [d.start]);
-    games.set(u.id, g);
-    u.dailyDone = d.id;
-    touch(u); sendGame(u.id); sendMe(u);
+    abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
+    const g = makeGame("daily", "daily", d.w, d.h, d.m); Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
+    openCells(g, [d.start]); games.set(u.id, g); u.dailyDone = d.id; touch(u); sendGame(u.id); sendMe(u);
   },
   login_reward(u) {
     if (u.loginDay === dayId()) return;
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    u.loginStreak = u.loginDay === yesterday ? u.loginStreak + 1 : 1;
-    u.loginDay = dayId();
+    u.loginStreak = u.loginDay === yesterday ? u.loginStreak + 1 : 1; u.loginDay = dayId();
     const gold = 50 + 25 * Math.min(u.loginStreak - 1, 6), gems = u.loginStreak % 7 === 0 ? 5 : 0;
     u.gold += gold; u.gems += gems; u.iron += 2;
     toast(u.id, `Day ${u.loginStreak}: +${gold} gold, +2 iron${gems ? `, +${gems} gems` : ""}`);
@@ -1060,16 +911,10 @@ const handlers = {
   },
   equip(u, msg) {
     const { kind, id } = msg;
-    if (kind === "theme") {
-      if (Object.hasOwn(THEMES, id) && (!THEMES[id][10] || u.owned.includes(id) || u.isAdmin)) {
-        u.theme = id; touch(u); sendMe(u);
-      }
-      return;
-    }
+    if (kind === "theme") { if (Object.hasOwn(THEMES, id) && (!THEMES[id][10] || u.owned.includes(id) || u.isAdmin)) { u.theme = id; touch(u); sendMe(u); } return; }
     const unl = unlockedCosmetics(u);
-    if (unl[kind] && unl[kind].has(id)) {
-      u[kind] = id; touch(u); sendMe(u); toast(u.id, `Equipped ${kind}: ${id}`);
-    } else toast(u.id, "That style is still locked. Unlock its achievement first.");
+    if (unl[kind] && unl[kind].has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, `Equipped ${kind}: ${id}`); }
+    else toast(u.id, "That style is still locked. Unlock its achievement first.");
   },
   upgrade(u, msg) {
     if (!Object.hasOwn(GEAR, msg.id) || u.gear[msg.id] >= GEAR_MAX) return;
@@ -1082,337 +927,159 @@ const handlers = {
     send(u.id, { t: "online", list });
   },
   profile(u, msg) {
-    const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id];
-    if (!p) return;
-    send(u.id, { t: "profile", p: {
-      id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin,
-      rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played,
-      duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest,
-      best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id),
-    } });
+    const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
     if (msg.id === u.id || !sockets.has(msg.id) || !MODES[msg.mode]) return toast(u.id, "That player isn't available.");
     if (duels.has(msg.id) && !duels.get(msg.id).over) return toast(u.id, "They're in a duel right now.");
     invites.set(msg.id, { from: u.id, mode: msg.mode, until: Date.now() + 30000 });
-    send(msg.id, { t: "invite", name: u.name, mode: msg.mode });
-    toast(u.id, "Challenge sent.");
+    send(msg.id, { t: "invite", name: u.name, mode: msg.mode }); toast(u.id, "Challenge sent.");
   },
   accept(u) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    const inv = invites.get(u.id);
-    invites.delete(u.id);
+    const inv = invites.get(u.id); invites.delete(u.id);
     if (!inv || inv.until < Date.now() || !sockets.has(inv.from)) return toast(u.id, "That challenge expired.");
     leaveDuel(u.id); leaveDuel(inv.from); startDuel(inv.from, u.id, inv.mode);
   },
   dungeon(u, msg) {
-    abandon(u);
-    if (duels.has(u.id)) leaveDuel(u.id);
-    leaveLobby(u.id);
+    abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
     if (msg.restart && run) { endRun(u, run); run = null; }
-    if (!run) {
-      run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], loot: 0 };
-      run.game = floorGame(run); freeOpening(u, run); runs.set(u.id, run);
-    }
+    if (!run) { run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], loot: 0 }; run.game = floorGame(run); freeOpening(u, run); runs.set(u.id, run); }
     games.set(u.id, run.game); sendGame(u.id);
   },
   relic(u, msg) {
-    const run = runs.get(u.id);
-    if (!run || !run.choices.some((c) => c.id === msg.id)) return;
-    if (msg.id === "heart") run.hearts++;
-    else if (msg.id === "satchel") { u.radar++; touch(u); }
-    else if (msg.id === "aegis") { u.shield += 2; touch(u); }
-    else run.relics.push(msg.id);
-    run.choices = []; run.floor++;
-    const g = (run.game = floorGame(run));
-    freeOpening(u, run); games.set(u.id, g); sendGame(u.id); sendMe(u);
+    const run = runs.get(u.id); if (!run || !run.choices.some((c) => c.id === msg.id)) return;
+    if (msg.id === "heart") run.hearts++; else if (msg.id === "satchel") { u.radar++; touch(u); } else if (msg.id === "aegis") { u.shield += 2; touch(u); } else run.relics.push(msg.id);
+    run.choices = []; run.floor++; const g = (run.game = floorGame(run)); freeOpening(u, run); games.set(u.id, g); sendGame(u.id); sendMe(u);
   },
-  reveal: (u, msg) => move(u, "reveal", msg),
-  flag: (u, msg) => move(u, "flag", msg),
-  chord: (u, msg) => move(u, "chord", msg),
+  reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {
-    const g = games.get(u.id);
-    if (!g || g.kind === "duel" || g.kind === "daily" || g.status !== "playing" || u.radar < 1) return;
-    const i = safeHidden(g);
-    if (i < 0) return;
-    u.radar--; g.assisted = true; touch(u); applyMove(u, g, "reveal", i); sendMe(u);
+    const g = games.get(u.id); if (!g || g.kind === "duel" || g.kind === "daily" || g.status !== "playing" || u.radar < 1) return;
+    const i = safeHidden(g); if (i < 0) return; u.radar--; g.assisted = true; touch(u); applyMove(u, g, "reveal", i); sendMe(u);
   },
   queue(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    if (!MODES[msg.mode]) return;
-    leaveDuel(u.id); leaveLobby(u.id);
+    if (!MODES[msg.mode]) return; leaveDuel(u.id); leaveLobby(u.id);
     const other = queue.find((q) => q.mode === msg.mode && sockets.has(q.uid));
     if (other) return startDuel(other.uid, u.id, msg.mode);
-    queue.push({ uid: u.id, mode: msg.mode });
-    send(u.id, { t: "waiting", text: `Searching for a ${msg.mode} opponent...` });
+    queue.push({ uid: u.id, mode: msg.mode }); send(u.id, { t: "waiting", text: `Searching for a ${msg.mode} opponent...` });
   },
   room(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    const name = clean(msg.name, 20).toLowerCase();
-    if (!name || !MODES[msg.mode]) return;
-    leaveDuel(u.id); leaveLobby(u.id);
-    const r = rooms.get(name);
-    if (r && sockets.has(r.host)) return startDuel(r.host, u.id, r.mode);
-    rooms.set(name, { host: u.id, mode: msg.mode });
-    send(u.id, { t: "waiting", text: `Waiting in room "${name}" for a friend...` });
+    const name = clean(msg.name, 20).toLowerCase(); if (!name || !MODES[msg.mode]) return; leaveDuel(u.id); leaveLobby(u.id);
+    const r = rooms.get(name); if (r && sockets.has(r.host)) return startDuel(r.host, u.id, r.mode);
+    rooms.set(name, { host: u.id, mode: msg.mode }); send(u.id, { t: "waiting", text: `Waiting in room "${name}" for a friend...` });
   },
   leave(u) { leaveLobby(u.id); leaveDuel(u.id); send(u.id, { t: "left" }); },
   rematch(u) {
-    const duel = duels.get(u.id);
-    if (!duel || !duel.over) return;
-    duel.votes.add(u.id);
-    if (duel.players.every((p) => duel.votes.has(p) && duels.get(p) === duel && sockets.has(p)))
-      return startDuel(duel.players[0], duel.players[1], duel.mode);
+    const duel = duels.get(u.id); if (!duel || !duel.over) return; duel.votes.add(u.id);
+    if (duel.players.every((p) => duel.votes.has(p) && duels.get(p) === duel && sockets.has(p))) return startDuel(duel.players[0], duel.players[1], duel.mode);
     sendDuel(duel);
   },
   claim(u, msg) {
-    const q = QUESTS.find((x) => x.id === msg.id);
-    if (!q || u.claimed[q.id] === scopeId(q.scope) || (counter(u, q.scope)[q.stat] || 0) < q.goal) return;
-    u.claimed[q.id] = scopeId(q.scope);
-    for (const k of ["gold", "gems", "iron", "tokens"]) u[k] += q[k] || 0;
-    touch(u); sendMe(u);
+    const q = QUESTS.find((x) => x.id === msg.id); if (!q || u.claimed[q.id] === scopeId(q.scope) || (counter(u, q.scope)[q.stat] || 0) < q.goal) return;
+    u.claimed[q.id] = scopeId(q.scope); for (const k of ["gold", "gems", "iron", "tokens"]) u[k] += q[k] || 0; touch(u); sendMe(u);
   },
   craft(u, msg) {
-    if (!Object.hasOwn(CRAFT, msg.id)) return;
-    const item = CRAFT[msg.id];
-    if (item.once && u[msg.id]) return;
-    if (!pay(u, item.cost)) return toast(u.id, "Not enough materials.");
-    if (item.once) u[msg.id] = true; else u[msg.id]++;
-    touch(u); sendMe(u);
+    if (!Object.hasOwn(CRAFT, msg.id)) return; const item = CRAFT[msg.id]; if (item.once && u[msg.id]) return;
+    if (!pay(u, item.cost)) return toast(u.id, "Not enough materials."); if (item.once) u[msg.id] = true; else u[msg.id]++; touch(u); sendMe(u);
   },
   buy(u, msg) {
-    if (!Object.hasOwn(SHOP, msg.id)) return;
-    const item = SHOP[msg.id], s = season();
-    if (item.season && item.season !== s.key) return;
-    const title = item.value === "season" ? `${s.name} ${s.id.slice(0, 4)} Champion` : item.value;
-    const key = item.value === "season" ? msg.id + ":" + s.id : msg.id;
-    if (!u.owned.includes(key)) {
-      if (!pay(u, item.cost)) return toast(u.id, "You can't afford that yet.");
-      u.owned.push(key);
-    }
-    if (item.type === "theme") u.theme = msg.id; else u.title = title;
-    touch(u); sendMe(u);
+    if (!Object.hasOwn(SHOP, msg.id)) return; const item = SHOP[msg.id], s = season(); if (item.season && item.season !== s.key) return;
+    const title = item.value === "season" ? `${s.name} ${s.id.slice(0, 4)} Champion` : item.value, key = item.value === "season" ? msg.id + ":" + s.id : msg.id;
+    if (!u.owned.includes(key)) { if (!pay(u, item.cost)) return toast(u.id, "You can't afford that yet."); u.owned.push(key); }
+    if (item.type === "theme") u.theme = msg.id; else u.title = title; touch(u); sendMe(u);
   },
-  classic(u) {
-    u.theme = "classic"; u.title = ""; u.boardStyle = "classic"; u.numFont = "courier"; u.numColor = "classic"; u.textFont = "default";
-    touch(u); sendMe(u);
-  },
-  clubs(u) {
-    send(u.id, { t: "clubs", list: Object.values(db.clubs).map((c) => ({ id: c.id, name: c.name, tag: c.tag, size: c.members.length })).slice(0, 100) });
-  },
+  classic(u) { u.theme = "classic"; u.title = ""; u.boardStyle = "classic"; u.numFont = "courier"; u.numColor = "classic"; u.textFont = "default"; touch(u); sendMe(u); },
+  clubs(u) { send(u.id, { t: "clubs", list: Object.values(db.clubs).map((c) => ({ id: c.id, name: c.name, tag: c.tag, size: c.members.length })).slice(0, 100) }); },
   clubCreate(u, msg) {
-    const name = clean(msg.name, 24), tag = clean(msg.tag, 4).toUpperCase();
-    if (u.club) return toast(u.id, "Leave your club first.");
-    if (name.length < 3 || !/^[A-Z0-9]{2,4}$/.test(tag)) return toast(u.id, "Name needs 3+ characters, tag 2-4 letters or digits.");
+    const name = clean(msg.name, 24), tag = clean(msg.tag, 4).toUpperCase(); if (u.club) return toast(u.id, "Leave your club first.");
+    if (name.length < 3 || !/^[A-Z0-9]{2,4}$/.test(tag)) return toast(u.id, "Name needs 3+ chars, tag 2-4 letters/digits.");
     if (Object.values(db.clubs).some((c) => c.tag === tag || c.name.toLowerCase() === name.toLowerCase())) return toast(u.id, "That name or tag is taken.");
     if (!pay(u, { gold: 500 })) return toast(u.id, "Founding a club costs 500 gold.");
     const c = { id: crypto.randomBytes(6).toString("hex"), name, tag, owner: u.id, members: [u.id], season: season().id, points: 0 };
     db.clubs[c.id] = c; u.club = c.id; touch(u); touchClub(c); sendMe(u);
   },
-  clubJoin(u, msg) {
-    const c = Object.hasOwn(db.clubs, msg.id) && db.clubs[msg.id];
-    if (!c || u.club || c.members.length >= 50) return;
-    c.members.push(u.id); u.club = c.id; touch(u); touchClub(c); sendMe(u);
-  },
-  clubLeave(u) {
-    const c = db.clubs[u.club]; u.club = ""; touch(u);
-    if (c) { c.members = c.members.filter((id) => id !== u.id); if (c.owner === u.id) c.owner = c.members[0]; if (!c.members.length) delete db.clubs[c.id]; touchClub(c); }
-    sendMe(u);
-  },
+  clubJoin(u, msg) { const c = Object.hasOwn(db.clubs, msg.id) && db.clubs[msg.id]; if (!c || u.club || c.members.length >= 50) return; c.members.push(u.id); u.club = c.id; touch(u); touchClub(c); sendMe(u); },
+  clubLeave(u) { const c = db.clubs[u.club]; u.club = ""; touch(u); if (c) { c.members = c.members.filter((id) => id !== u.id); if (c.owner === u.id) c.owner = c.members[0]; if (!c.members.length) delete db.clubs[c.id]; touchClub(c); } sendMe(u); },
   chat(u, msg) {
-    if (u.mutedUntil && u.mutedUntil > Date.now()) {
-      const mins = Math.ceil((u.mutedUntil - Date.now()) / 60000);
-      return toast(u.id, `You are muted for ${mins} more minute(s).`);
-    }
-    const text = clean(msg.text, 200);
-    const ch = msg.ch === "club" ? u.club : "global";
-    if (!text || !ch || Date.now() - (u.lastChat || 0) < 600) return;
+    if (u.mutedUntil && u.mutedUntil > Date.now()) return toast(u.id, `You are muted for ${Math.ceil((u.mutedUntil - Date.now()) / 60000)} more minute(s).`);
+    const text = clean(msg.text, 200), ch = msg.ch === "club" ? u.club : "global";
+    if (!text || !ch || Date.now() - (u.lastChat || 0) < 500) return;
     u.lastChat = Date.now();
     const line = { t: "chat", id: chatSeq++, ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, text };
-    if (ch === "global") {
-      chatLog.global = [...chatLog.global.slice(-49), line];
-      for (const id of sockets.keys()) send(id, line);
-    } else db.clubs[ch]?.members.forEach((id) => send(id, line));
+    if (ch === "global") { chatLog.global = [...chatLog.global.slice(-49), line]; for (const id of sockets.keys()) send(id, line); }
+    else db.clubs[ch]?.members.forEach((id) => send(id, line));
   },
-  board(u, msg) {
-    send(u.id, { t: "board", type: String(msg.type), rows: leaderboard(String(msg.type)) });
-  },
+  board(u, msg) { send(u.id, { t: "board", type: String(msg.type), rows: leaderboard(String(msg.type)) }); },
 
   /* ---------------- ADMIN & MODERATION ---------------- */
   admin_claim(u, msg) {
     if (!ADMIN_SECRET || String(msg.secret || "") !== ADMIN_SECRET) return toast(u.id, "Invalid admin secret.");
-    u.isAdmin = true;
-    u.textFont = "neon";
-    if (!u.title) u.title = "Admin";
-    logMod(u, "CLAIM_ADMIN", u.name, "Unlocked via ADMIN_SECRET");
-    touch(u); sendMe(u); sendAdminState(u);
-    toast(u.id, "Admin privileges activated.");
+    u.isAdmin = true; u.textFont = "neon"; if (!u.title) u.title = "ForgeMaster";
+    logMod(u, "CLAIM_ADMIN", u.name, "Unlocked via ADMIN_SECRET"); touch(u); sendMe(u); sendAdminState(u); toast(u.id, "Admin privileges activated.");
   },
-  admin_state(u) {
-    if (!u.isAdmin) return;
-    sendAdminState(u);
-  },
-  admin_announce(u, msg) {
-    if (!u.isAdmin) return;
-    const text = clean(msg.text, 240);
-    if (!text) return;
-    logMod(u, "ANNOUNCE", "ALL", text);
-    broadcast({ t: "announce", from: u.name, text });
-    sendAdminState(u);
-  },
-  admin_clear_chat(u) {
-    if (!u.isAdmin) return;
-    chatLog.global = [];
-    logMod(u, "CLEAR_CHAT", "global", "Cleared global chat");
-    broadcast({ t: "chat_clear" });
-    sendAdminState(u);
-  },
-  admin_delete_msg(u, msg) {
-    if (!u.isAdmin) return;
-    const id = Number(msg.id);
-    chatLog.global = chatLog.global.filter((m) => m.id !== id);
-    logMod(u, "DELETE_MSG", `#${id}`, "Removed chat message");
-    broadcast({ t: "chat_delete", id });
-    sendAdminState(u);
-  },
-  admin_toggle_duels(u) {
-    if (!u.isAdmin) return;
-    duelsLocked = !duelsLocked;
-    logMod(u, "TOGGLE_DUELS", "ALL", duelsLocked ? "Locked" : "Unlocked");
-    broadcast({ t: "toast", text: `Admin ${u.name} ${duelsLocked ? "locked" : "unlocked"} duels.` });
-    sendAdminState(u);
-  },
+  admin_state(u) { if (u.isAdmin) sendAdminState(u); },
+  admin_announce(u, msg) { if (!u.isAdmin) return; const text = clean(msg.text, 240); if (!text) return; logMod(u, "ANNOUNCE", "ALL", text); broadcast({ t: "announce", from: u.name, text }); sendAdminState(u); },
+  admin_clear_chat(u) { if (!u.isAdmin) return; chatLog.global = []; logMod(u, "CLEAR_CHAT", "global", "Cleared global chat"); broadcast({ t: "chat_clear" }); sendAdminState(u); },
+  admin_delete_msg(u, msg) { if (!u.isAdmin) return; const id = Number(msg.id); chatLog.global = chatLog.global.filter((m) => m.id !== id); logMod(u, "DELETE_MSG", `#${id}`, "Removed chat message"); broadcast({ t: "chat_delete", id }); sendAdminState(u); },
+  admin_toggle_duels(u) { if (!u.isAdmin) return; duelsLocked = !duelsLocked; logMod(u, "TOGGLE_DUELS", "ALL", duelsLocked ? "Locked" : "Unlocked"); broadcast({ t: "toast", text: `Admin ${u.name} ${duelsLocked ? "locked" : "unlocked"} duels.` }); sendAdminState(u); },
   admin_mod(u, msg) {
-    if (!u.isAdmin) return;
-    const target = db.users[msg.targetId];
-    if (!target) return toast(u.id, "Target user not found.");
+    if (!u.isAdmin) return; const target = db.users[msg.targetId]; if (!target) return toast(u.id, "Target user not found.");
     const act = msg.action;
-    if (act === "mute") {
-      const mins = int(msg.minutes, 1, 10080);
-      target.mutedUntil = Date.now() + mins * 60000;
-      toast(target.id, `You were muted for ${mins} minute(s) by ${u.name}.`);
-      logMod(u, "MUTE", target.name, `${mins}m`);
-    } else if (act === "unmute") {
-      target.mutedUntil = 0;
-      toast(target.id, `You were unmuted by ${u.name}.`);
-      logMod(u, "UNMUTE", target.name, "");
-    } else if (act === "tempban") {
-      const hrs = int(msg.hours, 1, 720);
-      target.bannedUntil = Date.now() + hrs * 3600000;
-      target.banReason = clean(msg.reason, 120) || "Temp banned by admin";
-      logMod(u, "TEMPBAN", target.name, `${hrs}h: ${target.banReason}`);
-      const ws = sockets.get(target.id);
-      if (ws) { ws.send(JSON.stringify({ t: "banned", reason: target.banReason })); ws.close(4003, "Banned"); }
-    } else if (act === "ban") {
-      target.bannedUntil = Date.now() + 100 * 365 * 86400000;
-      target.banReason = clean(msg.reason, 120) || "Banned by admin";
-      logMod(u, "BAN", target.name, target.banReason);
-      const ws = sockets.get(target.id);
-      if (ws) { ws.send(JSON.stringify({ t: "banned", reason: target.banReason })); ws.close(4003, "Banned"); }
-    } else if (act === "unban") {
-      target.bannedUntil = 0; target.banReason = "";
-      logMod(u, "UNBAN", target.name, "");
-    } else if (act === "kick") {
-      logMod(u, "KICK", target.name, "");
-      const ws = sockets.get(target.id);
-      if (ws) { ws.send(JSON.stringify({ t: "toast", text: `Kicked by ${u.name}.` })); ws.close(4002, "Kicked"); }
-    } else if (act === "toggle_admin") {
-      target.isAdmin = !target.isAdmin;
-      logMod(u, "ADMIN_ROLE", target.name, target.isAdmin ? "Promoted" : "Demoted");
-      if (sockets.has(target.id)) { sendMe(target); sendAdminState(target); }
-    } else if (act === "reset_streak") {
-      target.streak = 0;
-      logMod(u, "RESET_STREAK", target.name, "");
-    } else if (act === "reset_elo") {
-      target.elo = 1000; target.peak = 1000;
-      logMod(u, "RESET_ELO", target.name, "1000");
-    } else if (act === "grant_all_trophies") {
-      target.trophies = TROPHIES.map((t) => t.id);
-      target.ach = ACH.map((a) => a.id);
-      logMod(u, "GRANT_AWARDS", target.name, "All trophies & achievements");
-    }
-    touch(target);
-    if (sockets.has(target.id)) sendMe(target);
-    sendAdminState(u);
-    toast(u.id, `Applied ${act} to ${target.name}.`);
+    if (act === "mute") { const mins = int(msg.minutes, 1, 10080); target.mutedUntil = Date.now() + mins * 60000; toast(target.id, `You were muted for ${mins} minute(s) by ${u.name}.`); logMod(u, "MUTE", target.name, `${mins}m`); }
+    else if (act === "unmute") { target.mutedUntil = 0; toast(target.id, `You were unmuted by ${u.name}.`); logMod(u, "UNMUTE", target.name, ""); }
+    else if (act === "tempban") { const hrs = int(msg.hours, 1, 720); target.bannedUntil = Date.now() + hrs * 3600000; target.banReason = clean(msg.reason, 120) || "Temp banned by admin"; logMod(u, "TEMPBAN", target.name, `${hrs}h: ${target.banReason}`); const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "banned", reason: target.banReason })); ws.close(4003, "Banned"); } }
+    else if (act === "ban") { target.bannedUntil = Date.now() + 100 * 365 * 86400000; target.banReason = clean(msg.reason, 120) || "Banned by admin"; logMod(u, "BAN", target.name, target.banReason); const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "banned", reason: target.banReason })); ws.close(4003, "Banned"); } }
+    else if (act === "unban") { target.bannedUntil = 0; target.banReason = ""; logMod(u, "UNBAN", target.name, ""); }
+    else if (act === "kick") { logMod(u, "KICK", target.name, ""); const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "toast", text: `Kicked by ${u.name}.` })); ws.close(4002, "Kicked"); } }
+    else if (act === "toggle_admin") { target.isAdmin = !target.isAdmin; logMod(u, "ADMIN_ROLE", target.name, target.isAdmin ? "Promoted" : "Demoted"); if (sockets.has(target.id)) { sendMe(target); sendAdminState(target); } }
+    else if (act === "reset_streak") { target.streak = 0; logMod(u, "RESET_STREAK", target.name, ""); }
+    else if (act === "reset_elo") { target.elo = 1000; target.peak = 1000; logMod(u, "RESET_ELO", target.name, "1000"); }
+    else if (act === "grant_all_trophies") { target.trophies = TROPHIES.map((t) => t.id); target.ach = ACH.map((a) => a.id); logMod(u, "GRANT_AWARDS", target.name, "All trophies & achievements"); }
+    touch(target); if (sockets.has(target.id)) sendMe(target); sendAdminState(u); toast(u.id, `Applied ${act} to ${target.name}.`);
   },
   admin_give(u, msg) {
-    if (!u.isAdmin) return;
-    const target = db.users[msg.targetId];
-    if (!target) return toast(u.id, "Target user not found.");
-    const gold = int(msg.gold, -1000000, 1000000);
-    const iron = int(msg.iron, -100000, 100000);
-    const gems = int(msg.gems, -100000, 100000);
-    const tokens = int(msg.tokens, -100000, 100000);
-    const xp = int(msg.xp, 0, 1000000);
-    target.gold = Math.max(0, target.gold + (msg.gold ? gold : 0));
-    target.iron = Math.max(0, target.iron + (msg.iron ? iron : 0));
-    target.gems = Math.max(0, target.gems + (msg.gems ? gems : 0));
-    target.tokens = Math.max(0, target.tokens + (msg.tokens ? tokens : 0));
+    if (!u.isAdmin) return; const target = db.users[msg.targetId]; if (!target) return toast(u.id, "Target user not found.");
+    const gold = int(msg.gold, -1000000, 1000000), iron = int(msg.iron, -100000, 100000), gems = int(msg.gems, -100000, 100000), tokens = int(msg.tokens, -100000, 100000), xp = int(msg.xp, 0, 1000000);
+    target.gold = Math.max(0, target.gold + (msg.gold ? gold : 0)); target.iron = Math.max(0, target.iron + (msg.iron ? iron : 0));
+    target.gems = Math.max(0, target.gems + (msg.gems ? gems : 0)); target.tokens = Math.max(0, target.tokens + (msg.tokens ? tokens : 0));
     if (xp > 0) addXP(target, xp);
     if (msg.title !== undefined) target.title = clean(msg.title, 28);
-    if (msg.textFont && Object.hasOwn(TEXT_FONTS, msg.textFont)) {
-      target.textFont = msg.textFont;
-      if (!target.grantedFonts.includes(msg.textFont)) target.grantedFonts.push(msg.textFont);
-    }
-    touch(target);
-    logMod(u, "GIVE", target.name, `gold=${msg.gold || 0} gems=${msg.gems || 0} title="${target.title}" font=${target.textFont}`);
-    if (sockets.has(target.id)) {
-      sendMe(target);
-      toast(target.id, `Admin ${u.name} updated your rewards/title/name font!`);
-    }
-    sendAdminState(u);
-    toast(u.id, `Updated ${target.name}.`);
+    if (msg.textFont && Object.hasOwn(TEXT_FONTS, msg.textFont)) { target.textFont = msg.textFont; if (!target.grantedFonts.includes(msg.textFont)) target.grantedFonts.push(msg.textFont); }
+    touch(target); logMod(u, "GIVE", target.name, `gold=${msg.gold || 0} gems=${msg.gems || 0} title="${target.title}" font=${target.textFont}`);
+    if (sockets.has(target.id)) { sendMe(target); toast(target.id, `Admin ${u.name} updated your rewards/title/name font!`); }
+    sendAdminState(u); toast(u.id, `Updated ${target.name}.`);
   },
   admin_gift_drop(u, msg) {
     if (!u.isAdmin) return;
-    const gold = Math.max(0, int(msg.gold, 0, 100000));
-    const gems = Math.max(0, int(msg.gems, 0, 10000));
-    const iron = Math.max(0, int(msg.iron, 0, 10000));
-    const tokens = Math.max(0, int(msg.tokens, 0, 10000));
-    const label = clean(msg.label, 60) || "Admin Gift Drop";
+    const gold = Math.max(0, int(msg.gold, 0, 100000)), gems = Math.max(0, int(msg.gems, 0, 10000)), iron = Math.max(0, int(msg.iron, 0, 10000)), tokens = Math.max(0, int(msg.tokens, 0, 10000));
+    const label = clean(msg.label, 60) || "BV Forge Gift Drop";
     if (!gold && !gems && !iron && !tokens) return toast(u.id, "Set at least one resource amount for the drop.");
     let countUsers = 0;
     for (const target of Object.values(db.users)) {
       if (target.bannedUntil && target.bannedUntil > Date.now()) continue;
-      target.gold += gold;
-      target.gems += gems;
-      target.iron += iron;
-      target.tokens += tokens;
-      touch(target);
-      countUsers++;
-      if (sockets.has(target.id)) {
-        sendMe(target);
-        toast(target.id, `${label}: +${gold}g, +${iron} iron, +${gems} gems, +${tokens} tokens`);
-      }
+      target.gold += gold; target.gems += gems; target.iron += iron; target.tokens += tokens; touch(target); countUsers++;
+      if (sockets.has(target.id)) { sendMe(target); toast(target.id, `${label}: +${gold}g, +${iron} iron, +${gems} gems, +${tokens} tokens`); }
     }
     logMod(u, "GIFT_DROP", `${countUsers} players`, `${label} (${gold}g/${iron}i/${gems}gm/${tokens}t)`);
-    sendAdminState(u);
-    toast(u.id, `Sent gift drop to ${countUsers} players.`);
+    sendAdminState(u); toast(u.id, `Sent gift drop to ${countUsers} players.`);
   },
 };
 
-function move(u, type, msg) {
-  const g = games.get(u.id);
-  if (g && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < g.w * g.h) applyMove(u, g, type, msg.i);
-}
+function move(u, type, msg) { const g = games.get(u.id); if (g && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < g.w * g.h) applyMove(u, g, type, msg.i); }
 
 /* ---------------- auth and server ---------------- */
 const attempts = new Map();
-function limited(ip) {
-  const now = Date.now();
-  let a = attempts.get(ip);
-  if (!a || a.reset < now) attempts.set(ip, (a = { n: 0, reset: now + 600000 }));
-  return ++a.n > 30;
-}
+function limited(ip) { const now = Date.now(); let a = attempts.get(ip); if (!a || a.reset < now) attempts.set(ip, (a = { n: 0, reset: now + 600000 })); return ++a.n > 30; }
 
 function authenticate(ws, msg, ip) {
   let u, token = String(msg.token || "");
   if (msg.t === "resume") {
-    const [id, secret] = token.split(".");
-    u = Object.hasOwn(db.users, id) ? db.users[id] : null;
+    const [id, secret] = token.split("."); u = Object.hasOwn(db.users, id) ? db.users[id] : null;
     if (!u || !secret || u.tokenHash !== sha(secret)) return ws.send(JSON.stringify({ t: "logout" }));
   } else {
     if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
@@ -1423,41 +1090,26 @@ function authenticate(ws, msg, ip) {
       if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return fail("Name: 3-16 letters, digits, spaces, _ or -.");
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
-      u = newUser(name, pass);
-      db.users[u.id] = u;
-    } else if (!u || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) {
-      return fail("Wrong name or password.");
-    }
-    const secret = crypto.randomBytes(24).toString("hex");
-    u.tokenHash = sha(secret);
-    token = `${u.id}.${secret}`;
-    touch(u);
+      u = newUser(name, pass); db.users[u.id] = u;
+    } else if (!u || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
+    const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   }
-  if (u.bannedUntil && u.bannedUntil > Date.now()) {
-    return ws.send(JSON.stringify({ t: "banned", reason: u.banReason || "Account banned." }));
-  }
-  const old = sockets.get(u.id);
-  if (old && old !== ws) { old.uid = null; old.close(4000, "Logged in elsewhere"); }
-  ws.uid = u.id;
-  sockets.set(u.id, ws);
+  if (u.bannedUntil && u.bannedUntil > Date.now()) return ws.send(JSON.stringify({ t: "banned", reason: u.banReason || "Account banned." }));
+  const old = sockets.get(u.id); if (old && old !== ws) { old.uid = null; old.close(4000, "Logged in elsewhere"); }
+  ws.uid = u.id; sockets.set(u.id, ws);
   const notice = refresh(u);
-  send(u.id, { t: "auth", token });
-  sendMe(u);
+  send(u.id, { t: "auth", token }); sendMe(u);
   if (u.isAdmin) sendAdminState(u);
   if (notice) toast(u.id, notice);
   chatLog.global.forEach((line) => send(u.id, line));
   sendGame(u.id);
   if (duels.has(u.id)) sendDuel(duels.get(u.id));
-  award(u);
-  send(u.id, { t: "count", n: sockets.size });
+  award(u); send(u.id, { t: "count", n: sockets.size });
 }
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health") return res.end("ok");
-  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") {
-    res.writeHead(404);
-    return res.end("Not found");
-  }
+  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
 });
@@ -1466,55 +1118,31 @@ const wss = new WebSocketServer({ server, maxPayload: 2048 });
 wss.on("connection", (ws, req) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim();
   let tokens = 160, last = Date.now();
-  ws.alive = true;
-  ws.on("pong", () => (ws.alive = true));
-  ws.on("error", () => {});
+  ws.alive = true; ws.on("pong", () => (ws.alive = true)); ws.on("error", () => {});
   ws.on("message", (raw) => {
-    const now = Date.now();
-    tokens = Math.min(160, tokens + (now - last) / 12);
-    last = now;
-    if (--tokens < 0) return;
+    const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now; if (--tokens < 0) return;
     try {
       const msg = JSON.parse(raw);
       if (["register", "login", "resume"].includes(msg.t)) return authenticate(ws, msg, ip);
-      const u = ws.uid && db.users[ws.uid];
-      if (!u || !Object.hasOwn(handlers, msg.t)) return;
+      const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
-      const notice = refresh(u);
-      if (notice) { toast(u.id, notice); sendMe(u); }
+      const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
       handlers[msg.t](u, msg);
-    } catch (e) {
-      console.error(e);
-    }
+    } catch (e) { console.error(e); }
   });
   ws.on("close", () => {
-    const uid = ws.uid;
-    if (!uid || sockets.get(uid) !== ws) return;
-    sockets.delete(uid);
-    leaveLobby(uid);
-    setTimeout(() => { if (!sockets.has(uid)) leaveDuel(uid); }, 15000);
+    const uid = ws.uid; if (!uid || sockets.get(uid) !== ws) return;
+    sockets.delete(uid); leaveLobby(uid); setTimeout(() => { if (!sockets.has(uid)) leaveDuel(uid); }, 15000);
   });
 });
 
-setInterval(() => {
-  for (const ws of wss.clients) {
-    if (!ws.alive) ws.terminate();
-    else { ws.alive = false; ws.ping(); }
-  }
-}, 30000);
+setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 30000);
 setInterval(broadcastCount, 3000);
 setInterval(flush, 15000);
 
 for (const sig of ["SIGTERM", "SIGINT"])
-  process.on(sig, async () => {
-    while (saving) await new Promise((r) => setTimeout(r, 100));
-    await flush();
-    process.exit(0);
-  });
+  process.on(sig, async () => { while (saving) await new Promise((r) => setTimeout(r, 100)); await flush(); process.exit(0); });
 
 loadDB().then(() => {
-  server.listen(PORT, () => console.log(`Minesweeper v12 on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
-}).catch((e) => {
-  console.error("Could not load the database:", String(e.message).split(REDIS_TOKEN || "\0").join("***"));
-  process.exit(1);
-});
+  server.listen(PORT, () => console.log(`BV Forge on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
+}).catch((e) => { console.error("Could not load the database:", String(e.message).split(REDIS_TOKEN || "\0").join("***")); process.exit(1); });
