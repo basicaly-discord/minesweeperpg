@@ -358,7 +358,7 @@ function newUser(name, pass) {
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
-    radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "ForgeMaster" : "", club: "",
+    radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
     isAdmin, textFont: isAdmin ? "neon" : "default",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
     played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
@@ -989,7 +989,8 @@ const handlers = {
   },
   buy(u, msg) {
     if (!Object.hasOwn(SHOP, msg.id)) return; const item = SHOP[msg.id], s = season(); if (item.season && item.season !== s.key) return;
-    const title = item.value === "season" ? `${s.name} ${s.id.slice(0, 4)} Champion` : item.value, key = item.value === "season" ? msg.id + ":" + s.id : msg.id;
+    const seasonPrefix = { winter: "Frostbound", spring: "Verdant", summer: "Sunlit", autumn: "Amber" }[s.key] || s.name;
+    const title = item.value === "season" ? `${seasonPrefix} ${s.id.slice(0, 4)}` : item.value, key = item.value === "season" ? msg.id + ":" + s.id : msg.id;
     if (!u.owned.includes(key)) { if (!pay(u, item.cost)) return toast(u.id, "You can't afford that yet."); u.owned.push(key); }
     if (item.type === "theme") u.theme = msg.id; else u.title = title; touch(u); sendMe(u);
   },
