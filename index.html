@@ -313,6 +313,7 @@ a.who:hover{text-decoration:underline;color:#0a246a}
           </div>
           <div class="packet p-social">
             <div class="packet-title">Social &amp; Ranks</div>
+            <button data-tab="friends">Friends</button>
             <button data-tab="ranks">Leaderboards</button>
             <button data-tab="club">Clubs</button>
           </div>
@@ -431,6 +432,7 @@ $("banner-close").onclick = () => ($("banner").hidden = true);
 const binds = Object.assign({ left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" }, JSON.parse(store.get("ms_binds") || "{}"));
 let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = store.get("ms_ch") || "global", boardType = "alltime:beginner", clubList = [], rows = [];
 let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, adminFilter = "", onlineFilter = "";
+let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 const chat = [];
 
@@ -533,6 +535,14 @@ function handle(m) {
   else if (m.t === "clubs") { clubList = m.list; drawPanel(); }
   else if (m.t === "board") { boardType = m.type; rows = m.rows; drawPanel(); }
   else if (m.t === "chat") { chat.push(m); if (chat.length > 80) chat.shift(); drawChat(); }
+  else if (m.t === "dm_history") { dmThreads.set(m.withId, m.lines || []); if (tab === "friends") drawPanel(); }
+  else if (m.t === "dm") {
+    const otherId = m.line.fromId === me.id ? m.line.toId : m.line.fromId;
+    const arr = dmThreads.get(otherId) || [];
+    arr.push(m.line); dmThreads.set(otherId, arr.slice(-50));
+    if (m.line.fromId !== me.id) toast(`DM from ${m.line.from}: ${m.line.text}`);
+    if (tab === "friends") drawPanel();
+  }
 }
 
 function drawStats() {
@@ -584,9 +594,16 @@ function drawPanel() {
     const list = onlineList.filter((p) => !onlineFilter || p.name.toLowerCase().includes(onlineFilter.toLowerCase()));
     h = `<div class="row"><input id="online-filter" value="${esc(onlineFilter)}" placeholder="Filter players" style="width:200px"><button data-send="online" class="btn-info">Refresh</button></div>` +
       table(["Player", "Rank", "Level", "Doing", "Challenge"], list.map((p) => `<tr><td>${playerBadge(p, true)}</td><td>${p.rank}</td><td>${p.level}</td><td>${esc(p.doing)}</td><td>${p.id === me.id ? "you" : `<button data-challenge="${p.id}" class="btn-warn">Duel</button>`}</td></tr>`).join(""));
+  } else if (tab === "friends") {
+    const list = data.friends || [];
+    const activeId = dmTarget || list[0]?.id || "";
+    const thread = dmThreads.get(activeId) || [];
+    h = `<h3>Friends</h3>` + (list.length ? table(["Player", "Rank", "Status", "Actions"], list.map((f) => `<tr><td>${playerBadge(f, true)}</td><td>${f.rank}</td><td>${f.online ? `<span class="dot"></span> ${esc(f.doing)}` : `<span class="dot off"></span> Offline`}</td><td><button data-dm-open="${f.id}" class="btn-info">Whisper</button> <button data-challenge="${f.id}" class="btn-warn" ${f.online ? "" : "disabled"}>Duel</button> <button data-friend-rm="${f.id}" class="btn-danger">Remove</button></td></tr>`).join("")) : `<p>No friends yet. Click any player name in chat, ranks, or online players to add them.</p>`) +
+      (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div><b>${esc(x.from)}:</b> ${esc(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" maxlength="240" style="flex:1" placeholder="Send direct message..."><button class="btn-go">Send</button></form></div>` : "");
   } else if (tab === "profile" && viewed) {
     const p = viewed, best = ["beginner", "intermediate", "expert"].map((k) => `${k}: ${p.best[k] ? p.best[k] + "s" : "-"}`).join(", ");
-    h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> ${p.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</div>` + table(["Stat", "Value"], Object.entries({ Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`, "Current streak": p.streak, "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, Trophies: p.trophies, "Gear levels": p.gear }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(""));
+    const actions = p.id === me.id ? "" : `<div class="row">${p.isFriend ? `<button data-friend-rm="${p.id}" class="btn-danger">Remove Friend</button>` : `<button data-friend-add="${p.id}" class="btn-go">Add Friend</button>`} <button data-dm-open="${p.id}" class="btn-info">Whisper</button> ${p.online ? `<button data-challenge="${p.id}" class="btn-warn">Duel</button>` : ""}</div>`;
+    h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> ${p.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</div>${p.bio ? `<p class="sunk">${esc(p.bio)}</p>` : ""}${actions}` + table(["Stat", "Value"], Object.entries({ Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`, "Current streak": p.streak, "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, Trophies: p.trophies, "Gear levels": p.gear }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(""));
   } else if (tab === "quests") {
     h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${(q.have / q.goal) * 100}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
   } else if (tab === "craft") {
@@ -601,7 +618,7 @@ function drawPanel() {
     h = `<div class="row">${Object.entries(types).map(([k, v]) => `<button data-board="${k}" class="${k === boardType ? "on btn-info" : ""}">${v}</button>`).join("")}</div>` + table(["#", "Player", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.value}</td></tr>`).join(""));
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
-    h = `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)}</div></div>` +
+    h = `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
       (!me.isAdmin ? `<div class="sunk"><b>Admin key:</b> <input id="adm-secret" type="password" placeholder="Admin secret"> <button id="adm-claim" class="btn-danger">Activate</button></div>` : "") +
       table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr><tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr><tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr><tr><td>Fast click (open on pointer down)</td><td>${sel("fast", ["on", "off"])}</td></tr><tr><td>Sounds</td><td>${sel("sound", ["on", "off"])}</td></tr>`) +
       `<div class="row" style="margin-top:8px"><button data-logout class="btn-danger">Log out</button></div>`;
@@ -680,7 +697,11 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   const who = e.target.closest("[data-who]"); if (who) return send("profile", { id: who.dataset.who });
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.tab) { tab = d.tab; if (tab === "club") send("clubs"); if (tab === "online") send("online"); if (tab === "ranks") send("board", { type: boardType }); if (tab === "admin") send("admin_state"); drawPanel(); }
+  if (d.tab) { tab = d.tab; if (tab === "club") send("clubs"); if (tab === "online") send("online"); if (tab === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); } if (tab === "ranks") send("board", { type: boardType }); if (tab === "admin") send("admin_state"); drawPanel(); }
+  else if (d.friendAdd) send("friendAdd", { id: d.friendAdd });
+  else if (d.friendRm) send("friendRemove", { id: d.friendRm });
+  else if (d.dmOpen) { dmTarget = d.dmOpen; tab = "friends"; send("dmHistory", { withId: dmTarget }); drawPanel(); }
+  else if (b.id === "bio-save") send("setProfile", { bio: $("bio-input").value });
   else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
   else if (b.id === "adm-claim") send("admin_claim", { secret: $("adm-secret").value });
   else if (b.id === "adm-ann-btn") { send("admin_announce", { text: $("adm-ann").value }); $("adm-ann").value = ""; }
@@ -720,6 +741,7 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "authform") send(e.submitter?.name || "login", { name: $("name").value, pass: $("pass").value });
   if (e.target.id === "clubform") { send("clubCreate", { name: $("cname").value, tag: $("ctag").value }); setTimeout(() => send("clubs"), 300); }
   if (e.target.id === "chatform") { send("chat", { ch: chatCh, text: $("chattext").value }); $("chattext").value = ""; }
+  if (e.target.id === "dmform") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) { send("dm", { toId: fid, text: $("dmtext").value }); $("dmtext").value = ""; } }
 });
 function drawChat() {
   const log = $("chatlog");

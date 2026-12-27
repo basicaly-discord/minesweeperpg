@@ -331,7 +331,7 @@ function migrate(u) {
   const extra = {
     streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], trophies: [], loginDay: "", loginStreak: 0,
     dailyDone: "", dailyDay: "", dailyTime: 0,
-    avatar: "shield", country: "",
+    avatar: "shield", country: "", bio: "", friends: [],
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
     grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
   };
@@ -553,6 +553,7 @@ const duels = new Map();
 const pairCount = new Map();
 let chatSeq = 1;
 const chatLog = { global: [] };
+const dmLog = new Map();
 let duelsLocked = false;
 
 const send = (uid, msg) => {
@@ -603,6 +604,10 @@ function profile(u) {
     night: NIGHT.has(u.theme),
     canClaimDaily: u.loginDay !== dayId(),
     dailyPlayed: u.dailyDone === dayId(),
+    friends: (u.friends || []).map((fid) => db.users[fid]).filter(Boolean).map((f) => ({
+      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
+      rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
+    })),
     me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
@@ -907,6 +912,7 @@ const handlers = {
   setProfile(u, msg) {
     if (msg.avatar !== undefined && AVATARS.includes(msg.avatar)) u.avatar = msg.avatar;
     if (msg.country !== undefined && COUNTRIES.includes(msg.country)) u.country = msg.country;
+    if (msg.bio !== undefined) u.bio = clean(msg.bio, 80);
     touch(u); sendMe(u);
   },
   equip(u, msg) {
@@ -928,7 +934,7 @@ const handlers = {
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1014,6 +1020,33 @@ const handlers = {
     const line = { t: "chat", id: chatSeq++, ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, text };
     if (ch === "global") { chatLog.global = [...chatLog.global.slice(-49), line]; for (const id of sockets.keys()) send(id, line); }
     else db.clubs[ch]?.members.forEach((id) => send(id, line));
+  },
+  friendAdd(u, msg) {
+    const target = db.users[msg.id];
+    if (!target || target.id === u.id) return toast(u.id, "Player not found.");
+    u.friends = Array.from(new Set([...(u.friends || []), target.id]));
+    touch(u); sendMe(u); toast(u.id, `Added ${target.name} to friends.`);
+  },
+  friendRemove(u, msg) {
+    u.friends = (u.friends || []).filter((id) => id !== msg.id);
+    touch(u); sendMe(u);
+  },
+  dmHistory(u, msg) {
+    const other = db.users[msg.withId]; if (!other) return;
+    const key = [u.id, other.id].sort().join(":");
+    send(u.id, { t: "dm_history", withId: other.id, withName: other.name, lines: (dmLog.get(key) || []).slice(-40) });
+  },
+  dm(u, msg) {
+    if (u.mutedUntil && u.mutedUntil > Date.now()) return toast(u.id, "You are muted.");
+    const target = db.users[msg.toId]; if (!target) return toast(u.id, "Player not found.");
+    const text = clean(msg.text, 240); if (!text) return;
+    const key = [u.id, target.id].sort().join(":");
+    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
+    const arr = dmLog.get(key) || [];
+    arr.push(line);
+    dmLog.set(key, arr.slice(-50));
+    send(u.id, { t: "dm", line });
+    if (target.id !== u.id) send(target.id, { t: "dm", line });
   },
   board(u, msg) { send(u.id, { t: "board", type: String(msg.type), rows: leaderboard(String(msg.type)) }); },
 
