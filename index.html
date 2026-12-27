@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minesweeper Online RPG</title>
+<style>
+:root{--bg:#3a6ea5;--win:#ece9d8;--face:#c0c0c0;--hi:#fff;--lo:#808080;--ink:#000;--field:#fff;--bar:linear-gradient(90deg,#0a246a,#a6caf0);--cell:24px}
+body[data-theme=dark]{--bg:#111;--win:#2b2b2b;--face:#4a4a4a;--hi:#6d6d6d;--lo:#1c1c1c;--ink:#eee;--field:#222;--bar:linear-gradient(90deg,#000,#555)}
+body[data-theme=matrix]{--bg:#000;--win:#041204;--face:#0d2b0d;--hi:#1f6b1f;--lo:#020802;--ink:#7f7;--field:#000;--bar:linear-gradient(90deg,#020,#171)}
+body[data-theme=frost]{--bg:#27496d;--win:#e8f3fc;--face:#bcd8ee;--hi:#fff;--lo:#6f93b3;--bar:linear-gradient(90deg,#1b4f80,#b5e2ff)}
+body[data-theme=blossom]{--bg:#8d5a7a;--win:#fcedf3;--face:#ebc3d3;--hi:#fff;--lo:#a8708a;--bar:linear-gradient(90deg,#8a2c5a,#ffc0d8)}
+body[data-theme=beach]{--bg:#1d7f8c;--win:#fbf1d6;--face:#e6d2a0;--hi:#fffbe8;--lo:#a08b55;--bar:linear-gradient(90deg,#006b76,#7fe0e0)}
+body[data-theme=harvest]{--bg:#6b4226;--win:#f6e8d4;--face:#d6b48a;--hi:#fff2df;--lo:#8d6a44;--bar:linear-gradient(90deg,#7a2e0e,#f2a65a)}
+*{box-sizing:border-box}
+body{font:13px Tahoma,Verdana,Arial,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:10px}
+.win,button,.cell{border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
+.win{max-width:1000px;margin:0 auto 10px;background:var(--win);padding:3px}
+.title{background:var(--bar);color:#fff;font-weight:bold;padding:3px 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.body{padding:8px}
+button,input,select{font:inherit;color:var(--ink)}
+button{background:var(--face);padding:3px 10px;cursor:pointer}
+button:active,button.on{border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+button.on{font-weight:bold}
+button:disabled{opacity:.5;cursor:default}
+input,select{background:var(--field);border:1px solid var(--lo);padding:3px 5px}
+input[type=number]{width:62px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.sunk{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:8px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;background:var(--field)}
+td,th{border:1px solid var(--lo);padding:4px 7px;text-align:left}
+th{background:var(--face)}
+.scroll{overflow:auto;text-align:center}
+#game{display:inline-block;background:var(--face);border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:8px;text-align:left}
+#head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.led{font:bold 26px/1 "Courier New",monospace;background:#000;color:#f00;padding:3px 5px;min-width:58px;text-align:right;text-shadow:0 0 3px #f00}
+#smiley{font-size:22px;line-height:1;padding:3px 6px}
+#board{display:grid;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;width:max-content;margin:auto}
+.cell{width:var(--cell);height:var(--cell);background:var(--face) center/75% no-repeat;display:flex;align-items:center;justify-content:center;font:bold calc(var(--cell)*.66) "Courier New",monospace;border-width:3px}
+.cell.open,.cell.down{border-width:1px 0 0 1px;border-color:var(--lo)}
+.cell.flag{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2v8L3 6z' fill='%23e00'/%3E%3Cpath d='M9 2h1v10h2v1h2v2H4v-2h2v-1h3z'/%3E%3C/svg%3E")}
+.cell.mine,.cell.boom{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0v16M0 8h16M2 2l12 12M14 2L2 14' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Crect x='5' y='5' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E")}
+.cell.boom{background-color:#f00}
+.n1{color:#0000ff}.n2{color:#007b00}.n3{color:#e00}.n4{color:#00007b}.n5{color:#7b0000}.n6{color:#007b7b}.n7{color:#000}.n8{color:#666}
+body[data-theme=dark] .cell,body[data-theme=matrix] .cell{filter:none}
+body[data-theme=dark] .n1,body[data-theme=matrix] .n1{color:#7ab8ff}body[data-theme=dark] .n2,body[data-theme=matrix] .n2{color:#7dde7d}body[data-theme=dark] .n3,body[data-theme=matrix] .n3{color:#ff8080}body[data-theme=dark] .n4,body[data-theme=matrix] .n4{color:#c9a5ff}body[data-theme=dark] .n5,body[data-theme=matrix] .n5{color:#ffb070}body[data-theme=dark] .n7,body[data-theme=matrix] .n7{color:#fff}
+.bar{height:11px;background:var(--field);border:1px solid var(--lo)}
+.bar i{display:block;height:100%;background:var(--bar)}
+#chatlog{height:110px;overflow:auto;background:var(--field);text-align:left}
+#toasts{position:fixed;right:10px;bottom:10px;max-width:320px;z-index:9}
+#toasts div{background:#ffffe1;color:#000;border:1px solid #000;padding:8px;margin-top:6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body data-theme="classic">
+<div class="win">
+  <div class="title"><span>&#128163; Minesweeper Online RPG</span><span id="season"></span></div>
+  <div class="body">
+    <div id="auth" class="sunk">
+      <form class="row" id="authform">
+        <input id="name" placeholder="Name" maxlength="16" autocomplete="username" required>
+        <input id="pass" type="password" placeholder="Password (6+)" autocomplete="current-password" required>
+        <button name="login">Log in</button><button name="register">Register</button>
+      </form>
+      <span id="connecting">Connecting... (a sleeping free server takes about a minute to wake)</span>
+    </div>
+    <div id="main" hidden>
+      <div class="row" id="stats"></div>
+      <div class="row" id="tabs"></div>
+      <div id="panel"></div>
+      <div id="play">
+        <div class="row" id="modes"></div>
+        <div class="row" id="controls"></div>
+        <div class="sunk" id="duel" hidden></div>
+        <div class="sunk" id="relics" hidden></div>
+        <div class="scroll">
+          <div id="game" hidden>
+            <div id="head" class="sunk"><span class="led" id="mines">000</span><button id="smiley" title="New game (F2)">&#128578;</button><span class="led" id="time">000</span></div>
+            <div id="board"></div>
+          </div>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:8px">
+          <span id="info"></span>
+          <span><button id="radar">Radar</button> <button id="flagmode">&#128681; Flag mode</button> Zoom <input id="zoom" type="range" min="18" max="40" value="24"></span>
+        </div>
+      </div>
+      <div class="sunk" style="margin-top:8px">
+        <div class="row"><b>Chat</b><button data-ch="global" class="on">Global</button><button data-ch="club">Club</button></div>
+        <div id="chatlog" class="sunk"></div>
+        <form class="row" id="chatform" style="margin:0"><input id="chattext" maxlength="200" style="flex:1" placeholder="Say something"><button>Send</button></form>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toasts"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const binds = Object.assign({ left: "reveal", right: "flag", chord: "left" }, JSON.parse(store.get("ms_binds") || "{}"));
+let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = "global", boardType = "rating", clubList = [], rows = [];
+let flagMode = false, started = 0, running = false, drawn = "";
+const chat = [];
+
+const send = (t, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t, ...extra }));
+
+function toast(text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  $("toasts").append(d);
+  setTimeout(() => d.remove(), 7000);
+}
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+  ws.onopen = () => {
+    $("connecting").hidden = true;
+    const token = store.get("ms_token");
+    if (token) send("resume", { token });
+  };
+  ws.onclose = (e) => {
+    $("connecting").hidden = false;
+    if (e.code === 4000) return toast("You logged in somewhere else. Reload to play here.");
+    setTimeout(connect, 2000);
+  };
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+}
+
+function handle(m) {
+  if (m.t === "auth") {
+    store.set("ms_token", m.token);
+    chat.length = 0;
+    $("auth").hidden = true;
+    $("main").hidden = false;
+    $("pass").value = "";
+  } else if (m.t === "logout") {
+    store.set("ms_token", "");
+    $("auth").hidden = false;
+    $("main").hidden = true;
+  } else if (m.t === "me") {
+    data = m; me = m.me;
+    document.body.dataset.theme = me.theme;
+    drawStats();
+    drawPanel();
+  } else if (m.t === "game") {
+    game = m;
+    if (m.kind !== "duel") { duel = null; $("duel").hidden = true; }
+    started = Date.now() - m.elapsed;
+    running = m.status === "playing";
+    drawGame();
+  } else if (m.t === "duel") {
+    // a vote update carries no result, so keep the one we had
+    if (m.over && !m.result) m.result = duel?.result;
+    duel = m;
+    drawDuel();
+  } else if (m.t === "countdown") {
+    let n = 3;
+    toast("Opponent found! Starting in 3...");
+    const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000);
+  } else if (m.t === "waiting") {
+    $("game").hidden = true;
+    $("duel").hidden = false;
+    $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`;
+    game = null;
+  } else if (m.t === "left") {
+    duel = game = null;
+    $("duel").hidden = $("game").hidden = true;
+    $("info").textContent = "";
+  } else if (m.t === "toast") toast(m.text);
+  else if (m.t === "clubs") { clubList = m.list; drawPanel(); }
+  else if (m.t === "board") { boardType = m.type; rows = m.rows; drawPanel(); }
+  else if (m.t === "chat") { chat.push(m); if (chat.length > 60) chat.shift(); drawChat(); }
+}
+
+/* ----- header, tabs ----- */
+function drawStats() {
+  const s = data.season;
+  const days = Math.max(0, Math.ceil((s.ends - Date.now()) / 86400000));
+  $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
+  $("stats").innerHTML = `<b>${me.title ? esc(me.title) + " " : ""}${esc(me.name)}</b> | ${me.rank} ${me.elo} | Lvl ${me.level} (${me.xp}/${me.xpNeed} XP) |
+    &#129689; ${me.gold} gold | &#9935; ${me.iron} iron | &#128142; ${me.gems} gems | &#10052; ${me.tokens} ${s.token}`;
+  $("radar").textContent = `Radar (${me.radar})`;
+}
+const TABS = { play: "Play", quests: "Quests", craft: "Crafting", shop: "Shop", club: "Clubs", ranks: "Ranks", settings: "Controls" };
+function drawTabs() {
+  $("tabs").innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("");
+  $("play").hidden = tab !== "play";
+  $("panel").hidden = tab === "play";
+}
+const costText = (cost) => Object.entries(cost).map(([k, v]) => `${v} ${k === "tokens" ? data.season.token : k}`).join(", ");
+const table = (head, body) => `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body}</table></div>`;
+
+function drawPanel() {
+  drawTabs();
+  if (!data || tab === "play") return;
+  let h = "";
+  if (tab === "quests") {
+    h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${q.scope === "season" ? "&#10052; " : ""}${esc(q.text)}<br><small>${q.scope}</small></td>
+      <td>${q.have}/${q.goal}<div class="bar"><i style="width:${(q.have / q.goal) * 100}%"></i></div></td>
+      <td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td>
+      <td><button data-act="claim" data-id="${q.id}" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
+  } else if (tab === "craft") {
+    h = table(["Item", "Effect", "Cost", "Owned", ""], Object.entries(data.craft).map(([id, c]) => `<tr><td>${c.name}</td><td>${c.text}</td><td>${costText(c.cost)}</td>
+      <td>${c.once ? (me[id] ? "Yes" : "No") : me[id]}</td><td><button data-act="craft" data-id="${id}" ${c.once && me[id] ? "disabled" : ""}>Craft</button></td></tr>`).join(""));
+  } else if (tab === "shop") {
+    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => {
+      const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id);
+      return `<tr><td>${esc(it.name)}${it.season ? " (this season only)" : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}">${owned ? "Equip" : "Buy"}</button></td></tr>`;
+    }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Back to classic look, no title</button></div>`;
+  } else if (tab === "club") {
+    const c = data.club;
+    h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave">Leave club</button></div>` +
+        table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${esc(m.name)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join(""))
+      : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button>Found club (500 gold)</button></form>` +
+        table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}">Join</button></td></tr>`).join(""));
+  } else if (tab === "ranks") {
+    const types = { rating: "Duel rating", "season:beginner": "Season Beginner", "season:intermediate": "Season Intermediate", "season:expert": "Season Expert", "alltime:beginner": "All-time Beginner", "alltime:intermediate": "All-time Intermediate", "alltime:expert": "All-time Expert", dungeon: "Dungeon depth", clubs: "Clubs" };
+    h = `<div class="row">${Object.entries(types).map(([k, v]) => `<button data-board="${k}" class="${k === boardType ? "on" : ""}">${v}</button>`).join("")}</div>` +
+      table(["#", "Name", /:/.test(boardType) ? "Seconds" : boardType === "dungeon" ? "Floors" : "Points"], rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.value}</td></tr>`).join("")) +
+      `<p>Ranks: Bronze, Silver 1100, Gold 1250, Platinum 1400, Diamond 1600, Master 1800, Grandmaster 2000.</p>`;
+  } else {
+    const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    h = table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr>
+      <tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr>
+      <tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr>`) +
+      `<p>Space = flag or chord the square under the mouse. F2 = new game. Touch: tap to open, hold to flag.</p><div class="row"><button data-logout>Log out</button></div>`;
+  }
+  $("panel").innerHTML = h;
+}
+
+/* ----- play ----- */
+$("modes").innerHTML = `<b>Solo:</b><button data-solo="beginner">Beginner</button><button data-solo="intermediate">Intermediate</button><button data-solo="expert">Expert</button>
+  <b>Custom:</b><input type="number" id="cw" value="20" min="5" max="50" title="Width"><input type="number" id="ch" value="20" min="5" max="40" title="Height"><input type="number" id="cm" value="60" min="1" title="Mines"><button data-solo="custom">Go</button>`;
+$("controls").innerHTML = `<button data-dungeon>&#9876; Dungeon run</button><button data-restart>Abandon run</button> | <b>Duel:</b>
+  <select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select>
+  <button data-quick>Quick match</button><input id="room" placeholder="Friend room name" maxlength="20"><button data-room>Join room</button>`;
+
+function newSolo(mode) {
+  lastMode = mode;
+  send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value });
+}
+
+function drawGame() {
+  $("game").hidden = false;
+  const key = `${game.kind}:${game.w}x${game.h}`;
+  const board = $("board");
+  if (drawn !== key) {
+    drawn = key;
+    board.style.gridTemplateColumns = `repeat(${game.w}, var(--cell))`;
+    board.innerHTML = Array.from({ length: game.w * game.h }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join("");
+  }
+  const cells = board.children;
+  for (const c of cells) { c.className = "cell"; c.textContent = ""; }
+  for (const [i, n] of game.cells) {
+    cells[i].className = `cell open n${n}`;
+    cells[i].textContent = n || "";
+  }
+  for (const i of game.flags) cells[i].className = "cell flag";
+  if (game.status === "won") for (const i of game.mines) cells[i].className = "cell flag";
+  else for (const i of game.mines) if (!game.flags.includes(i)) cells[i].className = "cell open mine";
+  for (const i of game.boom) cells[i].className = "cell open boom";
+  const flags = game.status === "won" ? game.m : game.flags.length;
+  $("mines").textContent = String(game.m - flags).padStart(3, "0");
+  $("smiley").textContent = game.status === "won" ? "\u{1F60E}" : game.status === "lost" ? "\u{1F635}" : "\u{1F642}";
+  tick();
+
+  const run = game.run;
+  $("info").textContent = run ? `Floor ${run.floor} | ${"\u2764".repeat(Math.max(0, run.hearts))} | Shields ${me.shield} | Run gold ${run.loot}` +
+      (run.relics.length ? ` | Relics: ${run.relics.join(", ")}` : "")
+    : `${game.mode} ${game.w}x${game.h}, ${game.m} mines` + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
+  const choosing = run && run.choices && run.choices.length;
+  $("relics").hidden = !choosing;
+  if (choosing) $("relics").innerHTML = `<b>Floor cleared! Pick one relic to go deeper:</b><div class="row" style="margin:6px 0 0">${run.choices.map((c) => `<button data-relic="${c.id}">${esc(c.text)}</button>`).join("")}</div>`;
+}
+
+function drawDuel() {
+  const r = duel.result;
+  $("duel").hidden = false;
+  $("duel").innerHTML = duel.players.map((p) => `<div>${esc(p.name)} - ${p.rank} ${p.elo} ${p.id === duel.you ? "(you)" : ""} ${p.progress}%<div class="bar"><i style="width:${p.progress}%"></i></div></div>`).join("") +
+    (duel.over ? `<div class="row" style="margin:6px 0 0">${r ? `<b>${r.winnerId === duel.you ? "You win!" : "You lose."}</b> ${esc(r.reason)}. ${r.rated ? `Rating ${r.winnerId === duel.you ? "+" : "-"}${r.delta}` : "Unrated (daily limit against this player)"}` : ""}
+      <button data-rematch>Rematch (${duel.votes}/2)</button><button data-leave>Leave</button></div>` : "");
+}
+
+function tick() {
+  const s = !game || game.status === "ready" ? 0 : running ? (Date.now() - started) / 1000 : game.elapsed / 1000;
+  $("time").textContent = String(Math.min(999, Math.max(0, Math.floor(s)))).padStart(3, "0");
+}
+setInterval(() => running && tick(), 200);
+
+/* ----- input ----- */
+function act(i, button) {
+  if (!game || game.status === "won" || game.status === "lost") return;
+  const cell = $("board").children[i];
+  if (cell.classList.contains("open")) {
+    if (binds.chord === button && cell.textContent) send("chord", { i });
+    return;
+  }
+  let action = binds[button];
+  if (flagMode && button === "left") action = action === "flag" ? "reveal" : "flag";
+  send(action, { i });
+}
+let hover = -1, hold = null, held = false, lastTouch = 0;
+const idx = (e) => (e.target.dataset.i === undefined ? -1 : Number(e.target.dataset.i));
+$("board").addEventListener("contextmenu", (e) => e.preventDefault());
+$("board").addEventListener("pointerover", (e) => (hover = idx(e)));
+$("board").addEventListener("pointerleave", () => (hover = -1));
+$("board").addEventListener("pointerdown", (e) => {
+  const i = idx(e);
+  if (i < 0) return;
+  if (e.pointerType === "touch") {
+    lastTouch = Date.now();
+    held = false;
+    hold = setTimeout(() => {
+      held = true;
+      if (!e.target.classList.contains("open")) { send("flag", { i }); navigator.vibrate?.(30); }
+    }, 350);
+  } else if (e.button === 2) act(i, "right");
+  else if (e.button === 0) {
+    $("smiley").textContent = "\u{1F62E}";
+    if (!e.target.classList.contains("open")) e.target.classList.add("down");
+  }
+});
+$("board").addEventListener("pointerup", (e) => {
+  clearTimeout(hold);
+  const i = idx(e);
+  if (i >= 0 && e.button === 0 && e.pointerType !== "touch") act(i, "left");
+});
+$("board").addEventListener("pointercancel", () => clearTimeout(hold));
+$("board").addEventListener("click", (e) => { // touch taps only
+  const i = idx(e);
+  if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left");
+});
+document.addEventListener("pointerup", () => {
+  document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down"));
+  if (game && game.status !== "won" && game.status !== "lost") $("smiley").textContent = "\u{1F642}";
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input,select")) return;
+  if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
+  if (e.code === "Space" && hover >= 0 && tab === "play" && game) {
+    e.preventDefault();
+    const cell = $("board").children[hover];
+    send(cell.classList.contains("open") ? "chord" : "flag", { i: hover });
+  }
+});
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.tab) {
+    tab = d.tab;
+    if (tab === "club") send("clubs");
+    if (tab === "ranks") send("board", { type: boardType });
+    drawPanel();
+  } else if (d.solo) newSolo(d.solo);
+  else if ("dungeon" in d) send("dungeon");
+  else if ("restart" in d) { if (confirm("Abandon this run and start over?")) send("dungeon", { restart: true }); }
+  else if ("quick" in d) send("queue", { mode: $("dmode").value });
+  else if ("room" in d) $("room").value.trim() ? send("room", { name: $("room").value, mode: $("dmode").value }) : toast("Type a room name first.");
+  else if ("leave" in d) send("leave");
+  else if ("rematch" in d) send("rematch");
+  else if (d.relic) send("relic", { id: d.relic });
+  else if (d.act) send(d.act, { id: d.id });
+  else if (d.board) send("board", { type: d.board });
+  else if ("logout" in d) { store.set("ms_token", ""); location.reload(); }
+  else if (d.ch) {
+    chatCh = d.ch;
+    document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b));
+    drawChat();
+  }
+});
+$("smiley").onclick = () => {
+  if (!game) return;
+  if (game.kind === "solo") newSolo(game.mode === "custom" ? "custom" : game.mode);
+  else if (game.kind === "dungeon" && game.status === "lost") send("dungeon");
+};
+$("radar").onclick = () => send("radar");
+$("flagmode").onclick = () => { flagMode = !flagMode; $("flagmode").classList.toggle("on", flagMode); };
+$("zoom").oninput = () => { document.documentElement.style.setProperty("--cell", $("zoom").value + "px"); store.set("ms_zoom", $("zoom").value); };
+if (store.get("ms_zoom")) { $("zoom").value = store.get("ms_zoom"); $("zoom").oninput(); }
+
+document.addEventListener("change", (e) => {
+  if (e.target.dataset.bind) { binds[e.target.dataset.bind] = e.target.value; store.set("ms_binds", JSON.stringify(binds)); }
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.id === "authform") send(e.submitter?.name || "login", { name: $("name").value, pass: $("pass").value });
+  if (e.target.id === "clubform") { send("clubCreate", { name: $("cname").value, tag: $("ctag").value }); setTimeout(() => send("clubs"), 300); }
+  if (e.target.id === "chatform") { send("chat", { ch: chatCh, text: $("chattext").value }); $("chattext").value = ""; }
+});
+function drawChat() {
+  const log = $("chatlog");
+  log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => `<div><b>${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)}</div>`).join("");
+  log.scrollTop = log.scrollHeight;
+}
+
+drawTabs();
+connect();
+</script>
+</body>
+</html>
