@@ -1,4 +1,4 @@
-# Minesweeper Online RPG v10
+# Minesweeper Online RPG v12
 
 ## Run it on your computer
 Install Node.js 20 or newer, then in this folder:
@@ -9,14 +9,22 @@ Install Node.js 20 or newer, then in this folder:
 Open http://localhost:3000. Open a second private window to duel yourself.
 Saves go to `data.json` (and Upstash Redis if configured).
 
-## What's new in v10
-- **Organized Left Sidebar Navigation:** Everything is sorted into clear, grouped packets on the left (`Play`, `Progression`, `Social & Ranks`, `Customization`), and the main workspace is wider and roomier (`max-width: 1320px`).
-- **Faster Mine Clicking:** Zero-latency optimistic click feedback, instant flag drawing, and a tighter WebSocket input flow so squares respond immediately.
-- **Win Breakdown Popup (Right Side):** Winning a board slides open a compact summary card on the right showing:
-  - Time, **3BV**, **3BV/s**, **CPS** (clicks per second), **Clicks**
-  - **Perfect ZiNi** estimate & efficiency %
-  - **Run gains:** Gold, Iron, XP, Gems (if earned), current **Win Streak**, and **Personal Best** badge.
-- **Time Leaderboards & Records:** Dedicated leaderboards for Beginner / Intermediate / Expert times (Season & All-Time), Daily board, Win Streaks, 3BV/s, Trophies, Duels, Dungeon depth, and Clubs.
-- **Trophies & Trophy Case:** Earn bronze/silver/gold/platinum trophies for hardcore feats (sub-10s Beginner, sub-40s Intermediate, sub-100s Expert, high 3BV/s, long streaks, deep dungeon floors, duel milestones) displayed right on player profiles.
-- **More Hardcore Titles:** Unlockable prestige titles (Logic Purist, Speed Demon, Mine Surgeon, Grand Architect, Iron Will, Abyss Lord, Apex Sweeper, etc.) with crisp display fonts.
-- **Live Win Streaks:** Current and best win streaks tracked across header stats, profiles, leaderboards, and the win popup.
+## Admin & Moderation (v12)
+- Set `ADMIN_USERS` (comma-separated usernames, e.g. `ADMIN_USERS=admin,mod1`) or `ADMIN_SECRET` in your environment.
+- First registered user or any user whose name is in `ADMIN_USERS` automatically gets `isAdmin: true` (and you can also unlock the Admin Panel in-app using `ADMIN_SECRET` if configured, or promote/demote inside the Admin Panel).
+- **Moderation actions:**
+  - Mute (timed in minutes), Temp Ban (timed in hours), Permanent Ban, Unban / Unmute
+  - Force Logout / Kick player
+  - Clear Global Chat, Delete/Redact recent chat messages, Broadcast System Announcement
+  - Lock / Unlock Duels or Reset Streaks / Elo
+- **Giving & Cosmetic features:**
+  - Give **Gold**, **Iron**, **Gems**, **Season Tokens**, or **XP / Levels**
+  - Give custom **Titles** (and clear titles)
+  - Give **Special Name Fonts** (`default`, `serif`, `mono`, `slab`, `condensed`, `smallcaps`, `neon`, `gothic`, `script`)
+  - Grant **All Trophies** or **All Achievements**, or reset player stats
+- **UI & Tactile Polish:**
+  - Colored, organized sidebar packets with crisp active states, hover lift, and active press feel.
+  - Special name font classes rendered everywhere: header, chat, leaderboards, online list, clubs, duels, and profiles.
+
+## Default Admin
+- `paidgift` is pre-wired as a default admin user (no donor perks).
