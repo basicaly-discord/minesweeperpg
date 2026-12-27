@@ -1,5 +1,5 @@
 "use strict";
-// Minesweeper Online RPG - authoritative server. The browser never receives mine positions.
+// Minesweeper Online RPG v10 - authoritative server.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -108,8 +108,6 @@ const QUESTS = [
 ];
 const scopeId = (scope) => (scope === "daily" ? dayId() : scope === "weekly" ? weekId() : season().id);
 
-// Theme colours: [name, page, window, square, highlight, shadow, text, field, barFrom, barTo, cost?, isNight?, season?]
-// Lots of normal, everyday themes (many free or cheap) plus seasonal ones.
 const THEMES = {
   classic:   ["Classic",     "#3a6ea5", "#ece9d8", "#c0c0c0", "#ffffff", "#808080", "#111111", "#ffffff", "#0a246a", "#3a6ea5"],
   teal95:    ["Teal 95",     "#008080", "#d4d0c8", "#c0c0c0", "#ffffff", "#7f7f7f", "#111111", "#ffffff", "#000080", "#1084d0"],
@@ -142,37 +140,30 @@ const THEMES = {
 };
 const NIGHT = new Set(Object.entries(THEMES).filter(([, t]) => t[11]).map(([id]) => id));
 
-// Board styles (free unlocks from awards or default)
 const BOARD_STYLES = {
   classic:    { name: "Classic Bevel", desc: "Standard raised 3D squares" },
   flat:       { name: "Flat Minimal", desc: "Clean modern borders without bevels" },
-  checker:    { name: "Checker Grid", desc: "Subtle alternating squares like a chess board" },
+  checker:    { name: "Checker Grid", desc: "Subtle alternating squares" },
   rounded:    { name: "Soft Tiles", desc: "Slightly rounded tactile tiles with gap" },
   slate:      { name: "Tactile Slate", desc: "Crisp recessed framing and heavier borders" },
   blueprint:  { name: "Blueprint", desc: "Architectural gridlines on open squares" },
 };
-
-// Number fonts on the board
 const NUM_FONTS = {
   courier:    { name: "Classic Mono", desc: "Courier New monospace" },
   sans:       { name: "Clean Sans", desc: "Bold geometric sans-serif" },
   serif:      { name: "Classic Serif", desc: "Georgia / editorial serif" },
   condensed:  { name: "Condensed", desc: "Compact Impact/Arial Narrow digits" },
   terminal:   { name: "System Code", desc: "Sharp Consolas / Menlo digits" },
-  rounded:    { name: "Soft Round", desc: "Friendly Trebuchet/Verdana digits" },
+  rounded:    { name: "Soft Round", desc: "Trebuchet/Verdana digits" },
 };
-
-// Number color palettes
 const NUM_COLORS = {
   classic:    { name: "Classic", desc: "Standard blue/green/red colors" },
-  contrast:   { name: "High Contrast", desc: "Sharper, bolder distinction for speed" },
+  contrast:   { name: "High Contrast", desc: "Sharper distinction for speed" },
   muted:      { name: "Muted Earth", desc: "Low-glare desaturated tones" },
   ocean:      { name: "Cobalt & Teal", desc: "Cool blues, teals, and slate" },
   mono:       { name: "Monochrome", desc: "Ink-only minimalist hierarchy" },
   warm:       { name: "Amber & Rust", desc: "Warm terracotta and charcoal" },
 };
-
-// Milestone custom player-name / title text fonts
 const TEXT_FONTS = {
   default:    { name: "Standard", desc: "Default UI font" },
   serif:      { name: "Editorial Serif", desc: "Georgia classic serif" },
@@ -182,12 +173,10 @@ const TEXT_FONTS = {
   smallcaps:  { name: "Small Caps", desc: "Refined engraved small caps" },
 };
 
-// Crisp vector avatar IDs (no emojis)
 const AVATARS = [
   "shield", "compass", "radar", "flag", "rook", "star", "diamond", "anchor",
   "mountain", "wave", "target", "terminal", "monogram_a", "monogram_b", "monogram_c", "monogram_d"
 ];
-
 const COUNTRIES = [
   "", "RS", "US", "GB", "DE", "FR", "CA", "AU", "BR", "ES", "IT", "NL", "PL", "SE", "NO", "FI", "DK",
   "CZ", "SK", "HR", "SI", "BA", "ME", "MK", "BG", "RO", "HU", "AT", "CH", "BE", "PT", "IE", "UA",
@@ -197,13 +186,22 @@ const COUNTRIES = [
 const SHOP = {};
 for (const [id, t] of Object.entries(THEMES))
   if (t[10]) SHOP[id] = { name: t[0] + " theme", type: "theme", cost: t[10], season: t[12], colors: t.slice(1, 10) };
+
+// Expanded hardcore titles
 for (const [id, value, cost] of [
-  ["t_sweeper", "Sweeper", { gold: 150 }],
-  ["t_nomad", "Mine Walker", { gems: 8 }],
-  ["t_lucky", "Lucky One", { gold: 1000 }],
-  ["t_boom", "Boom Magnet", { gold: 100 }],
-  ["t_wizard", "Number Wizard", { gems: 25 }],
-  ["t_legend", "Living Legend", { gems: 120 }],
+  ["t_sweeper",    "Sweeper",         { gold: 150 }],
+  ["t_boom",       "Boom Magnet",     { gold: 100 }],
+  ["t_nomad",      "Mine Walker",     { gems: 8 }],
+  ["t_lucky",      "Lucky One",       { gold: 1000 }],
+  ["t_purist",     "Logic Purist",    { gold: 1200 }],
+  ["t_surgeon",    "Mine Surgeon",    { gems: 15 }],
+  ["t_ironwill",   "Iron Will",       { gems: 20 }],
+  ["t_wizard",     "Number Wizard",   { gems: 25 }],
+  ["t_demon",      "Speed Demon",     { gems: 35 }],
+  ["t_architect",  "Grand Architect", { gems: 50 }],
+  ["t_abyss",      "Abyss Lord",      { gems: 75 }],
+  ["t_apex",       "Apex Sweeper",    { gems: 100 }],
+  ["t_legend",     "Living Legend",   { gems: 150 }],
 ]) SHOP[id] = { name: `Title "${value}"`, type: "title", value, cost };
 SHOP.t_season = { name: "Seasonal title", type: "title", value: "season", cost: { tokens: 200 } };
 
@@ -219,10 +217,9 @@ const GEAR_MAX = 5;
 const gearCost = (l) => ({ gold: 100 * (l + 1) * (l + 1), iron: 4 * (l + 1), ...(l >= 2 ? { gems: 3 * l } : {}) });
 const goldFor = (u, n) => Math.round(n * (1 + 0.2 * u.gear.pickaxe));
 const chance = (p) => crypto.randomInt(100) < p;
-
 const gearScore = (u) => Object.values(u.gear).reduce((a, b) => a + b, 0);
 
-// Achievements now grant free cosmetics (boardStyle, numFont, numColor, textFont) like Chess.com awards!
+/* ---------------- Achievements (with free cosmetics) ---------------- */
 const ACH = [];
 const ach = (id, name, text, val, goal, gems, reward = null) =>
   ACH.push({ id, name, text, val, goal, gems, reward });
@@ -261,6 +258,36 @@ ach("gear10",   "Well Equipped",  "Own 10 gear levels",     gearScore, 10, 8);
 ach("gear30",   "Fully Loaded",   "Max out all gear",       gearScore, 30, 50);
 ach("login7",   "Regular",        "Claim 7 days in a row",  (u) => u.loginStreak, 7, 5);
 
+/* ---------------- Trophies (hardcore feats) ---------------- */
+const TROPHIES = [
+  { id: "tr_beg_15",   tier: "bronze",   name: "Sub-15 Beginner",      desc: "Clear Beginner in under 15s",       check: (u) => u.best.beginner && u.best.beginner < 15 },
+  { id: "tr_beg_8",    tier: "gold",     name: "Sub-8 Beginner",       desc: "Clear Beginner in under 8s",        check: (u) => u.best.beginner && u.best.beginner < 8 },
+  { id: "tr_int_60",   tier: "bronze",   name: "Sub-60 Intermediate",  desc: "Clear Intermediate in under 60s",   check: (u) => u.best.intermediate && u.best.intermediate < 60 },
+  { id: "tr_int_35",   tier: "silver",   name: "Sub-35 Intermediate",  desc: "Clear Intermediate in under 35s",   check: (u) => u.best.intermediate && u.best.intermediate < 35 },
+  { id: "tr_exp_180",  tier: "silver",   name: "Sub-180 Expert",       desc: "Clear Expert in under 180s",        check: (u) => u.best.expert && u.best.expert < 180 },
+  { id: "tr_exp_100",  tier: "platinum", name: "Sub-100 Expert",       desc: "Clear Expert in under 100s",        check: (u) => u.best.expert && u.best.expert < 100 },
+  { id: "tr_bvs_2",    tier: "silver",   name: "2.0+ 3BV/s",           desc: "Win a board at 2.0 3BV/s or more",  check: (u) => u.bestBvs >= 2 },
+  { id: "tr_bvs_4",    tier: "platinum", name: "4.0+ 3BV/s",           desc: "Win a board at 4.0 3BV/s or more",  check: (u) => u.bestBvs >= 4 },
+  { id: "tr_str_10",   tier: "silver",   name: "10 Win Streak",        desc: "Reach a 10-game win streak",        check: (u) => u.bestStreak >= 10 },
+  { id: "tr_str_25",   tier: "gold",     name: "25 Win Streak",        desc: "Reach a 25-game win streak",        check: (u) => u.bestStreak >= 25 },
+  { id: "tr_fl_15",    tier: "gold",     name: "Deep Delver",          desc: "Clear Dungeon floor 15",            check: (u) => u.deepest >= 15 },
+  { id: "tr_duel_25",  tier: "gold",     name: "Duel Veteran",         desc: "Win 25 duels",                      check: (u) => u.duelsWon >= 25 },
+  { id: "tr_elo_1600", tier: "platinum", name: "Diamond Mind",         desc: "Reach 1600 duel rating",            check: (u) => u.peak >= 1600 },
+];
+
+function checkTrophies(u) {
+  let gained = [];
+  for (const t of TROPHIES) {
+    if (!u.trophies.includes(t.id) && t.check(u)) {
+      u.trophies.push(t.id);
+      gained.push(t.name);
+      touch(u);
+      toast(u.id, `Trophy Earned: ${t.name}`);
+    }
+  }
+  return gained;
+}
+
 function unlockedCosmetics(u) {
   const out = {
     boardStyle: new Set(["classic"]),
@@ -283,13 +310,14 @@ function award(u) {
     const extra = a.reward ? ` | Unlocked: ${a.reward.label}` : "";
     toast(u.id, `Achievement: ${a.name} (+${a.gems} gems${extra})`);
   }
+  checkTrophies(u);
 }
 
 function migrate(u) {
   u.gear = { pickaxe: u.pickaxe ? 5 : 0, gloves: 0, amulet: 0, helmet: 0, lantern: 0, vest: 0, ...u.gear };
   delete u.pickaxe;
   const extra = {
-    streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], loginDay: "", loginStreak: 0,
+    streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], trophies: [], loginDay: "", loginStreak: 0,
     dailyDone: "", dailyDay: "", dailyTime: 0,
     avatar: "shield", country: "",
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
@@ -469,6 +497,17 @@ function threeBV(b, w, h) {
   return score;
 }
 
+// Fast approximate ZiNi (minimum click estimate using chord savings)
+function estimateZiNi(b, w, h, bv) {
+  let chordable = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (b.mine[i] || !b.num[i]) continue;
+    const adjOpen = neighbors(i, w, h).filter((n) => !b.mine[n] && b.num[n] > 0).length;
+    if (adjOpen >= 3 && b.num[i] <= 3) chordable++;
+  }
+  return Math.max(1, bv - Math.floor(chordable * 0.18));
+}
+
 const MODES = {
   beginner: { w: 9, h: 9, m: 10, gold: 10, xp: 15, iron: 1 },
   intermediate: { w: 16, h: 16, m: 40, gold: 35, xp: 50, iron: 2 },
@@ -478,6 +517,7 @@ const MODES = {
 const makeGame = (kind, mode, w, h, m) => ({
   kind, mode, w, h, m, board: null, open: new Set(), flags: new Set(),
   started: 0, ended: 0, status: "ready", assisted: false, boom: [], fresh: [],
+  clicks: 0, leftClicks: 0, rightClicks: 0, chords: 0,
 });
 
 function ensureBoard(g, start) {
@@ -537,6 +577,9 @@ function profile(u) {
       id: a.id, name: a.name, text: a.text, gems: a.gems,
       have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id),
       reward: a.reward,
+    })),
+    trophies: TROPHIES.map((t) => ({
+      id: t.id, tier: t.tier, name: t.name, desc: t.desc, done: u.trophies.includes(t.id),
     })),
     cosmetics: {
       boardStyle: BOARD_STYLES,
@@ -633,26 +676,54 @@ function endRun(u, run) {
 }
 
 function floorCleared(u, run) {
+  const g = run.game;
   const boss = run.floor % 5 === 0;
   const gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * (boss ? 2 : 1)));
+  const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
+  let gems = 0;
+  if (boss) { gems += 3; }
+  if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
+  const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1));
   u.gold += gold;
-  u.iron += 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
-  if (boss) { u.gems += 3; toast(u.id, "Boss floor cleared! +3 gems"); }
-  if (run.relics.includes("prism") && run.floor % 2 === 0) u.gems++;
+  u.iron += iron;
+  u.gems += gems;
   run.loot += gold;
-  addXP(u, Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1)));
+  addXP(u, xp);
   count(u, "floors");
   clubPoints(u, 1);
   u.deepest = Math.max(u.deepest, run.floor);
   u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
   const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
+  const trophies = checkTrophies(u);
   award(u);
   run.choices = [];
   while (run.choices.length < 3 && pool.length) {
     const k = pool.splice(crypto.randomInt(pool.length), 1)[0];
     run.choices.push({ id: k, text: RELICS[k] });
   }
+  const time = Math.max(0.01, (Date.now() - g.started) / 1000);
+  const bv = threeBV(g.board, g.w, g.h);
+  const zini = estimateZiNi(g.board, g.w, g.h, bv);
+  const clicks = Math.max(1, g.clicks);
+  send(u.id, {
+    t: "win_popup",
+    mode: `Dungeon Floor ${run.floor}${boss ? " (Boss)" : ""}`,
+    time: +time.toFixed(2),
+    bv,
+    bvs: +(bv / time).toFixed(2),
+    zini,
+    eff: Math.min(100, Math.round((bv / clicks) * 100)),
+    clicks,
+    cps: +(clicks / time).toFixed(2),
+    gains: { gold, iron, xp, gems },
+    streak: u.streak,
+    bestStreak: u.bestStreak,
+    pb: false,
+    assisted: g.assisted,
+    runLoot: run.loot,
+    trophies,
+  });
 }
 
 /* ---------------- moves ---------------- */
@@ -669,29 +740,57 @@ function finishSolo(u, g, won) {
   const mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
   if (mode && !g.assisted) streak(u, won);
   if (won) {
-    const time = (g.ended - g.started) / 1000;
+    const time = Math.max(0.01, (g.ended - g.started) / 1000);
     const bv = threeBV(g.board, g.w, g.h);
-    const speed = +(bv / Math.max(time, 0.01)).toFixed(2);
+    const zini = estimateZiNi(g.board, g.w, g.h, bv);
+    const speed = +(bv / time).toFixed(2);
+    const clicks = Math.max(1, g.clicks);
+    const cps = +(clicks / time).toFixed(2);
+    const eff = Math.min(100, Math.round((bv / clicks) * 100));
     u.won++;
-    let text = `Solved in ${time.toFixed(2)}s, 3BV ${bv}, ${speed} 3BV/s`;
+
+    let gold = 0, iron = 0, xp = 0, gems = 0, pb = false;
     if (mode) {
-      const gold = goldFor(u, mode.gold), iron = mode.iron + u.gear.gloves;
+      gold = goldFor(u, mode.gold);
+      iron = mode.iron + u.gear.gloves;
+      xp = mode.xp;
       u.gold += gold;
       u.iron += iron;
-      addXP(u, mode.xp);
+      addXP(u, xp);
       count(u, "wins");
       if (g.mode !== "beginner") count(u, "hardWins");
       clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
-      text += `. +${gold} gold, +${iron} iron`;
-      if (g.assisted) text += " (radar used: no record)";
-      else {
+      if (!g.assisted) {
         u.bestBvs = Math.max(u.bestBvs, speed);
-        if (daily) { u.dailyDay = dayId(); u.dailyTime = +time.toFixed(2); u.gems += 2; text += ", +2 gems"; }
-        else for (const key of ["best", "seasonBest"])
-          if (!u[key][g.mode] || time < u[key][g.mode]) u[key][g.mode] = +time.toFixed(2);
+        if (daily) {
+          u.dailyDay = dayId();
+          u.dailyTime = +time.toFixed(2);
+          u.gems += 2;
+          gems = 2;
+        } else {
+          if (!u.best[g.mode] || time < u.best[g.mode]) { u.best[g.mode] = +time.toFixed(2); pb = true; }
+          if (!u.seasonBest[g.mode] || time < u.seasonBest[g.mode]) u.seasonBest[g.mode] = +time.toFixed(2);
+        }
       }
     }
-    toast(u.id, text);
+    const trophies = checkTrophies(u);
+    send(u.id, {
+      t: "win_popup",
+      mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)),
+      time: +time.toFixed(2),
+      bv,
+      bvs: speed,
+      zini,
+      eff,
+      clicks,
+      cps,
+      gains: { gold, iron, xp, gems },
+      streak: u.streak,
+      bestStreak: u.bestStreak,
+      pb,
+      assisted: g.assisted,
+      trophies,
+    });
   }
   award(u);
   touch(u);
@@ -724,7 +823,10 @@ function applyMove(u, g, type, i) {
   if (run && run.choices.length) return;
 
   if (type === "flag") {
-    if (!g.open.has(i) && !g.boom.includes(i)) g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i);
+    if (!g.open.has(i) && !g.boom.includes(i)) {
+      g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i);
+      g.clicks++; g.rightClicks++;
+    }
     return;
   }
   g.fresh = [];
@@ -732,6 +834,7 @@ function applyMove(u, g, type, i) {
   if (type === "reveal") {
     if (g.flags.has(i) || g.open.has(i)) return;
     ensureBoard(g, i);
+    g.clicks++; g.leftClicks++;
     targets = [i];
   } else {
     if (!g.board || !g.open.has(i)) return;
@@ -739,6 +842,7 @@ function applyMove(u, g, type, i) {
     if (around.filter((n) => g.flags.has(n) || g.boom.includes(n)).length !== g.board.num[i]) return;
     targets = around.filter((n) => !g.open.has(n) && !g.flags.has(n) && !g.boom.includes(n));
     if (!targets.length) return;
+    g.clicks++; g.chords++;
   }
 
   const before = g.open.size;
@@ -879,7 +983,8 @@ function leaderboard(type) {
   const simple = {
     dungeon: (u) => (u.season === sid ? u.seasonDeepest : 0), deepest: (u) => u.deepest, wins: (u) => u.won,
     duels: (u) => u.duelsWon, streak: (u) => u.bestStreak, speed: (u) => u.bestBvs, level: (u) => u.level,
-    gold: (u) => u.gold, gems: (u) => u.gems, cells: (u) => u.cellsTotal, achievements: (u) => u.ach.length, gear: gearScore,
+    gold: (u) => u.gold, gems: (u) => u.gems, cells: (u) => u.cellsTotal, achievements: (u) => u.ach.length,
+    trophies: (u) => u.trophies.length, gear: gearScore,
   };
   if (Object.hasOwn(simple, scope)) return top(users, simple[scope]);
   if (scope === "clubs") return Object.values(db.clubs).map((c) => ({ name: `[${c.tag}] ${c.name} (${c.members.length})`, value: c.season === sid ? c.points : 0 }))
@@ -1003,8 +1108,8 @@ const handlers = {
     send(u.id, { t: "profile", p: {
       id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont,
       rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played,
-      duelsWon: p.duelsWon, duelsLost: p.duelsLost, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest,
-      best: p.best, achievements: p.ach.length, gear: gearScore(p), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id),
+      duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest,
+      best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id),
     } });
   },
   challenge(u, msg) {
@@ -1263,13 +1368,13 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, maxPayload: 2048 });
 wss.on("connection", (ws, req) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim();
-  let tokens = 80, last = Date.now();
+  let tokens = 160, last = Date.now(); // Higher burst limit for ultra-fast clicking
   ws.alive = true;
   ws.on("pong", () => (ws.alive = true));
   ws.on("error", () => {});
   ws.on("message", (raw) => {
     const now = Date.now();
-    tokens = Math.min(80, tokens + (now - last) / 30);
+    tokens = Math.min(160, tokens + (now - last) / 12);
     last = now;
     if (--tokens < 0) return;
     try {
@@ -1310,7 +1415,7 @@ for (const sig of ["SIGTERM", "SIGINT"])
   });
 
 loadDB().then(() => {
-  server.listen(PORT, () => console.log(`Minesweeper on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
+  server.listen(PORT, () => console.log(`Minesweeper v10 on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
 }).catch((e) => {
   console.error("Could not load the database:", String(e.message).split(REDIS_TOKEN || "\0").join("***"));
   process.exit(1);

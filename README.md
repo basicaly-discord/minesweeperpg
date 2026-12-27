@@ -1,4 +1,4 @@
-# Minesweeper Online RPG (v2.1)
+# Minesweeper Online RPG v10
 
 ## Run it on your computer
 Install Node.js 20 or newer, then in this folder:
@@ -7,20 +7,16 @@ Install Node.js 20 or newer, then in this folder:
     npm start
 
 Open http://localhost:3000. Open a second private window to duel yourself.
-Saves go to `data.json`.
+Saves go to `data.json` (and Upstash Redis if configured).
 
-## What's new in v2.1
-- **No emoji clutter:** replaced UI emojis with crisp inline SVG icons and clean text labels.
-- **Profiles (PFPs & Country Flags):** pick a custom avatar emblem and country flag in Controls or your Profile. Visible across Online, Profiles, Duels, Leaderboards, Clubs, and Chat.
-- **Interactive Awards with Free Cosmetics:** click any Achievement in the Achievements tab to inspect it and claim/equip its free reward (board styles, number fonts, number color palettes, and milestone text fonts).
-- **Custom Fonts for Milestones:** unlock distinct player name/header text fonts as you hit win, speed, duel, dungeon, and level milestones.
-- **Expanded Normal Themes:** 20+ everyday, understated themes (Classic, Paper, Slate, Sage, Sand, Linen, Mist, Spruce, Harbour, Olive, Clay, Pewter, Cream, Parchment, Charcoal, Graphite, Dusk, Espresso, Teal 95, Night) plus seasonal themes.
-
-## Put it online for free (Render + Upstash)
-1. **GitHub:** upload `server.js`, `index.html`, `package.json` and this file to a repository.
-2. **Upstash** (upstash.com): create a free Redis database and copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
-3. **Render** (render.com): New > Web Service > pick your repository.
-   - Build command: `npm install`
-   - Start command: `npm start`
-   - Instance type: Free
-   - Environment variables: add the two Upstash values.
+## What's new in v10
+- **Organized Left Sidebar Navigation:** Everything is sorted into clear, grouped packets on the left (`Play`, `Progression`, `Social & Ranks`, `Customization`), and the main workspace is wider and roomier (`max-width: 1320px`).
+- **Faster Mine Clicking:** Zero-latency optimistic click feedback, instant flag drawing, and a tighter WebSocket input flow so squares respond immediately.
+- **Win Breakdown Popup (Right Side):** Winning a board slides open a compact summary card on the right showing:
+  - Time, **3BV**, **3BV/s**, **CPS** (clicks per second), **Clicks**
+  - **Perfect ZiNi** estimate & efficiency %
+  - **Run gains:** Gold, Iron, XP, Gems (if earned), current **Win Streak**, and **Personal Best** badge.
+- **Time Leaderboards & Records:** Dedicated leaderboards for Beginner / Intermediate / Expert times (Season & All-Time), Daily board, Win Streaks, 3BV/s, Trophies, Duels, Dungeon depth, and Clubs.
+- **Trophies & Trophy Case:** Earn bronze/silver/gold/platinum trophies for hardcore feats (sub-10s Beginner, sub-40s Intermediate, sub-100s Expert, high 3BV/s, long streaks, deep dungeon floors, duel milestones) displayed right on player profiles.
+- **More Hardcore Titles:** Unlockable prestige titles (Logic Purist, Speed Demon, Mine Surgeon, Grand Architect, Iron Will, Abyss Lord, Apex Sweeper, etc.) with crisp display fonts.
+- **Live Win Streaks:** Current and best win streaks tracked across header stats, profiles, leaderboards, and the win popup.
