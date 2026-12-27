@@ -89,13 +89,12 @@ function season(now = new Date()) {
   return { id: `${startYear}-${key}`, key, ...SEASONS[key], ends: Date.UTC(endYear, endMonth, 1) };
 }
 const dayId = () => new Date().toISOString().slice(0, 10);
-const weekId = () => "w" + Math.floor((Date.now() / 86400000 + 3) / 7); // weeks start Monday UTC
+const weekId = () => "w" + Math.floor((Date.now() / 86400000 + 3) / 7);
 
 const RANKS = [[0, "Bronze"], [1100, "Silver"], [1250, "Gold"], [1400, "Platinum"], [1600, "Diamond"], [1800, "Master"], [2000, "Grandmaster"]];
 const rankIndex = (r) => RANKS.reduce((a, [min], i) => (r >= min ? i : a), 0);
 const rankName = (r) => RANKS[rankIndex(r)][1];
 
-// scope, counter, goal, reward
 const QUESTS = [
   { id: "d_win", scope: "daily", text: "Win 3 games", stat: "wins", goal: 3, gold: 60, iron: 2 },
   { id: "d_cells", scope: "daily", text: "Open 500 squares", stat: "cells", goal: 500, gold: 50, iron: 2 },
@@ -109,46 +108,112 @@ const QUESTS = [
 ];
 const scopeId = (scope) => (scope === "daily" ? dayId() : scope === "weekly" ? weekId() : season().id);
 
-// theme colours: page, window, square, highlight, shadow, text, field, title bar from, to
+// Theme colours: [name, page, window, square, highlight, shadow, text, field, barFrom, barTo, cost?, isNight?, season?]
+// Lots of normal, everyday themes (many free or cheap) plus seasonal ones.
 const THEMES = {
-  classic: ["Classic", "#3a6ea5", "#ece9d8", "#c0c0c0", "#fff", "#808080", "#000", "#fff", "#0a246a", "#a6caf0"],
-  dark: ["Night", "#111", "#2b2b2b", "#4a4a4a", "#6d6d6d", "#1c1c1c", "#eee", "#222", "#000", "#555", { gold: 400 }],
-  matrix: ["Terminal", "#000", "#041204", "#0d2b0d", "#1f6b1f", "#020802", "#7f7", "#000", "#020", "#171", { gems: 15 }],
-  retro95: ["Teal 95", "#008080", "#c0c0c0", "#c0c0c0", "#fff", "#808080", "#000", "#fff", "#000080", "#1084d0", { gold: 200 }],
-  paper: ["Paper", "#b8ab8c", "#fbf7ea", "#e9e0c8", "#fff", "#a89a78", "#2b2418", "#fffdf5", "#5a4a2a", "#a8916a", { gold: 300 }],
-  forest: ["Forest", "#1f3d2b", "#e3eedc", "#b4cfa4", "#f2ffe9", "#5f7f52", "#10200c", "#fff", "#1d4d2a", "#7fbf6a", { gold: 600 }],
-  ocean: ["Ocean", "#062c43", "#dff3fb", "#9fd3e8", "#fff", "#4a87a3", "#03212f", "#fff", "#05445e", "#75e6da", { gold: 800 }],
-  sunset: ["Sunset", "#5b2a4a", "#ffe9d6", "#ffc09a", "#fff0e0", "#b86a55", "#3a1420", "#fffaf5", "#7b2d5c", "#ff9a56", { gold: 1000 }],
-  candy: ["Candy", "#ff8fc7", "#fff0fa", "#ffc4e6", "#fff", "#c46a9d", "#5a1040", "#fff", "#d63384", "#8ec5ff", { gems: 20 }],
-  royal: ["Royal", "#24134a", "#eee8ff", "#c3b1f0", "#f7f3ff", "#6e55b0", "#1c0d3d", "#fff", "#2e1065", "#8b5cf6", { gems: 25 }],
-  lava: ["Lava", "#1a0500", "#2a0e08", "#5a1d0e", "#a8401c", "#1f0803", "#ffd9b0", "#190805", "#7a1500", "#ff6a00", { gems: 30 }, true],
-  neon: ["Neon", "#07001a", "#12052e", "#24104f", "#00e5ff", "#ff00c8", "#f4f0ff", "#0b0220", "#ff00c8", "#00e5ff", { gems: 40 }, true],
-  space: ["Deep Space", "#02030a", "#0c1026", "#1d2450", "#4b5699", "#080b1c", "#dfe6ff", "#070a18", "#141b4d", "#6d28d9", { gems: 50 }, true],
-  gold: ["Solid Gold", "#3b2a00", "#fff4c2", "#f0c94a", "#fff3b0", "#9a7400", "#3b2a00", "#fffbe6", "#7a5b00", "#ffd700", { gems: 100 }],
-  frost: ["Frost", "#27496d", "#e8f3fc", "#bcd8ee", "#fff", "#6f93b3", "#000", "#fff", "#1b4f80", "#b5e2ff", { tokens: 150 }, false, "winter"],
-  blossom: ["Blossom", "#8d5a7a", "#fcedf3", "#ebc3d3", "#fff", "#a8708a", "#000", "#fff", "#8a2c5a", "#ffc0d8", { tokens: 150 }, false, "spring"],
-  beach: ["Beach", "#1d7f8c", "#fbf1d6", "#e6d2a0", "#fffbe8", "#a08b55", "#000", "#fff", "#006b76", "#7fe0e0", { tokens: 150 }, false, "summer"],
-  harvest: ["Harvest", "#6b4226", "#f6e8d4", "#d6b48a", "#fff2df", "#8d6a44", "#000", "#fff", "#7a2e0e", "#f2a65a", { tokens: 150 }, false, "autumn"],
+  classic:   ["Classic",     "#3a6ea5", "#ece9d8", "#c0c0c0", "#ffffff", "#808080", "#111111", "#ffffff", "#0a246a", "#3a6ea5"],
+  teal95:    ["Teal 95",     "#008080", "#d4d0c8", "#c0c0c0", "#ffffff", "#7f7f7f", "#111111", "#ffffff", "#000080", "#1084d0"],
+  paper:     ["Paper",       "#c8beaa", "#faf6ec", "#e8e0cc", "#ffffff", "#a89a7e", "#2b2418", "#fffdf7", "#5c4d32", "#8f7a55"],
+  slate:     ["Slate",       "#495464", "#e8eaed", "#cfd4dc", "#ffffff", "#7d8796", "#1d2229", "#ffffff", "#2f3846", "#5c697d"],
+  sage:      ["Sage",        "#536b5d", "#edf2ee", "#d0dcd2", "#ffffff", "#7c9182", "#1c2820", "#f9fcf9", "#375242", "#698774"],
+  sand:      ["Sand",        "#b39f84", "#f5efe6", "#dfd3c1", "#ffffff", "#a18e73", "#30271d", "#fcf9f4", "#6e5a42", "#9e8669"],
+  linen:     ["Linen",       "#9c9488", "#f4f2ee", "#e0ddd6", "#ffffff", "#9e988d", "#24211c", "#fdfcfa", "#544e45", "#827a6e"],
+  mist:      ["Mist",        "#6c7d8c", "#eff3f6", "#d6e0e8", "#ffffff", "#8aa0b2", "#1c2833", "#ffffff", "#3e586e", "#6f8ea8"],
+  cream:     ["Cream",       "#c4b59d", "#fdf8ee", "#eadec9", "#ffffff", "#b09d80", "#332a1d", "#fffcf5", "#7a6448", "#a88f6c"],
+  pewter:    ["Pewter",      "#5a5e63", "#e2e4e6", "#c6cacf", "#f8f9fa", "#7b8087", "#1a1c1f", "#f5f6f7", "#3a3e42", "#656a70"],
+  olive:     ["Olive",       "#4b543b", "#ebede4", "#cfd4be", "#f9faf5", "#7e8566", "#232919", "#fafbf7", "#3d452d", "#6d7854"],
+  harbour:   ["Harbour",     "#2f4f66", "#e6eef2", "#c3d5e0", "#f7fbfd", "#69889c", "#142633", "#f8fbfc", "#1e3c52", "#487494"],
+  clay:      ["Clay",        "#8c6352", "#f4ece8", "#dfccc4", "#fdf9f7", "#a68273", "#301f19", "#fcf7f5", "#6e4332", "#9e6b56"],
+  spruce:    ["Spruce",      "#2c4a3e", "#e5ece9", "#c2d4cc", "#f5faf8", "#658276", "#13241d", "#f6faf8", "#1e3b2f", "#456e5c"],
+  parchment: ["Parchment",   "#9e8f75", "#f2ebd9", "#dbcfb2", "#fbf7ec", "#9c8b68", "#2d2415", "#faf5e6", "#5e4c2e", "#8c744c"],
+  plum:      ["Muted Plum",  "#4d3849", "#efe9ee", "#d6cad4", "#faf6f9", "#877183", "#241822", "#fbf8fa", "#452d40", "#73506c"],
+  forest:    ["Forest",      "#264230", "#e3ece4", "#bdd1bf", "#f2faf2", "#647f67", "#132416", "#ffffff", "#1e4a2b", "#4f805a", { gold: 250 }],
+  ocean:     ["Ocean",       "#174059", "#e4f0f5", "#bdd7e3", "#f5fbff", "#5c889e", "#0f2838", "#ffffff", "#134763", "#4082a3", { gold: 300 }],
+  dark:      ["Night",       "#181a1d", "#272a2f", "#3e434b", "#5b616b", "#181a1d", "#e8eaed", "#1e2024", "#1f2226", "#3a3f47", { gold: 200 }, true],
+  charcoal:  ["Charcoal",    "#141414", "#242424", "#383838", "#545454", "#121212", "#e4e4e4", "#1b1b1b", "#1a1a1a", "#383838", { gold: 200 }, true],
+  graphite:  ["Graphite",    "#1c2026", "#2b3038", "#434b57", "#616b7a", "#181b20", "#dce1e8", "#21252b", "#242933", "#434c5e", { gold: 250 }, true],
+  dusk:      ["Dusk",        "#232635", "#31364a", "#484f69", "#697294", "#1c1f2b", "#e6e8f0", "#262a3a", "#2b3047", "#50597d", { gold: 300 }, true],
+  espresso:  ["Espresso",    "#1f1916", "#2e2622", "#473b35", "#695850", "#1a1412", "#ebe2dc", "#241d19", "#2c221d", "#524139", { gold: 300 }, true],
+  matrix:    ["Terminal",    "#060a06", "#0b140b", "#142414", "#2a4f2a", "#040804", "#9be89b", "#070e07", "#0a1c0a", "#1d4a1d", { gems: 10 }, true],
+  frost:     ["Frost",       "#2b4c6e", "#e8f2fa", "#c1d8eb", "#ffffff", "#6f92b0", "#102030", "#ffffff", "#1e4b78", "#5e92c2", { tokens: 120 }, false, "winter"],
+  blossom:   ["Blossom",     "#8a5a75", "#faedf3", "#e8c5d5", "#ffffff", "#a37089", "#2e1422", "#ffffff", "#803459", "#c97ea0", { tokens: 120 }, false, "spring"],
+  beach:     ["Beach",       "#267a85", "#faf2dc", "#e3d1a3", "#fffcf0", "#9c8856", "#2b210e", "#fffdf5", "#196670", "#5aa6ab", { tokens: 120 }, false, "summer"],
+  harvest:   ["Harvest",     "#6b442a", "#f5e8d6", "#d6b790", "#fff4e4", "#8c6945", "#29180b", "#fffaf2", "#6e3416", "#b87440", { tokens: 120 }, false, "autumn"],
 };
-const NIGHT = new Set(["dark", "matrix", "lava", "neon", "space"]);
+const NIGHT = new Set(Object.entries(THEMES).filter(([, t]) => t[11]).map(([id]) => id));
+
+// Board styles (free unlocks from awards or default)
+const BOARD_STYLES = {
+  classic:    { name: "Classic Bevel", desc: "Standard raised 3D squares" },
+  flat:       { name: "Flat Minimal", desc: "Clean modern borders without bevels" },
+  checker:    { name: "Checker Grid", desc: "Subtle alternating squares like a chess board" },
+  rounded:    { name: "Soft Tiles", desc: "Slightly rounded tactile tiles with gap" },
+  slate:      { name: "Tactile Slate", desc: "Crisp recessed framing and heavier borders" },
+  blueprint:  { name: "Blueprint", desc: "Architectural gridlines on open squares" },
+};
+
+// Number fonts on the board
+const NUM_FONTS = {
+  courier:    { name: "Classic Mono", desc: "Courier New monospace" },
+  sans:       { name: "Clean Sans", desc: "Bold geometric sans-serif" },
+  serif:      { name: "Classic Serif", desc: "Georgia / editorial serif" },
+  condensed:  { name: "Condensed", desc: "Compact Impact/Arial Narrow digits" },
+  terminal:   { name: "System Code", desc: "Sharp Consolas / Menlo digits" },
+  rounded:    { name: "Soft Round", desc: "Friendly Trebuchet/Verdana digits" },
+};
+
+// Number color palettes
+const NUM_COLORS = {
+  classic:    { name: "Classic", desc: "Standard blue/green/red colors" },
+  contrast:   { name: "High Contrast", desc: "Sharper, bolder distinction for speed" },
+  muted:      { name: "Muted Earth", desc: "Low-glare desaturated tones" },
+  ocean:      { name: "Cobalt & Teal", desc: "Cool blues, teals, and slate" },
+  mono:       { name: "Monochrome", desc: "Ink-only minimalist hierarchy" },
+  warm:       { name: "Amber & Rust", desc: "Warm terracotta and charcoal" },
+};
+
+// Milestone custom player-name / title text fonts
+const TEXT_FONTS = {
+  default:    { name: "Standard", desc: "Default UI font" },
+  serif:      { name: "Editorial Serif", desc: "Georgia classic serif" },
+  mono:       { name: "Typewriter", desc: "Courier monospace" },
+  slab:       { name: "Slab Display", desc: "Bold slab / Rockwell style" },
+  condensed:  { name: "Condensed Pro", desc: "Tall narrow headline style" },
+  smallcaps:  { name: "Small Caps", desc: "Refined engraved small caps" },
+};
+
+// Crisp vector avatar IDs (no emojis)
+const AVATARS = [
+  "shield", "compass", "radar", "flag", "rook", "star", "diamond", "anchor",
+  "mountain", "wave", "target", "terminal", "monogram_a", "monogram_b", "monogram_c", "monogram_d"
+];
+
+const COUNTRIES = [
+  "", "RS", "US", "GB", "DE", "FR", "CA", "AU", "BR", "ES", "IT", "NL", "PL", "SE", "NO", "FI", "DK",
+  "CZ", "SK", "HR", "SI", "BA", "ME", "MK", "BG", "RO", "HU", "AT", "CH", "BE", "PT", "IE", "UA",
+  "RU", "TR", "GR", "JP", "KR", "CN", "IN", "MX", "AR", "CL", "CO", "NZ", "ZA", "EG", "IL", "SG", "PH"
+];
 
 const SHOP = {};
 for (const [id, t] of Object.entries(THEMES))
   if (t[10]) SHOP[id] = { name: t[0] + " theme", type: "theme", cost: t[10], season: t[12], colors: t.slice(1, 10) };
 for (const [id, value, cost] of [
-  ["t_sweeper", "Sweeper", { gold: 200 }], ["t_nomad", "Mine Walker", { gems: 10 }], ["t_lucky", "Lucky One", { gold: 1500 }],
-  ["t_boom", "Boom Magnet", { gold: 100 }], ["t_wizard", "Number Wizard", { gems: 30 }], ["t_legend", "Living Legend", { gems: 150 }],
+  ["t_sweeper", "Sweeper", { gold: 150 }],
+  ["t_nomad", "Mine Walker", { gems: 8 }],
+  ["t_lucky", "Lucky One", { gold: 1000 }],
+  ["t_boom", "Boom Magnet", { gold: 100 }],
+  ["t_wizard", "Number Wizard", { gems: 25 }],
+  ["t_legend", "Living Legend", { gems: 120 }],
 ]) SHOP[id] = { name: `Title "${value}"`, type: "title", value, cost };
-SHOP.t_season = { name: "Seasonal title", type: "title", value: "season", cost: { tokens: 250 } };
+SHOP.t_season = { name: "Seasonal title", type: "title", value: "season", cost: { tokens: 200 } };
 
-// Gear boosts rewards and the dungeon only. It never changes duels or record times.
 const GEAR = {
-  pickaxe: { name: "Pickaxe", icon: "\u26CF", text: "+20% gold per level" },
-  gloves: { name: "Gloves", icon: "\u{1F9E4}", text: "+1 bonus iron on every win per level" },
-  amulet: { name: "Amulet", icon: "\u{1F4FF}", text: "+10% XP per level" },
-  helmet: { name: "Helmet", icon: "\u26D1", text: "Dungeon: +1 starting heart at levels 1, 3 and 5" },
-  lantern: { name: "Lantern", icon: "\u{1F3EE}", text: "Dungeon: 20% chance per level of a free opening on a floor" },
-  vest: { name: "Blast Vest", icon: "\u{1F9BA}", text: "Dungeon: 6% chance per level to shrug off a mine" },
+  pickaxe: { name: "Pickaxe", icon: "pick", text: "+20% gold per level" },
+  gloves:  { name: "Gloves", icon: "gloves", text: "+1 bonus iron on every win per level" },
+  amulet:  { name: "Amulet", icon: "amulet", text: "+10% XP per level" },
+  helmet:  { name: "Helmet", icon: "helmet", text: "Dungeon: +1 starting heart at levels 1, 3 and 5" },
+  lantern: { name: "Lantern", icon: "lantern", text: "Dungeon: 20% chance per level of a free opening on a floor" },
+  vest:    { name: "Blast Vest", icon: "vest", text: "Dungeon: 6% chance per level to shrug off a mine" },
 };
 const GEAR_MAX = 5;
 const gearCost = (l) => ({ gold: 100 * (l + 1) * (l + 1), iron: 4 * (l + 1), ...(l >= 2 ? { gems: 3 * l } : {}) });
@@ -156,25 +221,58 @@ const goldFor = (u, n) => Math.round(n * (1 + 0.2 * u.gear.pickaxe));
 const chance = (p) => crypto.randomInt(100) < p;
 
 const gearScore = (u) => Object.values(u.gear).reduce((a, b) => a + b, 0);
+
+// Achievements now grant free cosmetics (boardStyle, numFont, numColor, textFont) like Chess.com awards!
 const ACH = [];
-const ach = (id, name, text, val, goal, gems) => ACH.push({ id, name, text, val, goal, gems });
-for (const [n, label, gems] of [[1, "First Steps", 1], [25, "Getting Good", 3], [100, "Century", 8], [500, "Veteran", 20], [2000, "Unstoppable", 60]])
-  ach("win" + n, label, `Win ${n} games`, (u) => u.won, n, gems);
-for (const [n, label, gems] of [[1, "First Blood", 2], [10, "Duelist", 5], [50, "Gladiator", 15], [250, "Arena King", 50]])
-  ach("duel" + n, label, `Win ${n} duels`, (u) => u.duelsWon, n, gems);
-for (const [n, label, gems] of [[3, "Warm Up", 2], [10, "On Fire", 8], [25, "Untouchable", 25]])
-  ach("streak" + n, label, `Win ${n} in a row`, (u) => u.bestStreak, n, gems);
-for (const [n, label, gems] of [[5, "Delver", 3], [10, "Spelunker", 8], [20, "Abyss Walker", 25], [30, "Core Breaker", 60]])
-  ach("floor" + n, label, `Clear dungeon floor ${n}`, (u) => u.deepest, n, gems);
-for (const [n, label, gems] of [[1000, "Digger", 2], [25000, "Excavator", 10], [250000, "Earth Mover", 50]])
-  ach("cells" + n, label, `Open ${n} squares`, (u) => u.cellsTotal, n, gems);
-for (const [n, label, gems] of [[10, "Level 10", 5], [25, "Level 25", 15], [50, "Level 50", 40]])
-  ach("lvl" + n, label, `Reach level ${n}`, (u) => u.level, n, gems);
-ach("speed1", "Quick Fingers", "Win a board at 1 3BV/s", (u) => u.bestBvs, 1, 3);
-ach("speed3", "Lightning", "Win a board at 3 3BV/s", (u) => u.bestBvs, 3, 20);
-ach("gear10", "Well Equipped", "Own 10 gear levels", gearScore, 10, 8);
-ach("gear30", "Fully Loaded", "Max out all gear", gearScore, 30, 50);
-ach("login7", "Regular", "Claim 7 days in a row", (u) => u.loginStreak, 7, 5);
+const ach = (id, name, text, val, goal, gems, reward = null) =>
+  ACH.push({ id, name, text, val, goal, gems, reward });
+
+ach("win1",     "First Steps",    "Win 1 game",             (u) => u.won, 1, 1,          { type: "boardStyle", id: "flat", label: "Flat Minimal board" });
+ach("win25",    "Getting Good",   "Win 25 games",           (u) => u.won, 25, 3,         { type: "numFont", id: "sans", label: "Clean Sans numbers" });
+ach("win100",   "Century",        "Win 100 games",          (u) => u.won, 100, 8,        { type: "boardStyle", id: "checker", label: "Checker Grid board" });
+ach("win500",   "Veteran",        "Win 500 games",          (u) => u.won, 500, 20,       { type: "textFont", id: "slab", label: "Slab Display name font" });
+ach("win2000",  "Unstoppable",    "Win 2000 games",         (u) => u.won, 2000, 60,      { type: "textFont", id: "smallcaps", label: "Small Caps name font" });
+
+ach("duel1",    "First Blood",    "Win 1 duel",             (u) => u.duelsWon, 1, 2,     { type: "numColor", id: "contrast", label: "High Contrast numbers" });
+ach("duel10",   "Duelist",        "Win 10 duels",           (u) => u.duelsWon, 10, 5,    { type: "boardStyle", id: "rounded", label: "Soft Tiles board" });
+ach("duel50",   "Gladiator",      "Win 50 duels",           (u) => u.duelsWon, 50, 15,   { type: "numFont", id: "condensed", label: "Condensed numbers" });
+ach("duel250",  "Arena King",     "Win 250 duels",          (u) => u.duelsWon, 250, 50,  { type: "numColor", id: "warm", label: "Amber & Rust numbers" });
+
+ach("streak3",  "Warm Up",        "Win 3 in a row",         (u) => u.bestStreak, 3, 2,   { type: "numColor", id: "muted", label: "Muted Earth numbers" });
+ach("streak10", "On Fire",        "Win 10 in a row",        (u) => u.bestStreak, 10, 8,  { type: "numFont", id: "serif", label: "Classic Serif numbers" });
+ach("streak25", "Untouchable",    "Win 25 in a row",        (u) => u.bestStreak, 25, 25, { type: "numColor", id: "mono", label: "Monochrome numbers" });
+
+ach("floor5",   "Delver",         "Clear dungeon floor 5",  (u) => u.deepest, 5, 3,      { type: "boardStyle", id: "slate", label: "Tactile Slate board" });
+ach("floor10",  "Spelunker",      "Clear dungeon floor 10", (u) => u.deepest, 10, 8,     { type: "numColor", id: "ocean", label: "Cobalt & Teal numbers" });
+ach("floor20",  "Abyss Walker",   "Clear dungeon floor 20", (u) => u.deepest, 20, 25,    { type: "boardStyle", id: "blueprint", label: "Blueprint board" });
+ach("floor30",  "Core Breaker",   "Clear dungeon floor 30", (u) => u.deepest, 30, 60,    { type: "textFont", id: "condensed", label: "Condensed Pro name font" });
+
+ach("cells1000",   "Digger",      "Open 1,000 squares",     (u) => u.cellsTotal, 1000, 2,   { type: "numFont", id: "rounded", label: "Soft Round numbers" });
+ach("cells25000",  "Excavator",   "Open 25,000 squares",    (u) => u.cellsTotal, 25000, 10, { type: "textFont", id: "mono", label: "Typewriter name font" });
+ach("cells250000", "Earth Mover", "Open 250,000 squares",   (u) => u.cellsTotal, 250000, 50);
+
+ach("lvl10",    "Level 10",       "Reach level 10",         (u) => u.level, 10, 5,       { type: "textFont", id: "serif", label: "Editorial Serif name font" });
+ach("lvl25",    "Level 25",       "Reach level 25",         (u) => u.level, 25, 15,      { type: "numFont", id: "terminal", label: "System Code numbers" });
+ach("lvl50",    "Level 50",       "Reach level 50",         (u) => u.level, 50, 40);
+
+ach("speed1",   "Quick Fingers",  "Win a board at 1 3BV/s", (u) => u.bestBvs, 1, 3);
+ach("speed3",   "Lightning",      "Win a board at 3 3BV/s", (u) => u.bestBvs, 3, 20);
+ach("gear10",   "Well Equipped",  "Own 10 gear levels",     gearScore, 10, 8);
+ach("gear30",   "Fully Loaded",   "Max out all gear",       gearScore, 30, 50);
+ach("login7",   "Regular",        "Claim 7 days in a row",  (u) => u.loginStreak, 7, 5);
+
+function unlockedCosmetics(u) {
+  const out = {
+    boardStyle: new Set(["classic"]),
+    numFont: new Set(["courier"]),
+    numColor: new Set(["classic"]),
+    textFont: new Set(["default"]),
+  };
+  for (const a of ACH) {
+    if (a.reward && u.ach.includes(a.id)) out[a.reward.type].add(a.reward.id);
+  }
+  return out;
+}
 
 function award(u) {
   for (const a of ACH) {
@@ -182,15 +280,20 @@ function award(u) {
     u.ach.push(a.id);
     u.gems += a.gems;
     touch(u);
-    toast(u.id, `\u{1F3C6} Achievement: ${a.name} (+${a.gems} gems)`);
+    const extra = a.reward ? ` | Unlocked: ${a.reward.label}` : "";
+    toast(u.id, `Achievement: ${a.name} (+${a.gems} gems${extra})`);
   }
 }
 
-// Fills in fields that accounts made by an older version don't have.
 function migrate(u) {
   u.gear = { pickaxe: u.pickaxe ? 5 : 0, gloves: 0, amulet: 0, helmet: 0, lantern: 0, vest: 0, ...u.gear };
   delete u.pickaxe;
-  const extra = { streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], loginDay: "", loginStreak: 0, dailyDone: "", dailyDay: "", dailyTime: 0 };
+  const extra = {
+    streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], loginDay: "", loginStreak: 0,
+    dailyDone: "", dailyDay: "", dailyTime: 0,
+    avatar: "shield", country: "",
+    boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
+  };
   for (const [k, v] of Object.entries(extra)) if (u[k] === undefined) u[k] = v;
   return u;
 }
@@ -219,7 +322,6 @@ function newUser(name, pass) {
 const hashPass = (p, salt) => crypto.scryptSync(p, salt, 32).toString("hex");
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
-// Lazy season rollover: pays last season's rank reward, soft-resets rating.
 function refresh(u) {
   const s = season();
   if (u.season === s.id) return null;
@@ -291,7 +393,6 @@ function layMines(w, h, m, start) {
   return { mine, num };
 }
 
-// Can it be cleared by logic alone? (single-square and subset rules)
 function solvable(b, w, h, start) {
   const open = new Uint8Array(w * h), flag = new Uint8Array(w * h);
   let left = w * h - b.mine.reduce((a, v) => a + v, 0);
@@ -340,7 +441,6 @@ function solvable(b, w, h, start) {
   return true;
 }
 
-// Retry until a no-guess board turns up, within a time budget.
 function generate(w, h, m, start) {
   const until = Date.now() + 250;
   let b;
@@ -387,7 +487,6 @@ function ensureBoard(g, start) {
   g.status = "playing";
 }
 
-// Opens squares; returns the mine hit, or -1.
 function openCells(g, list) {
   let hit = -1;
   const stack = [...list];
@@ -404,13 +503,13 @@ function openCells(g, list) {
 const cleared = (g) => g.open.size === g.w * g.h - g.m;
 
 /* ---------------- sessions ---------------- */
-const sockets = new Map(); // userId -> ws
-const games = new Map(); // userId -> game
-const runs = new Map(); // userId -> dungeon run
-let queue = []; // {uid, mode}
-const rooms = new Map(); // name -> {host, mode}
-const duels = new Map(); // userId -> duel
-const pairCount = new Map(); // "day:a:b" -> rated duels today
+const sockets = new Map();
+const games = new Map();
+const runs = new Map();
+let queue = [];
+const rooms = new Map();
+const duels = new Map();
+const pairCount = new Map();
 const chatLog = { global: [] };
 
 const send = (uid, msg) => {
@@ -426,11 +525,34 @@ function profile(u) {
     return { ...q, have: Math.min(done, q.goal), claimed: u.claimed[q.id] === scopeId(q.scope) };
   });
   const club = db.clubs[u.club];
+  const unl = unlockedCosmetics(u);
+  const freeThemes = Object.entries(THEMES)
+    .filter(([, t]) => !t[10])
+    .map(([id, t]) => ({ id, name: t[0], colors: t.slice(1, 10) }));
   const { salt, hash, tokenHash, counters, claimed, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
-    achievements: ACH.map((a) => ({ name: a.name, text: a.text, gems: a.gems, have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id) })),
+    achievements: ACH.map((a) => ({
+      id: a.id, name: a.name, text: a.text, gems: a.gems,
+      have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id),
+      reward: a.reward,
+    })),
+    cosmetics: {
+      boardStyle: BOARD_STYLES,
+      numFont: NUM_FONTS,
+      numColor: NUM_COLORS,
+      textFont: TEXT_FONTS,
+    },
+    unlocked: {
+      boardStyle: [...unl.boardStyle],
+      numFont: [...unl.numFont],
+      numColor: [...unl.numColor],
+      textFont: [...unl.textFont],
+    },
+    avatars: AVATARS,
+    countries: COUNTRIES,
+    freeThemes,
     colors: (THEMES[u.theme] || THEMES.classic).slice(1, 10),
     night: NIGHT.has(u.theme),
     canClaimDaily: u.loginDay !== dayId(),
@@ -444,7 +566,7 @@ function profile(u) {
       name: club.name, tag: club.tag, owner: club.owner,
       points: club.season === s.id ? club.points : 0,
       members: club.members.map((id) => db.users[id]).filter(Boolean)
-        .map((m) => ({ name: m.name, rank: rankName(m.elo), online: sockets.has(m.id) })),
+        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, rank: rankName(m.elo), online: sockets.has(m.id) })),
     },
   };
 }
@@ -515,7 +637,7 @@ function floorCleared(u, run) {
   const gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * (boss ? 2 : 1)));
   u.gold += gold;
   u.iron += 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
-  if (boss) { u.gems += 3; toast(u.id, "\u{1F479} Boss floor cleared! +3 gems"); }
+  if (boss) { u.gems += 3; toast(u.id, "Boss floor cleared! +3 gems"); }
   if (run.relics.includes("prism") && run.floor % 2 === 0) u.gems++;
   run.loot += gold;
   addXP(u, Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1)));
@@ -552,7 +674,7 @@ function finishSolo(u, g, won) {
     const speed = +(bv / Math.max(time, 0.01)).toFixed(2);
     u.won++;
     let text = `Solved in ${time.toFixed(2)}s, 3BV ${bv}, ${speed} 3BV/s`;
-    if (mode) { // custom boards give no rewards or records
+    if (mode) {
       const gold = goldFor(u, mode.gold), iron = mode.iron + u.gear.gloves;
       u.gold += gold;
       u.iron += iron;
@@ -575,7 +697,6 @@ function finishSolo(u, g, won) {
   touch(u);
 }
 
-// The same board for everybody, derived from the date and a server secret.
 let dailyCache = null;
 function dailyBoard() {
   if (dailyCache?.id === dayId()) return dailyCache;
@@ -602,7 +723,7 @@ function applyMove(u, g, type, i) {
   const run = g.kind === "dungeon" ? runs.get(u.id) : null;
   if (run && run.choices.length) return;
 
-  if (type === "flag") { // the browser draws flags itself, so nothing is echoed back
+  if (type === "flag") {
     if (!g.open.has(i) && !g.boom.includes(i)) g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i);
     return;
   }
@@ -679,7 +800,10 @@ function startDuel(a, b, mode) {
 function sendDuel(duel, result) {
   const players = duel.players.map((id) => {
     const u = db.users[id], g = games.get(id), total = g.w * g.h - g.m;
-    return { id, name: u.name, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
+    return {
+      id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont,
+      elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0
+    };
   });
   duel.players.forEach((id) => {
     if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result });
@@ -693,7 +817,7 @@ function endDuel(duel, winnerId, reason) {
   const key = dayId() + ":" + [w.id, l.id].sort().join(":");
   const played = pairCount.get(key) || 0;
   pairCount.set(key, played + 1);
-  const rated = played < 5; // limits win-trading between two accounts
+  const rated = played < 5;
   let delta = 0;
   if (rated) {
     delta = Math.max(1, Math.round(32 * (1 - 1 / (1 + 10 ** ((l.elo - w.elo) / 400)))));
@@ -746,7 +870,7 @@ function leaderboard(type) {
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
   const top = (list, val, asc) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0))
     .sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
-    .map((u) => ({ id: u.id, name: label(u), value: val(u) }));
+    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, value: val(u) }));
   const [scope, mode] = type.split(":");
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
   if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true);
@@ -764,7 +888,7 @@ function leaderboard(type) {
 }
 
 /* ---------------- who is online ---------------- */
-const invites = new Map(); // targetId -> {from, mode, until}
+const invites = new Map();
 function doing(id) {
   if (duels.has(id) && !duels.get(id).over) return "Duelling";
   if (queue.some((q) => q.uid === id)) return "Looking for a duel";
@@ -783,7 +907,6 @@ function broadcastCount() {
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo));
 const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g, "").trim().slice(0, n);
 
-// Walking away from a started game breaks the win streak.
 function abandon(u) {
   const g = games.get(u.id);
   if (g && g.status === "playing" && ["solo", "daily"].includes(g.kind) && g.mode !== "custom") streak(u, false);
@@ -835,6 +958,32 @@ const handlers = {
     touch(u);
     sendMe(u);
   },
+  setProfile(u, msg) {
+    if (msg.avatar !== undefined && AVATARS.includes(msg.avatar)) u.avatar = msg.avatar;
+    if (msg.country !== undefined && COUNTRIES.includes(msg.country)) u.country = msg.country;
+    touch(u);
+    sendMe(u);
+  },
+  equip(u, msg) {
+    const { kind, id } = msg;
+    if (kind === "theme") {
+      if (Object.hasOwn(THEMES, id) && (!THEMES[id][10] || u.owned.includes(id))) {
+        u.theme = id;
+        touch(u);
+        sendMe(u);
+      }
+      return;
+    }
+    const unl = unlockedCosmetics(u);
+    if (unl[kind] && unl[kind].has(id)) {
+      u[kind] = id;
+      touch(u);
+      sendMe(u);
+      toast(u.id, `Equipped ${kind}: ${id}`);
+    } else {
+      toast(u.id, "That style is still locked. Unlock its achievement first.");
+    }
+  },
   upgrade(u, msg) {
     if (!Object.hasOwn(GEAR, msg.id) || u.gear[msg.id] >= GEAR_MAX) return;
     if (!pay(u, gearCost(u.gear[msg.id]))) return toast(u.id, "Not enough materials.");
@@ -845,14 +994,15 @@ const handlers = {
   },
   online(u) {
     const list = [...sockets.keys()].slice(0, 100).map((id) => db.users[id]).filter(Boolean)
-      .map((p) => ({ id: p.id, name: p.name, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id];
     if (!p) return;
     send(u.id, { t: "profile", p: {
-      id: p.id, name: p.name, title: p.title, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played,
+      id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont,
+      rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played,
       duelsWon: p.duelsWon, duelsLost: p.duelsLost, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest,
       best: p.best, achievements: p.ach.length, gear: gearScore(p), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id),
     } });
@@ -984,6 +1134,10 @@ const handlers = {
   classic(u) {
     u.theme = "classic";
     u.title = "";
+    u.boardStyle = "classic";
+    u.numFont = "courier";
+    u.numColor = "classic";
+    u.textFont = "default";
     touch(u);
     sendMe(u);
   },
@@ -1031,7 +1185,7 @@ const handlers = {
     const ch = msg.ch === "club" ? u.club : "global";
     if (!text || !ch || Date.now() - (u.lastChat || 0) < 1000) return;
     u.lastChat = Date.now();
-    const line = { t: "chat", ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, text };
+    const line = { t: "chat", ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, text };
     if (ch === "global") {
       chatLog.global = [...chatLog.global.slice(-29), line];
       for (const id of sockets.keys()) send(id, line);
@@ -1048,7 +1202,7 @@ function move(u, type, msg) {
 }
 
 /* ---------------- auth and server ---------------- */
-const attempts = new Map(); // ip -> {n, reset}
+const attempts = new Map();
 function limited(ip) {
   const now = Date.now();
   let a = attempts.get(ip);
@@ -1135,7 +1289,7 @@ wss.on("connection", (ws, req) => {
     if (!uid || sockets.get(uid) !== ws) return;
     sockets.delete(uid);
     leaveLobby(uid);
-    setTimeout(() => { if (!sockets.has(uid)) leaveDuel(uid); }, 15000); // reconnect grace
+    setTimeout(() => { if (!sockets.has(uid)) leaveDuel(uid); }, 15000);
   });
 });
 
@@ -1146,7 +1300,7 @@ setInterval(() => {
   }
 }, 30000);
 setInterval(broadcastCount, 3000);
-setInterval(flush, 15000); // stays inside Upstash's free command limit
+setInterval(flush, 15000);
 
 for (const sig of ["SIGTERM", "SIGINT"])
   process.on(sig, async () => {
@@ -1155,7 +1309,6 @@ for (const sig of ["SIGTERM", "SIGINT"])
     process.exit(0);
   });
 
-// If the database can't be read, stop rather than start empty and overwrite it.
 loadDB().then(() => {
   server.listen(PORT, () => console.log(`Minesweeper on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
 }).catch((e) => {

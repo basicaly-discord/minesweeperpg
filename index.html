@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minesweeper Online RPG</title>
 <style>
-:root{--bg:#3a6ea5;--win:#ece9d8;--face:#c0c0c0;--hi:#fff;--lo:#808080;--ink:#000;--field:#fff;--bar:linear-gradient(90deg,#0a246a,#a6caf0);--cell:24px}
+:root{--bg:#3a6ea5;--win:#ece9d8;--face:#c0c0c0;--hi:#fff;--lo:#808080;--ink:#111;--field:#fff;--bar:linear-gradient(90deg,#0a246a,#3a6ea5);--cell:24px}
 *{box-sizing:border-box}
 body{font:13px Tahoma,Verdana,Arial,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:10px}
 .win,button,.cell{border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
-.win{max-width:1000px;margin:0 auto 10px;background:var(--win);padding:3px}
-.title{background:var(--bar);color:#fff;font-weight:bold;padding:3px 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.win{max-width:1040px;margin:0 auto 10px;background:var(--win);padding:3px}
+.title{background:var(--bar);color:#fff;font-weight:bold;padding:4px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.title-left{display:flex;align-items:center;gap:6px}
 .body{padding:8px}
 button,input,select{font:inherit;color:var(--ink)}
-button{background:var(--face);padding:3px 10px;cursor:pointer}
+button{background:var(--face);padding:3px 9px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 button:active,button.on{border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
 button.on{font-weight:bold}
 button:disabled{opacity:.5;cursor:default}
@@ -22,44 +23,117 @@ input[type=number]{width:62px}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .sunk{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);padding:8px;margin-bottom:8px}
 table{width:100%;border-collapse:collapse;background:var(--field)}
-td,th{border:1px solid var(--lo);padding:4px 7px;text-align:left}
+td,th{border:1px solid var(--lo);padding:4px 7px;text-align:left;vertical-align:middle}
 th{background:var(--face)}
 .scroll{overflow:auto;text-align:center}
 #game{display:inline-block;background:var(--face);border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:8px;text-align:left}
 #head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.led{font:bold 26px/1 "Courier New",monospace;background:#000;color:#f00;padding:3px 5px;min-width:58px;text-align:right;text-shadow:0 0 3px #f00}
-#smiley{font-size:22px;line-height:1;padding:3px 6px}
-#board{display:grid;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;width:max-content;margin:auto}
-.cell{width:var(--cell);height:var(--cell);background:var(--face) center/75% no-repeat;display:flex;align-items:center;justify-content:center;font:bold calc(var(--cell)*.66) "Courier New",monospace;border-width:3px}
-.cell.open,.cell.down{border-width:1px 0 0 1px;border-color:var(--lo)}
-.cell.flag{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2v8L3 6z' fill='%23e00'/%3E%3Cpath d='M9 2h1v10h2v1h2v2H4v-2h2v-1h3z'/%3E%3C/svg%3E")}
-.cell.mine,.cell.boom{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0v16M0 8h16M2 2l12 12M14 2L2 14' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Crect x='5' y='5' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E")}
-.cell.boom{background-color:#f00}
-.n1{color:#0000ff}.n2{color:#007b00}.n3{color:#e00}.n4{color:#00007b}.n5{color:#7b0000}.n6{color:#007b7b}.n7{color:#000}.n8{color:#666}
-body.night .n1{color:#7ab8ff}body.night .n2{color:#7dde7d}body.night .n3{color:#ff8080}body.night .n4{color:#c9a5ff}body.night .n5{color:#ffb070}body.night .n7{color:#fff}
-.cell.wait{filter:brightness(.8)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:8px}
-.card{border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:8px;background:var(--win)}
-.card.done{outline:2px solid #e0a800}
-.swatch{display:flex;height:18px;margin:4px 0;border:1px solid #000}.swatch i{flex:1}
+.led{font:bold 26px/1 "Courier New",monospace;background:#111;color:#e00;padding:3px 6px;min-width:60px;text-align:right;letter-spacing:1px}
+#smiley{padding:4px 6px;line-height:0}
+#board{display:grid;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;width:max-content;margin:auto;background:var(--lo)}
+.cell{width:var(--cell);height:var(--cell);background:var(--face) center/70% no-repeat;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:calc(var(--cell)*.65);line-height:1;border-width:3px}
+.cell.open,.cell.down{border-width:1px 0 0 1px;border-color:var(--lo);background-color:var(--field)}
+.cell.flag{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2v8L3 6z' fill='%23d11'/%3E%3Cpath d='M9 2h1v10h2v1h2v2H4v-2h2v-1h3z' fill='%23111'/%3E%3C/svg%3E")}
+.cell.mine,.cell.boom{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0v16M0 8h16M2 2l12 12M14 2L2 14' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='4.8' fill='%23111'/%3E%3Crect x='5.2' y='5.2' width='1.8' height='1.8' fill='%23fff'/%3E%3C/svg%3E")}
+.cell.boom{background-color:#d22}
+.cell.wait{filter:brightness(.85)}
+
+/* Board styles */
+#board.bs-flat .cell{border:1px solid var(--lo)}
+#board.bs-flat .cell.open{border:1px solid rgba(128,128,128,.25)}
+#board.bs-checker .cell:nth-child(odd){filter:brightness(.95)}
+#board.bs-checker .cell.open:nth-child(odd){filter:brightness(.97)}
+#board.bs-rounded{gap:1px;padding:2px;background:var(--lo)}
+#board.bs-rounded .cell{border-radius:3px;border-width:2px}
+#board.bs-rounded .cell.open{border-width:1px}
+#board.bs-slate .cell{border-width:3px}
+#board.bs-slate .cell.open{border-width:1px;background-color:var(--win)}
+#board.bs-blueprint .cell.open{border:1px dashed var(--lo)}
+
+/* Number fonts */
+#board.nf-courier .cell{font-family:"Courier New",Courier,monospace}
+#board.nf-sans .cell{font-family:Arial,Helvetica,sans-serif;font-weight:800}
+#board.nf-serif .cell{font-family:Georgia,"Times New Roman",serif;font-weight:700}
+#board.nf-condensed .cell{font-family:"Arial Narrow",Impact,sans-serif;letter-spacing:-0.5px}
+#board.nf-terminal .cell{font-family:Consolas,Menlo,Monaco,monospace}
+#board.nf-rounded .cell{font-family:Verdana,"Trebuchet MS",sans-serif}
+
+/* Number color palettes */
+.nc-classic .n1{color:#0000e6}.nc-classic .n2{color:#007a00}.nc-classic .n3{color:#d90000}.nc-classic .n4{color:#00007a}.nc-classic .n5{color:#7a0000}.nc-classic .n6{color:#007a7a}.nc-classic .n7{color:#111}.nc-classic .n8{color:#666}
+body.night .nc-classic .n1{color:#7ab8ff}body.night .nc-classic .n2{color:#7dde7d}body.night .nc-classic .n3{color:#ff8080}body.night .nc-classic .n4{color:#c9a5ff}body.night .nc-classic .n5{color:#ffb070}body.night .nc-classic .n6{color:#7adede}body.night .nc-classic .n7{color:#fff}body.night .nc-classic .n8{color:#aaa}
+
+.nc-contrast .n1{color:#0044ff}.nc-contrast .n2{color:#008800}.nc-contrast .n3{color:#cc0000}.nc-contrast .n4{color:#5500aa}.nc-contrast .n5{color:#994400}.nc-contrast .n6{color:#006688}.nc-contrast .n7{color:#000}.nc-contrast .n8{color:#444}
+body.night .nc-contrast .n1{color:#66a3ff}body.night .nc-contrast .n2{color:#5ce65c}body.night .nc-contrast .n3{color:#ff5c5c}body.night .nc-contrast .n4{color:#c285ff}body.night .nc-contrast .n5{color:#ffaa55}body.night .nc-contrast .n6{color:#5cd6ff}body.night .nc-contrast .n7{color:#fff}body.night .nc-contrast .n8{color:#ccc}
+
+.nc-muted .n1{color:#4a6b82}.nc-muted .n2{color:#4e7356}.nc-muted .n3{color:#964f4c}.nc-muted .n4{color:#5c5075}.nc-muted .n5{color:#826043}.nc-muted .n6{color:#426e6e}.nc-muted .n7{color:#333}.nc-muted .n8{color:#777}
+body.night .nc-muted .n1{color:#8bb0c9}body.night .nc-muted .n2{color:#8fb897}body.night .nc-muted .n3{color:#cf8a86}body.night .nc-muted .n4{color:#a89ec2}body.night .nc-muted .n5{color:#c4a182}body.night .nc-muted .n6{color:#83b5b5}body.night .nc-muted .n7{color:#e0e0e0}body.night .nc-muted .n8{color:#999}
+
+.nc-ocean .n1{color:#0a5c8a}.nc-ocean .n2{color:#0e7a72}.nc-ocean .n3{color:#2d4a7a}.nc-ocean .n4{color:#153652}.nc-ocean .n5{color:#0d5966}.nc-ocean .n6{color:#3b6e8c}.nc-ocean .n7{color:#1a2b38}.nc-ocean .n8{color:#6a7f8f}
+body.night .nc-ocean .n1{color:#66c2ff}body.night .nc-ocean .n2{color:#5fd9cf}body.night .nc-ocean .n3{color:#8ab4f8}body.night .nc-ocean .n4{color:#a8d4f0}body.night .nc-ocean .n5{color:#69d2e7}body.night .nc-ocean .n6{color:#96c5d9}body.night .nc-ocean .n7{color:#e8f4fa}body.night .nc-ocean .n8{color:#8ea6b8}
+
+.nc-mono .n1,.nc-mono .n2,.nc-mono .n3,.nc-mono .n4,.nc-mono .n5,.nc-mono .n6,.nc-mono .n7,.nc-mono .n8{color:var(--ink)}
+
+.nc-warm .n1{color:#8c4a27}.nc-warm .n2{color:#6e6b2d}.nc-warm .n3{color:#a62b1f}.nc-warm .n4{color:#4f3524}.nc-warm .n5{color:#78281f}.nc-warm .n6{color:#94622b}.nc-warm .n7{color:#261a14}.nc-warm .n8{color:#6e5e56}
+body.night .nc-warm .n1{color:#e09a72}body.night .nc-warm .n2{color:#c9c579}body.night .nc-warm .n3{color:#f28277}body.night .nc-warm .n4{color:#d1b19b}body.night .nc-warm .n5{color:#e0867d}body.night .nc-warm .n6{color:#e3b176}body.night .nc-warm .n7{color:#f0e8e4}body.night .nc-warm .n8{color:#a89a93}
+
+/* Milestone custom player text fonts */
+.tf-default{font-family:inherit}
+.tf-serif{font-family:Georgia,"Times New Roman",serif;font-weight:bold;letter-spacing:.3px}
+.tf-mono{font-family:"Courier New",Courier,monospace;font-weight:bold}
+.tf-slab{font-family:Rockwell,"Courier New",Georgia,serif;font-weight:bold;letter-spacing:.4px}
+.tf-condensed{font-family:"Arial Narrow",Impact,sans-serif;font-weight:bold;letter-spacing:.6px;text-transform:uppercase;font-size:.95em}
+.tf-smallcaps{font-variant:small-caps;font-weight:bold;letter-spacing:.8px}
+
+/* Avatars & flags */
+.pchip{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+.pfp{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--lo);background:var(--field);color:var(--ink);flex-shrink:0}
+.pfp.lg{width:40px;height:40px}
+.flag-badge{display:inline-block;font:bold 9px/1 Verdana,sans-serif;padding:2px 3px;border:1px solid var(--lo);background:var(--win);color:var(--ink);letter-spacing:.5px}
+.flag-svg{width:18px;height:12px;border:1px solid rgba(0,0,0,.35);display:inline-block;vertical-align:middle;flex-shrink:0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1e9e4a;border:1px solid rgba(0,0,0,.3);vertical-align:middle}
+.dot.off{background:#999}
+.ico{width:14px;height:14px;vertical-align:middle;display:inline-block;flex-shrink:0}
+
+/* Cards & awards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:8px}
+.card{border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:8px;background:var(--win);text-align:left}
+.card.clickable{cursor:pointer}
+.card.clickable:hover{filter:brightness(.97)}
+.card.done{border-color:#c99600 #8a6500 #8a6500 #c99600;background:var(--field)}
+.card.locked{opacity:.78}
+.badge-pill{display:inline-block;font-size:10px;padding:1px 5px;border:1px solid var(--lo);background:var(--face);margin-top:4px}
+.swatch{display:flex;height:16px;margin:4px 0;border:1px solid #000}.swatch i{flex:1}
+.grid-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin:6px 0}
+.pick-btn{padding:6px;justify-content:center;flex-direction:column;gap:2px}
+.pick-btn.on{outline:2px solid var(--ink)}
 a.who{color:inherit;text-decoration:underline;cursor:pointer}
-.confetti{position:fixed;top:-20px;font-size:20px;pointer-events:none;animation:fall 2.2s linear forwards;z-index:10}
-@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
-.bar{height:11px;background:var(--field);border:1px solid var(--lo)}
+.bar{height:10px;background:var(--field);border:1px solid var(--lo);margin:4px 0}
 .bar i{display:block;height:100%;background:var(--bar)}
-#chatlog{height:110px;overflow:auto;background:var(--field);text-align:left}
-#toasts{position:fixed;right:10px;bottom:10px;max-width:320px;z-index:9}
-#toasts div{background:#ffffe1;color:#000;border:1px solid #000;padding:8px;margin-top:6px}
+#chatlog{height:115px;overflow:auto;background:var(--field);text-align:left}
+#chatlog>div{padding:2px 4px;border-bottom:1px solid rgba(128,128,128,.15)}
+#toasts{position:fixed;right:10px;bottom:10px;max-width:340px;z-index:20}
+#toasts div{background:#ffffe1;color:#111;border:1px solid #111;padding:8px;margin-top:6px}
+
+/* Award modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:12px}
+.modal{width:100%;max-width:420px;background:var(--win);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:3px}
+.modal-body{padding:12px}
+.preview-board{display:inline-grid;grid-template-columns:repeat(3,26px);gap:0;border:2px solid var(--lo);margin:6px 0;background:var(--lo)}
+.preview-board div{width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:15px;background:var(--field);border:1px solid var(--lo)}
+
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="win">
-  <div class="title"><span>&#128163; Minesweeper Online RPG</span><span id="season"></span></div>
+  <div class="title">
+    <span class="title-left"><span id="logo-ico"></span> Minesweeper Online RPG</span>
+    <span id="season"></span>
+  </div>
   <div class="body">
     <div id="auth" class="sunk">
       <form class="row" id="authform">
-        <input id="name" placeholder="Name" maxlength="16" autocomplete="username" required>
+        <input id="name" placeholder="Username" maxlength="16" autocomplete="username" required>
         <input id="pass" type="password" placeholder="Password (6+)" autocomplete="current-password" required>
         <button name="login">Log in</button><button name="register">Register</button>
       </form>
@@ -67,7 +141,12 @@ a.who{color:inherit;text-decoration:underline;cursor:pointer}
     </div>
     <div id="main" hidden>
       <div class="row" id="stats"></div>
-      <div class="row"><button id="online" data-tab="online">Players online: 1</button><button id="gift" data-send="login_reward" hidden>&#127873; Claim daily reward</button><span id="ping"></span></div>
+      <div class="row">
+        <button id="online" data-tab="online"><span class="dot"></span> Players online: 1</button>
+        <button id="gift" data-send="login_reward" hidden>Claim daily reward</button>
+        <button id="locker-btn" data-tab="styles">Themes &amp; Styles</button>
+        <span id="ping"></span>
+      </div>
       <div class="row" id="tabs"></div>
       <div id="panel"></div>
       <div id="play">
@@ -77,13 +156,13 @@ a.who{color:inherit;text-decoration:underline;cursor:pointer}
         <div class="sunk" id="relics" hidden></div>
         <div class="scroll">
           <div id="game" hidden>
-            <div id="head" class="sunk"><span class="led" id="mines">000</span><button id="smiley" title="New game (F2)">&#128578;</button><span class="led" id="time">000</span></div>
+            <div id="head" class="sunk"><span class="led" id="mines">000</span><button id="smiley" title="New game (F2)"></button><span class="led" id="time">000</span></div>
             <div id="board"></div>
           </div>
         </div>
         <div class="row" style="justify-content:space-between;margin-top:8px">
           <span id="info"></span>
-          <span><button id="radar">Radar</button> <button id="flagmode">&#128681; Flag mode</button> Zoom <input id="zoom" type="range" min="18" max="40" value="24"></span>
+          <span><button id="radar">Radar</button> <button id="flagmode">Flag mode</button> Zoom <input id="zoom" type="range" min="18" max="40" value="24"></span>
         </div>
       </div>
       <div class="sunk" style="margin-top:8px">
@@ -92,6 +171,13 @@ a.who{color:inherit;text-decoration:underline;cursor:pointer}
         <form class="row" id="chatform" style="margin:0"><input id="chattext" maxlength="200" style="flex:1" placeholder="Say something"><button>Send</button></form>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="modal" class="modal-bg" hidden>
+  <div class="modal">
+    <div class="title"><span id="modal-title">Achievement</span><button id="modal-close" style="padding:0 6px">X</button></div>
+    <div class="modal-body" id="modal-body"></div>
   </div>
 </div>
 <div id="toasts"></div>
@@ -103,6 +189,96 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
+
+/* Crisp minimal SVG icons (replaces emoji clutter) */
+const ICONS = {
+  mine: `<svg class="ico" viewBox="0 0 16 16"><path d="M8 1v14M1 8h14M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="4.5" fill="currentColor"/><rect x="5.5" y="5.5" width="2" height="2" fill="#fff"/></svg>`,
+  smile: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><circle cx="7" cy="8" r="1.2" fill="#111"/><circle cx="13" cy="8" r="1.2" fill="#111"/><path d="M6 12.2c1 1.9 7 1.9 8 0" fill="none" stroke="#111" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  win: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><rect x="4.8" y="6.3" width="4.4" height="2.8" fill="#111"/><rect x="10.8" y="6.3" width="4.4" height="2.8" fill="#111"/><path d="M9.2 7.2h1.6M6 12.5c1.1 1.7 6.9 1.7 8 0" fill="none" stroke="#111" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  lose: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><path d="M6 6.5l2.5 2.5M8.5 6.5L6 9M11.5 6.5l2.5 2.5M14 6.5l-2.5 2.5" stroke="#111" stroke-width="1.4"/><path d="M6.5 14c1-1.6 6-1.6 7 0" fill="none" stroke="#111" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  oh: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><circle cx="7" cy="8" r="1.2" fill="#111"/><circle cx="13" cy="8" r="1.2" fill="#111"/><circle cx="10" cy="13.2" r="2" fill="none" stroke="#111" stroke-width="1.4"/></svg>`,
+  trophy: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h8v4a4 4 0 01-8 0V2zm0 1H2v2a2 2 0 002 2m8-4h2v2a2 2 0 01-2 2M8 10v3m-3 1h6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  lock: `<svg class="ico" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 7V5a3 3 0 016 0v2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  pick: `<svg class="ico" viewBox="0 0 16 16"><path d="M3 5c3-2 7-2 10 0M8 4v10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`,
+  gloves: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 13V6h2v4h1V4h2v6h1V5h2v8z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`,
+  amulet: `<svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 2l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  helmet: `<svg class="ico" viewBox="0 0 16 16"><path d="M2 11a6 6 0 0112 0v2H2z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  lantern: `<svg class="ico" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 4V2h4v2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  vest: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h3l1 2 1-2h3l2 4v8H2V6z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
+};
+
+/* Vector avatars (PFPs) */
+const AVATAR_SVGS = {
+  shield: `<path d="M8 1.5l5.5 2v4.8c0 3.2-2.2 5.4-5.5 6.4-3.3-1-5.5-3.2-5.5-6.4V3.5z" fill="#3a6ea5" stroke="#111" stroke-width="1"/>`,
+  compass: `<circle cx="8" cy="8" r="6" fill="#ece9d8" stroke="#111" stroke-width="1"/><path d="M8 3.5L10 8l-2 4.5L6 8z" fill="#b33"/>`,
+  radar: `<circle cx="8" cy="8" r="6" fill="#1b3a2e" stroke="#111" stroke-width="1"/><circle cx="8" cy="8" r="3" fill="none" stroke="#6bd490"/><path d="M8 8l4-3" stroke="#6bd490" stroke-width="1.3"/>`,
+  flag: `<path d="M4 2v12M4 3h8l-2 3 2 3H4" fill="#c33" stroke="#111" stroke-width="1"/>`,
+  rook: `<path d="M4 3h2v2h1V3h2v2h1V3h2v4l-1.5 1.5V12h1.5v2H4v-2h1.5V8.5L4 7z" fill="#555" stroke="#111" stroke-width=".9"/>`,
+  star: `<path d="M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z" fill="#d4a017" stroke="#111" stroke-width=".8"/>`,
+  diamond: `<path d="M8 1.5l5.5 6.5-5.5 6.5L2.5 8z" fill="#2e7d9b" stroke="#111" stroke-width="1"/>`,
+  anchor: `<path d="M8 2v11m-4-3a4 4 0 008 0M6 4h4" fill="none" stroke="#1f3b5c" stroke-width="1.6"/>`,
+  mountain: `<path d="M1.5 13L6.5 4l3 5 2-3 3 7z" fill="#5c6e58" stroke="#111" stroke-width=".9"/>`,
+  wave: `<path d="M1.5 9c2-3 4-3 6 0s4 3 7 0M1.5 12c2-3 4-3 6 0s4 3 7 0" fill="none" stroke="#1d6fa5" stroke-width="1.6"/>`,
+  target: `<circle cx="8" cy="8" r="6" fill="none" stroke="#111" stroke-width="1.2"/><circle cx="8" cy="8" r="3.2" fill="none" stroke="#c33" stroke-width="1.2"/><circle cx="8" cy="8" r="1" fill="#111"/>`,
+  terminal: `<rect x="1.5" y="2.5" width="13" height="11" fill="#111"/><path d="M4 6l2.5 2L4 10m4 0h4" fill="none" stroke="#7f7" stroke-width="1.2"/>`,
+  monogram_a: `<rect x="1" y="1" width="14" height="14" fill="#2f4f66"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">A</text>`,
+  monogram_b: `<rect x="1" y="1" width="14" height="14" fill="#5c4033"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">B</text>`,
+  monogram_c: `<rect x="1" y="1" width="14" height="14" fill="#3a5a40"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">C</text>`,
+  monogram_d: `<rect x="1" y="1" width="14" height="14" fill="#4d3849"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">D</text>`,
+};
+
+/* Crisp inline SVG country flags (tri-stripe/common flags, crisp code badge fallback) */
+const FLAGS = {
+  RS: `<rect width="18" height="4" fill="#c6363c"/><rect y="4" width="18" height="4" fill="#0c4076"/><rect y="8" width="18" height="4" fill="#fff"/>`,
+  US: `<rect width="18" height="12" fill="#fff"/><path d="M0 1h18M0 3.5h18M0 6h18M0 8.5h18M0 11h18" stroke="#b22234" stroke-width="1.2"/><rect width="8" height="6.5" fill="#3c3b6e"/>`,
+  GB: `<rect width="18" height="12" fill="#012169"/><path d="M0 0l18 12M18 0L0 12" stroke="#fff" stroke-width="2"/><path d="M9 0v12M0 6h18" stroke="#fff" stroke-width="3"/><path d="M9 0v12M0 6h18" stroke="#c8102e" stroke-width="1.6"/>`,
+  DE: `<rect width="18" height="4" fill="#111"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/>`,
+  FR: `<rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/>`,
+  IT: `<rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/>`,
+  ES: `<rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/>`,
+  NL: `<rect width="18" height="4" fill="#ae1c28"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#21468b"/>`,
+  PL: `<rect width="18" height="6" fill="#fff"/><rect y="6" width="18" height="6" fill="#dc143c"/>`,
+  SE: `<rect width="18" height="12" fill="#006aa7"/><path d="M6 0v12M0 6h18" stroke="#fecc00" stroke-width="2.4"/>`,
+  NO: `<rect width="18" height="12" fill="#ba0c2f"/><path d="M6 0v12M0 6h18" stroke="#fff" stroke-width="3"/><path d="M6 0v12M0 6h18" stroke="#00205b" stroke-width="1.5"/>`,
+  FI: `<rect width="18" height="12" fill="#fff"/><path d="M6 0v12M0 6h18" stroke="#003580" stroke-width="2.6"/>`,
+  DK: `<rect width="18" height="12" fill="#c60c30"/><path d="M6 0v12M0 6h18" stroke="#fff" stroke-width="2.4"/>`,
+  UA: `<rect width="18" height="6" fill="#005bbb"/><rect y="6" width="18" height="6" fill="#ffd500"/>`,
+  RU: `<rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#0039a6"/><rect y="8" width="18" height="4" fill="#d52b1e"/>`,
+  JP: `<rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.4" fill="#bc002d"/>`,
+  KR: `<rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#c60c30"/><path d="M6 6a3 3 0 006 0z" fill="#003478"/>`,
+  BR: `<rect width="18" height="12" fill="#009c3b"/><path d="M9 1.5L16.5 6 9 10.5 1.5 6z" fill="#ffdf00"/><circle cx="9" cy="6" r="2.2" fill="#002776"/>`,
+  CA: `<rect width="4.5" height="12" fill="#d80621"/><rect x="4.5" width="9" height="12" fill="#fff"/><rect x="13.5" width="4.5" height="12" fill="#d80621"/><rect x="7.5" y="4.5" width="3" height="3" fill="#d80621"/>`,
+  BG: `<rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#00966e"/><rect y="8" width="18" height="4" fill="#d62612"/>`,
+  HU: `<rect width="18" height="4" fill="#cd2a3e"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#436f4d"/>`,
+  RO: `<rect width="6" height="12" fill="#002b7f"/><rect x="6" width="6" height="12" fill="#fcd116"/><rect x="12" width="6" height="12" fill="#ce1126"/>`,
+  AT: `<rect width="18" height="4" fill="#ed2939"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#ed2939"/>`,
+  HR: `<rect width="18" height="4" fill="#ff0000"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#171796"/>`,
+  SI: `<rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#005da4"/><rect y="8" width="18" height="4" fill="#ed1c24"/>`,
+  CZ: `<rect width="18" height="6" fill="#fff"/><rect y="6" width="18" height="6" fill="#d7141a"/><path d="M0 0l8 6-8 6z" fill="#11457e"/>`,
+  BE: `<rect width="6" height="12" fill="#111"/><rect x="6" width="6" height="12" fill="#fae042"/><rect x="12" width="6" height="12" fill="#ed2939"/>`,
+  CH: `<rect width="18" height="12" fill="#da291c"/><path d="M9 3v6M6 6h6" stroke="#fff" stroke-width="2.2"/>`,
+  IE: `<rect width="6" height="12" fill="#169b62"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ff883e"/>`,
+  PT: `<rect width="7" height="12" fill="#006600"/><rect x="7" width="11" height="12" fill="#ff0000"/><circle cx="7" cy="6" r="2.1" fill="#ffcc00"/>`,
+};
+
+const renderPfp = (id, lg = false) =>
+  `<span class="pfp${lg ? " lg" : ""}" title="${esc(id || "shield")}"><svg viewBox="0 0 16 16" width="${lg ? 32 : 16}" height="${lg ? 32 : 16}">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
+
+const renderFlag = (code) => {
+  if (!code) return "";
+  if (FLAGS[code]) return `<svg class="flag-svg" viewBox="0 0 18 12" title="${esc(code)}">${FLAGS[code]}</svg>`;
+  return `<span class="flag-badge" title="${esc(code)}">${esc(code)}</span>`;
+};
+
+const playerBadge = (p, link = false) => {
+  const tf = p.textFont ? `tf-${esc(p.textFont)}` : "";
+  const nm = `<span class="${tf}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`;
+  return `<span class="pchip">${renderPfp(p.avatar)}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}">${nm}</a>` : nm}</span>`;
+};
+
+$("logo-ico").innerHTML = ICONS.mine;
+$("smiley").innerHTML = ICONS.smile;
+
 const binds = Object.assign({ left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" }, JSON.parse(store.get("ms_binds") || "{}"));
 let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = "global", boardType = "rating", clubList = [], rows = [];
 let flagMode = false, started = 0, running = false, drawn = "";
@@ -119,24 +295,18 @@ function beep(freq, ms = 60, type = "square", vol = 0.04, delay = 0) {
   o.connect(g).connect(audio.destination); o.start(t); o.stop(t + ms / 1000);
 }
 addEventListener("pointerdown", () => { try { audio ||= new AudioContext(); audio.resume(); } catch {} });
-function party() {
-  for (let i = 0; i < 30; i++) {
-    const d = document.createElement("span");
-    d.className = "confetti";
-    d.textContent = ["\u{1F389}", "\u2728", "\u{1F48E}", "\u2B50"][i % 4];
-    d.style.left = Math.random() * 100 + "vw";
-    d.style.animationDelay = Math.random() * 0.6 + "s";
-    document.body.append(d);
-    setTimeout(() => d.remove(), 3200);
-  }
-  [523, 659, 784, 1047].forEach((f, i) => beep(f, 150, "triangle", 0.08, i * 0.1));
-}
 
 function toast(text) {
   const d = document.createElement("div");
   d.textContent = text;
   $("toasts").append(d);
   setTimeout(() => d.remove(), 7000);
+}
+
+function applyCosmetics() {
+  if (!me) return;
+  const b = $("board");
+  b.className = `bs-${me.boardStyle || "classic"} nf-${me.numFont || "courier"} nc-${me.numColor || "classic"}`;
 }
 
 function ping() { pingAt = Date.now(); send("ping"); }
@@ -175,6 +345,7 @@ function handle(m) {
     document.body.style.setProperty("--bar", `linear-gradient(90deg,${m.colors[7]},${m.colors[8]})`);
     document.body.classList.toggle("night", m.night);
     $("gift").hidden = !m.canClaimDaily;
+    applyCosmetics();
     drawStats();
     drawPanel();
   } else if (m.t === "game") {
@@ -192,9 +363,8 @@ function handle(m) {
     running = game.status === "playing";
     drawGame(changed);
     if (game.boom.length > boomsBefore && m.partial) beep(70, 400, "sawtooth", 0.15);
-    if (game.status === "won" && was && was !== "won") party();
+    if (game.status === "won" && was && was !== "won") [523, 659, 784, 1047].forEach((f, i) => beep(f, 150, "triangle", 0.08, i * 0.1));
   } else if (m.t === "duel") {
-    // a vote update carries no result, so keep the one we had
     if (m.over && !m.result) m.result = duel?.result;
     duel = m;
     drawDuel();
@@ -211,8 +381,8 @@ function handle(m) {
     duel = game = null;
     $("duel").hidden = $("game").hidden = true;
     $("info").textContent = "";
-  } else if (m.t === "count") $("online").textContent = `\u{1F7E2} Players online: ${m.n}`;
-  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 ? " (far server: squares open slower)" : ""}`; }
+  } else if (m.t === "count") $("online").innerHTML = `<span class="dot"></span> Players online: ${m.n}`;
+  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 ? " (high latency)" : ""}`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
   else if (m.t === "profile") { viewed = m.p; tab = "profile"; drawPanel(); }
   else if (m.t === "invite") {
@@ -233,11 +403,10 @@ function drawStats() {
   const s = data.season;
   const days = Math.max(0, Math.ceil((s.ends - Date.now()) / 86400000));
   $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
-  $("stats").innerHTML = `<b>${me.title ? esc(me.title) + " " : ""}${esc(me.name)}</b> | ${me.rank} ${me.elo} | Lvl ${me.level} (${me.xp}/${me.xpNeed} XP) |
-    &#129689; ${me.gold} gold | &#9935; ${me.iron} iron | &#128142; ${me.gems} gems | &#10052; ${me.tokens} ${s.token}`;
+  $("stats").innerHTML = `${playerBadge(me, false)} | <b>${me.rank} ${me.elo}</b> | Lvl ${me.level} (${me.xp}/${me.xpNeed} XP) | ${me.gold} gold | ${me.iron} iron | ${me.gems} gems | ${me.tokens} ${s.token}`;
   $("radar").textContent = `Radar (${me.radar})`;
 }
-const TABS = { play: "Play", quests: "Quests", gear: "Gear", awards: "Achievements", online: "Online", craft: "Crafting", shop: "Shop", club: "Clubs", ranks: "Ranks", settings: "Controls" };
+const TABS = { play: "Play", quests: "Quests", gear: "Gear", awards: "Achievements", styles: "Themes & Styles", online: "Online", craft: "Crafting", shop: "Shop", club: "Clubs", ranks: "Ranks", settings: "Profile & Controls" };
 function drawTabs() {
   $("tabs").innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${v}</button>`).join("");
   $("play").hidden = tab !== "play";
@@ -246,26 +415,85 @@ function drawTabs() {
 const costText = (cost) => Object.entries(cost).map(([k, v]) => `${v} ${k === "tokens" ? data.season.token : k}`).join(", ");
 const table = (head, body) => `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body}</table></div>`;
 
+function openAwardModal(a) {
+  $("modal-title").textContent = a.name;
+  const reward = a.reward;
+  let rewardHtml = `<p><b>Gem reward:</b> +${a.gems} gems</p>`;
+  if (reward) {
+    const equipped = me[reward.type] === reward.id;
+    let preview = "";
+    if (reward.type === "numColor" || reward.type === "numFont" || reward.type === "boardStyle") {
+      const bs = reward.type === "boardStyle" ? reward.id : me.boardStyle;
+      const nf = reward.type === "numFont" ? reward.id : me.numFont;
+      const nc = reward.type === "numColor" ? reward.id : me.numColor;
+      preview = `<div class="preview-board bs-${bs} nf-${nf} nc-${nc}"><div class="n1">1</div><div class="n2">2</div><div class="n3">3</div></div>`;
+    } else if (reward.type === "textFont") {
+      preview = `<div class="sunk tf-${reward.id}" style="font-size:16px">${esc(me.name)}</div>`;
+    }
+    rewardHtml += `<div class="sunk">
+      <b>Free Award Cosmetic:</b> ${esc(reward.label)}<br>
+      ${preview}<br>
+      ${a.done
+        ? (equipped ? `<b>Currently equipped</b>` : `<button data-equip="${reward.type}" data-id="${reward.id}">Equip now</button>`)
+        : `<small>Unlock this achievement to equip for free.</small>`}
+    </div>`;
+  }
+  $("modal-body").innerHTML = `
+    <p><b>Status:</b> ${a.done ? "Unlocked" : "Locked"} (${a.have}/${a.goal})</p>
+    <div class="bar"><i style="width:${(a.have / a.goal) * 100}%"></i></div>
+    <p>${esc(a.text)}</p>
+    ${rewardHtml}
+  `;
+  $("modal").hidden = false;
+}
+
+$("modal-close").onclick = () => ($("modal").hidden = true);
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) $("modal").hidden = true; });
+
 function drawPanel() {
   drawTabs();
   if (!data || tab === "play") return;
   let h = "";
   if (tab === "gear") {
-    h = `<p>Gear boosts your rewards and your dungeon runs. It never affects duels or record times.</p><div class="cards">${data.gear.map((g) => `<div class="card ${g.level === 5 ? "done" : ""}"><b>${g.icon} ${g.name}</b> Lv ${g.level}/5<div class="bar"><i style="width:${g.level * 20}%"></i></div><p>${g.text}</p>
+    h = `<p>Gear boosts your rewards and dungeon runs. It never affects duels or record times.</p><div class="cards">${data.gear.map((g) => `<div class="card ${g.level === 5 ? "done" : ""}"><b>${ICONS[g.icon] || ""} ${g.name}</b> Lv ${g.level}/5<div class="bar"><i style="width:${g.level * 20}%"></i></div><p>${g.text}</p>
       ${g.cost ? `<small>${costText(g.cost)}</small><br><button data-act="upgrade" data-id="${g.id}">Upgrade</button>` : "<b>MAX</b>"}</div>`).join("")}</div>`;
   } else if (tab === "awards") {
-    h = `<p>${data.achievements.filter((a) => a.done).length} of ${data.achievements.length} unlocked</p><div class="cards">${data.achievements.map((a) => `<div class="card ${a.done ? "done" : ""}"><b>${a.done ? "\u{1F3C6}" : "\u{1F512}"} ${a.name}</b><br>${a.text}<div class="bar"><i style="width:${(a.have / a.goal) * 100}%"></i></div><small>+${a.gems} gems</small></div>`).join("")}</div>`;
+    h = `<p>${data.achievements.filter((a) => a.done).length} of ${data.achievements.length} unlocked. Click any award to view or equip its free cosmetic reward.</p>
+      <div class="cards">${data.achievements.map((a) => `<button class="card clickable ${a.done ? "done" : "locked"}" data-award="${a.id}" style="display:block;width:100%">
+        <b>${a.done ? ICONS.trophy : ICONS.lock} ${esc(a.name)}</b><br>
+        <small>${esc(a.text)}</small>
+        <div class="bar"><i style="width:${(a.have / a.goal) * 100}%"></i></div>
+        <small>+${a.gems} gems</small>${a.reward ? `<br><span class="badge-pill">${esc(a.reward.label)}</span>` : ""}
+      </button>`).join("")}</div>`;
+  } else if (tab === "styles") {
+    const cosmeticSection = (kind, title) => {
+      const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
+      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => {
+        const isUnl = unl.has(id), isEq = me[kind] === id;
+        return `<div class="card ${isEq ? "done" : isUnl ? "" : "locked"}"><b>${esc(it.name)}</b><br><small>${esc(it.desc)}</small><br>
+          ${isEq ? "<b>Equipped</b>" : isUnl ? `<button data-equip="${kind}" data-id="${id}">Equip</button>` : `<small>Unlock via Achievements</small>`}</div>`;
+      }).join("")}</div>`;
+    };
+    h = `<h4>Free Normal Themes</h4>
+      <div class="cards">${data.freeThemes.map((t) => `<div class="card ${me.theme === t.id ? "done" : ""}"><b>${esc(t.name)}</b>
+        <div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>
+        ${me.theme === t.id ? "<b>Equipped</b>" : `<button data-equip="theme" data-id="${t.id}">Apply</button>`}</div>`).join("")}</div>
+      ${cosmeticSection("boardStyle", "Board Styles")}
+      ${cosmeticSection("numFont", "Board Number Fonts")}
+      ${cosmeticSection("numColor", "Number Color Palettes")}
+      ${cosmeticSection("textFont", "Milestone Name Fonts")}`;
   } else if (tab === "online") {
-    h = table(["Player", "Rank", "Level", "Doing", "Challenge"], onlineList.map((p) => `<tr><td><a class="who" data-who="${p.id}">${esc(p.name)}</a></td><td>${p.rank}</td><td>${p.level}</td><td>${esc(p.doing)}</td>
+    h = table(["Player", "Rank", "Level", "Doing", "Challenge"], onlineList.map((p) => `<tr><td>${playerBadge(p, true)}</td><td>${p.rank}</td><td>${p.level}</td><td>${esc(p.doing)}</td>
       <td>${p.id === me.id ? "you" : `<button data-challenge="${p.id}">Duel</button>`}</td></tr>`).join("")) + `<div class="row"><button data-send="online">Refresh</button></div>`;
   } else if (tab === "profile" && viewed) {
     const p = viewed, best = ["beginner", "intermediate", "expert"].map((k) => `${k}: ${p.best[k] ? p.best[k] + "s" : "-"}`).join(", ");
-    h = `<h3>${p.title ? esc(p.title) + " " : ""}${esc(p.name)} ${p.online ? "\u{1F7E2}" : ""}</h3>` + table(["Stat", "Value"], Object.entries({
-      Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`,
-      "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, "Gear levels": p.gear,
-    }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")) + (p.online && p.id !== me.id ? `<div class="row"><button data-challenge="${p.id}">Challenge to a duel</button></div>` : "");
+    h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> <span class="dot${p.online ? "" : " off"}"></span></div>` +
+      table(["Stat", "Value"], Object.entries({
+        Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`,
+        "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, "Gear levels": p.gear,
+      }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")) + (p.online && p.id !== me.id ? `<div class="row"><button data-challenge="${p.id}">Challenge to a duel</button></div>` : "");
   } else if (tab === "quests") {
-    h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${q.scope === "season" ? "&#10052; " : ""}${esc(q.text)}<br><small>${q.scope}</small></td>
+    h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${esc(q.text)}<br><small>${q.scope}</small></td>
       <td>${q.have}/${q.goal}<div class="bar"><i style="width:${(q.have / q.goal) * 100}%"></i></div></td>
       <td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td>
       <td><button data-act="claim" data-id="${q.id}" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
@@ -273,24 +501,27 @@ function drawPanel() {
     h = table(["Item", "Effect", "Cost", "Owned", ""], Object.entries(data.craft).map(([id, c]) => `<tr><td>${c.name}</td><td>${c.text}</td><td>${costText(c.cost)}</td>
       <td>${c.once ? (me[id] ? "Yes" : "No") : me[id]}</td><td><button data-act="craft" data-id="${id}" ${c.once && me[id] ? "disabled" : ""}>Craft</button></td></tr>`).join(""));
   } else if (tab === "shop") {
-    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => {
-      const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id);
-      return `<tr><td>${esc(it.name)}${it.season ? " (this season only)" : ""}${it.colors ? `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${it.colors[i]}"></i>`).join("")}</div>` : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}">${owned ? "Equip" : "Buy"}</button></td></tr>`;
-    }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Back to classic look, no title</button></div>`;
+    h = `<p>More free everyday themes are available in the <b>Themes &amp; Styles</b> tab.</p>` +
+      table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => {
+        const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id);
+        return `<tr><td>${esc(it.name)}${it.season ? " (this season only)" : ""}${it.colors ? `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${it.colors[i]}"></i>`).join("")}</div>` : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}">${owned ? "Equip" : "Buy"}</button></td></tr>`;
+      }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset to classic look &amp; no title</button></div>`;
   } else if (tab === "club") {
     const c = data.club;
     h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave">Leave club</button></div>` +
-        table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${esc(m.name)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join(""))
+        table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join(""))
       : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button>Found club (500 gold)</button></form>` +
         table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}">Join</button></td></tr>`).join(""));
   } else if (tab === "ranks") {
     const types = { daily: "Today's board", wins: "Most wins", duels: "Duel wins", streak: "Win streak", speed: "3BV/s", level: "Level", gold: "Richest", gems: "Gems", cells: "Squares opened", deepest: "All-time depth", achievements: "Achievements", gear: "Gear", rating: "Duel rating", "season:beginner": "Season Beginner", "season:intermediate": "Season Intermediate", "season:expert": "Season Expert", "alltime:beginner": "All-time Beginner", "alltime:intermediate": "All-time Intermediate", "alltime:expert": "All-time Expert", dungeon: "Dungeon depth", clubs: "Clubs" };
     h = `<div class="row">${Object.entries(types).map(([k, v]) => `<button data-board="${k}" class="${k === boardType ? "on" : ""}">${v}</button>`).join("")}</div>` +
-      table(["#", "Name", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${["\u{1F947}", "\u{1F948}", "\u{1F949}"][i] || i + 1}</td><td>${r.id ? `<a class="who" data-who="${r.id}">${esc(r.name)}</a>` : esc(r.name)}</td><td>${r.value}</td></tr>`).join("")) +
+      table(["#", "Name", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.value}</td></tr>`).join("")) +
       `<p>Ranks: Bronze, Silver 1100, Gold 1250, Platinum 1400, Diamond 1600, Master 1800, Grandmaster 2000.</p>`;
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
-    h = table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr>
+    h = `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div>
+      <div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)}</div></div>` +
+      table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr>
       <tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr>
       <tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr>
       <tr><td>Fast click (open as soon as you press)</td><td>${sel("fast", ["on", "off"])}</td></tr>
@@ -301,9 +532,9 @@ function drawPanel() {
 }
 
 /* ----- play ----- */
-$("modes").innerHTML = `<b>Solo:</b><button data-solo="beginner">Beginner</button><button data-solo="intermediate">Intermediate</button><button data-solo="expert">Expert</button><button data-daily>&#128197; Daily board</button>
+$("modes").innerHTML = `<b>Solo:</b><button data-solo="beginner">Beginner</button><button data-solo="intermediate">Intermediate</button><button data-solo="expert">Expert</button><button data-daily>Daily board</button>
   <b>Custom:</b><input type="number" id="cw" value="20" min="5" max="50" title="Width"><input type="number" id="ch" value="20" min="5" max="40" title="Height"><input type="number" id="cm" value="60" min="1" title="Mines"><button data-solo="custom">Go</button>`;
-$("controls").innerHTML = `<button data-dungeon>&#9876; Dungeon run</button><button data-restart>Abandon run</button> | <b>Duel:</b>
+$("controls").innerHTML = `<button data-dungeon>Dungeon run</button><button data-restart>Abandon run</button> | <b>Duel:</b>
   <select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select>
   <button data-quick>Quick match</button><input id="room" placeholder="Friend room name" maxlength="20"><button data-room>Join room</button>`;
 
@@ -324,6 +555,7 @@ function counter() {
 }
 function drawGame(changed) {
   $("game").hidden = false;
+  applyCosmetics();
   const key = `${game.kind}:${game.w}x${game.h}`;
   const board = $("board");
   if (drawn !== key) {
@@ -345,11 +577,11 @@ function drawGame(changed) {
     for (const i of game.boom) cells[i].className = "cell open boom";
   }
   counter();
-  $("smiley").textContent = game.status === "won" ? "\u{1F60E}" : game.status === "lost" ? "\u{1F635}" : "\u{1F642}";
+  $("smiley").innerHTML = game.status === "won" ? ICONS.win : game.status === "lost" ? ICONS.lose : ICONS.smile;
   tick();
 
   const run = game.run;
-  $("info").textContent = run ? `Floor ${run.floor} | ${"\u2764".repeat(Math.max(0, run.hearts))} | Shields ${me.shield} | Run gold ${run.loot}` +
+  $("info").textContent = run ? `Floor ${run.floor} | Hearts: ${Math.max(0, run.hearts)} | Shields: ${me.shield} | Run gold: ${run.loot}` +
       (run.relics.length ? ` | Relics: ${run.relics.join(", ")}` : "")
     : `${game.mode} ${game.w}x${game.h}, ${game.m} mines` + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
   const choosing = run && run.choices && run.choices.length;
@@ -360,7 +592,7 @@ function drawGame(changed) {
 function drawDuel() {
   const r = duel.result;
   $("duel").hidden = false;
-  $("duel").innerHTML = duel.players.map((p) => `<div>${esc(p.name)} - ${p.rank} ${p.elo} ${p.id === duel.you ? "(you)" : ""} ${p.progress}%<div class="bar"><i style="width:${p.progress}%"></i></div></div>`).join("") +
+  $("duel").innerHTML = duel.players.map((p) => `<div>${playerBadge(p, false)} - ${p.rank} ${p.elo} ${p.id === duel.you ? "(you)" : ""} ${p.progress}%<div class="bar"><i style="width:${p.progress}%"></i></div></div>`).join("") +
     (duel.over ? `<div class="row" style="margin:6px 0 0">${r ? `<b>${r.winnerId === duel.you ? "You win!" : "You lose."}</b> ${esc(r.reason)}. ${r.rated ? `Rating ${r.winnerId === duel.you ? "+" : "-"}${r.delta}` : "Unrated (daily limit against this player)"}` : ""}
       <button data-rematch>Rematch (${duel.votes}/2)</button><button data-leave>Leave</button></div>` : "");
 }
@@ -386,7 +618,6 @@ function act(i, button) {
   cell.classList.add("wait");
   send("reveal", { i });
 }
-// Draw the flag straight away instead of waiting for the server.
 function flag(i) {
   if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
   const cell = $("board").children[i];
@@ -414,7 +645,7 @@ $("board").addEventListener("pointerdown", (e) => {
     }, 350);
   } else if (e.button === 2) act(i, "right");
   else if (e.button === 0) {
-    $("smiley").textContent = "\u{1F62E}";
+    $("smiley").innerHTML = ICONS.oh;
     if (binds.fast === "on") act(i, "left");
     else if (!e.target.classList.contains("open")) e.target.classList.add("down");
   }
@@ -425,13 +656,13 @@ $("board").addEventListener("pointerup", (e) => {
   if (i >= 0 && e.button === 0 && e.pointerType !== "touch" && binds.fast !== "on") act(i, "left");
 });
 $("board").addEventListener("pointercancel", () => clearTimeout(hold));
-$("board").addEventListener("click", (e) => { // touch taps only
+$("board").addEventListener("click", (e) => {
   const i = idx(e);
   if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left");
 });
 document.addEventListener("pointerup", () => {
   document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down"));
-  if (game && game.status !== "won" && game.status !== "lost") $("smiley").textContent = "\u{1F642}";
+  if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile;
 });
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input,select")) return;
@@ -455,7 +686,14 @@ document.addEventListener("click", (e) => {
     if (tab === "online") send("online");
     if (tab === "ranks") send("board", { type: boardType });
     drawPanel();
-  } else if (d.solo) newSolo(d.solo);
+  } else if (d.award) {
+    const a = data.achievements.find((x) => x.id === d.award);
+    if (a) openAwardModal(a);
+  } else if (d.equip) {
+    send("equip", { kind: d.equip, id: d.id });
+    if (!$("modal").hidden) $("modal").hidden = true;
+  } else if (d.pfp) send("setProfile", { avatar: d.pfp });
+  else if (d.solo) newSolo(d.solo);
   else if (d.send) send(d.send);
   else if (d.challenge) send("challenge", { id: d.challenge, mode: $("dmode").value });
   else if ("daily" in d) { if (data.dailyPlayed || confirm("One try per day, and the clock starts now. Ready?")) send("daily"); }
@@ -487,6 +725,7 @@ if (store.get("ms_zoom")) { $("zoom").value = store.get("ms_zoom"); $("zoom").on
 
 document.addEventListener("change", (e) => {
   if (e.target.dataset.bind) { binds[e.target.dataset.bind] = e.target.value; store.set("ms_binds", JSON.stringify(binds)); }
+  if (e.target.id === "country-sel") send("setProfile", { country: e.target.value });
 });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -496,7 +735,7 @@ document.addEventListener("submit", (e) => {
 });
 function drawChat() {
   const log = $("chatlog");
-  log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => `<div><b>${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)}</div>`).join("");
+  log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => `<div>${renderPfp(m.avatar)}${renderFlag(m.country)} <b class="tf-${esc(m.textFont || "default")}">${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)}</div>`).join("");
   log.scrollTop = log.scrollHeight;
 }
 
