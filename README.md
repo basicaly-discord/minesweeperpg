@@ -18,6 +18,7 @@ Saves go to `data.json`.
    - Build command: `npm install`
    - Start command: `npm start`
    - Instance type: Free
+   - Region: pick the one closest to your players (Frankfurt for Europe)
    - Environment variables: add the two Upstash values.
 4. Open the `onrender.com` address Render gives you. The log should say `Upstash storage`.
 
@@ -32,5 +33,5 @@ Keep the token secret; never put it in GitHub.
 ## Upkeep
 - Back up now and then: in the Upstash data browser, export or copy `ms:users` and `ms:clubs`.
 - Seasons change on 1 March, June, September and December (UTC), with no action from you.
-- Quests, prices and ranks are plain lists near the top of `server.js`.
+- Themes, gear, quests, achievements, prices and ranks are plain lists near the top of `server.js`.
 - There is no password reset and no chat moderation yet.
