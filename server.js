@@ -320,6 +320,35 @@ const TROPHIES = [
   { id: "tr_cells_50000", tier: "platinum", name: "Board Veteran", desc: "Open 50,000 safe squares", check: (u) => u.cellsTotal >= 50000 },
   { id: "tr_streak_5", tier: "bronze", name: "Hot Hand", desc: "Reach a 5-game win streak", check: (u) => u.bestStreak >= 5 },
   { id: "tr_floor_5", tier: "silver", name: "Going Deeper", desc: "Reach dungeon floor 5", check: (u) => u.deepest >= 5 },
+  { id: "tr_beg_30", tier: "bronze", name: "Warm-up", desc: "Clear Beginner under 30 seconds", check: u => u.best.beginner > 0 && u.best.beginner < 30 },
+  { id: "tr_beg_20", tier: "silver", name: "Quick Study", desc: "Clear Beginner under 20 seconds", check: u => u.best.beginner > 0 && u.best.beginner < 20 },
+  { id: "tr_int_120", tier: "bronze", name: "Intermediate Initiate", desc: "Clear Intermediate under 120 seconds", check: u => u.best.intermediate > 0 && u.best.intermediate < 120 },
+  { id: "tr_int_90", tier: "silver", name: "Steady Hands", desc: "Clear Intermediate under 90 seconds", check: u => u.best.intermediate > 0 && u.best.intermediate < 90 },
+  { id: "tr_exp_300", tier: "bronze", name: "Expert Attempt", desc: "Clear Expert under 300 seconds", check: u => u.best.expert > 0 && u.best.expert < 300 },
+  { id: "tr_exp_240", tier: "gold", name: "Expert Solver", desc: "Clear Expert under 240 seconds", check: u => u.best.expert > 0 && u.best.expert < 240 },
+  { id: "tr_bvs_1", tier: "bronze", name: "Finding the Flow", desc: "Reach 1.0 3BV/s", check: u => u.bestBvs >= 1 },
+  { id: "tr_bvs_3", tier: "gold", name: "Fast Fingers", desc: "Reach 3.0 3BV/s", check: u => u.bestBvs >= 3 },
+  { id: "tr_bvs_5", tier: "platinum", name: "Velocity", desc: "Reach 5.0 3BV/s", check: u => u.bestBvs >= 5 },
+  { id: "tr_games_250", tier: "gold", name: "Known Regular", desc: "Play 250 games", check: u => u.played >= 250 },
+  { id: "tr_games_500", tier: "platinum", name: "Part of BVForge", desc: "Play 500 games", check: u => u.played >= 500 },
+  { id: "tr_wins_250", tier: "platinum", name: "Win Collector", desc: "Win 250 games", check: u => u.won >= 250 },
+  { id: "tr_wins_500", tier: "platinum", name: "Five Hundred Victories", desc: "Win 500 games", check: u => u.won >= 500 },
+  { id: "tr_cells_100000", tier: "gold", name: "Square Specialist", desc: "Open 100,000 safe squares", check: u => u.cellsTotal >= 100000 },
+  { id: "tr_cells_250000", tier: "platinum", name: "Tile Historian", desc: "Open 250,000 safe squares", check: u => u.cellsTotal >= 250000 },
+  { id: "tr_streak_3", tier: "bronze", name: "Three in a Row", desc: "Reach a 3-game win streak", check: u => u.bestStreak >= 3 },
+  { id: "tr_streak_50", tier: "platinum", name: "Unstoppable Run", desc: "Reach a 50-game win streak", check: u => u.bestStreak >= 50 },
+  { id: "tr_floor_10", tier: "gold", name: "Dungeon Explorer", desc: "Reach dungeon floor 10", check: u => u.deepest >= 10 },
+  { id: "tr_floor_25", tier: "platinum", name: "Dungeon Veteran", desc: "Reach dungeon floor 25", check: u => u.deepest >= 25 },
+  { id: "tr_duel_5", tier: "bronze", name: "First Rival", desc: "Win 5 duels", check: u => u.duelsWon >= 5 },
+  { id: "tr_duel_50", tier: "platinum", name: "Arena Champion", desc: "Win 50 duels", check: u => u.duelsWon >= 50 },
+  { id: "tr_elo_1200", tier: "silver", name: "Climbing the Ladder", desc: "Reach 1200 duel rating", check: u => u.peak >= 1200 },
+  { id: "tr_elo_1800", tier: "gold", name: "Mastermind", desc: "Reach 1800 duel rating", check: u => u.peak >= 1800 },
+  { id: "tr_elo_2000", tier: "platinum", name: "Grandmaster", desc: "Reach 2000 duel rating", check: u => u.peak >= 2000 },
+  { id: "tr_login_3", tier: "bronze", name: "Back Again", desc: "Keep a 3-day login streak", check: u => u.loginStreak >= 3 },
+  { id: "tr_login_14", tier: "silver", name: "Two Weeks Running", desc: "Keep a 14-day login streak", check: u => u.loginStreak >= 14 },
+  { id: "tr_login_30", tier: "gold", name: "BVForge Habit", desc: "Keep a 30-day login streak", check: u => u.loginStreak >= 30 },
+  { id: "tr_gear_15", tier: "silver", name: "Well Prepared", desc: "Reach 15 gear score", check: u => gearScore(u) >= 15 },
+  { id: "tr_gear_25", tier: "gold", name: "Fully Kitted", desc: "Reach 25 gear score", check: u => gearScore(u) >= 25 },
 ];
 
 function checkTrophies(u) {
@@ -1156,7 +1185,7 @@ const handlers = {
     const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
+    send(u.id, { t: "profile", p: { id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1419,7 +1448,8 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
-  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
+const appRoutes = new Set(["/play","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/admin"]);
+  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
 });
