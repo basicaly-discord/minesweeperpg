@@ -292,9 +292,18 @@ a.who:hover{text-decoration:underline;color:#0a246a}
 #chatlog>div{padding:4px 6px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#000000}
 .banner{background:#fff3cd;color:#000000;border:2px solid #b26a00;padding:6px 8px;margin-bottom:8px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
 
-#winpop{position:fixed;right:14px;top:64px;width:280px;background:var(--win);color:#000000;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi);z-index:25}
-#winpop .wp-body{padding:8px;background:var(--win);color:#000000}
+#win-dim{position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:24}
+#winpop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100vw - 24px));max-height:84vh;overflow:auto;background:var(--win);color:#000000;border:3px solid;border-color:var(--hi) #404040 #404040 var(--hi);z-index:26;box-shadow:5px 6px 0 rgba(0,0,0,.45)}
+#winpop .title{position:sticky;top:0;z-index:1}
+#winpop .wp-body{padding:10px;background:var(--win);color:#000000}
+.wp-section{margin:0 0 9px}
+.wp-section-title{font-weight:700;font-size:11px;letter-spacing:.5px;text-transform:uppercase;padding:4px 6px;margin-bottom:5px;background:#d4d0c8;border:1px solid #888;color:#222}
 .wp-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0}
+.wp-materials{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.wp-material{display:flex;align-items:center;gap:7px;padding:6px 7px;background:#fff;border:1px solid #888;min-width:0}
+.wp-extra{padding:6px 7px;margin-top:6px;background:#e8e6df;border:1px solid #aaa;font-size:12px;line-height:1.55}
+#winpop .wp-actions{display:flex;justify-content:flex-end;margin-top:9px;padding-top:7px;border-top:1px solid #888}
+@media(max-width:480px){#winpop{width:calc(100vw - 18px);max-height:82vh}.wp-grid{gap:4px}.wp-stat{padding:5px}.wp-materials{grid-template-columns:1fr 1fr}}
 .wp-stat{border:1px solid #808080;background:#ffffff;color:#000000;padding:4px 6px}
 .wp-stat small{display:block;font-size:10px;color:#333333;text-transform:uppercase}
 .wp-stat b{font-size:13px;color:#000000}
@@ -548,7 +557,8 @@ a.who{font-weight:700}
   </div>
 </div>
 
-<div id="winpop" hidden>
+<div id="win-dim" hidden aria-hidden="true"></div>
+<div id="winpop" hidden role="dialog" aria-modal="true" aria-labelledby="wp-title">
   <div class="title"><span id="wp-title">Board cleared!</span><button id="wp-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
   <div class="wp-body" id="wp-body"></div>
 </div>
@@ -707,7 +717,9 @@ const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avat
 $("logo-ico").innerHTML = ICONS.mine;
 document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
 $("smiley").innerHTML = ICONS.smile;
-$("wp-close").onclick = () => ($("winpop").hidden = true);
+$("wp-close").onclick = closeWinPopup;
+addEventListener("resize", positionWinPopup);
+addEventListener("scroll", positionWinPopup, true);
 
 $("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; };
 let profileDrag = null;
@@ -802,29 +814,48 @@ function toast(text) {
   const d = document.createElement("div"); d.innerHTML = decorateText(esc(text)); $("toasts").append(d); setTimeout(() => d.remove(), 7000);
 }
 
+function positionWinPopup() {
+  const board = $("game"), popup = $("winpop");
+  if (!board || popup.hidden) return;
+  const r = board.getBoundingClientRect();
+  popup.style.left = Math.max(12, Math.min(innerWidth - 12, r.left + r.width / 2)) + "px";
+  popup.style.top = Math.max(12, Math.min(innerHeight - 12, r.top + r.height / 2)) + "px";
+}
+function closeWinPopup() {
+  $("winpop").hidden = true; $("win-dim").hidden = true;
+}
 function showWinPopup(p) {
-  $("wp-title").textContent = `${p.mode} Cleared${p.pb ? " (NEW PB)" : ""}`;
-  const g = p.gains || {}, gainParts = [];
-  for (const k of ["gold", "iron", "xp", "gems"]) if (g[k]) gainParts.push(amount(k, "+" + g[k]));
+  $("wp-title").textContent = `${p.mode} Cleared${p.pb ? " — NEW PERSONAL BEST!" : ""}`;
+  const g = p.gains || {}, materials = [];
+  for (const k of ["gold", "iron", "gems", "xp", "tokens"]) if (g[k]) materials.push(`<div class="wp-material">${amount(k, "+" + g[k])}</div>`);
+  const extras = [
+    p.runLoot !== undefined ? `<b>Dungeon run gold:</b> ${amount("gold", p.runLoot)}` : "",
+    p.note ? `${ICONS.check} ${esc(p.note)}` : "",
+    p.assisted ? "<small>Radar used — this run is not eligible for records.</small>" : "",
+    p.trophies?.length ? `${ICONS.trophy} <b>Trophy unlocked:</b> ${esc(p.trophies.join(", "))}` : ""
+  ].filter(Boolean);
   $("wp-body").innerHTML = `
-    <div class="wp-grid">
-      <div class="wp-stat"><small>${ICONS.clock}Time</small><b>${p.time.toFixed(2)}s</b></div>
-      <div class="wp-stat"><small>${ICONS.grid}3BV</small><b>${p.bv}</b></div>
-      <div class="wp-stat"><small>${ICONS.speed}3BV/s</small><b>${p.bvs}</b></div>
-      <div class="wp-stat"><small>${ICONS.check}Perf. ZiNi</small><b>${p.zini}</b></div>
-      <div class="wp-stat"><small>${ICONS.speed}CPS</small><b>${p.cps}</b></div>
-      <div class="wp-stat"><small>${ICONS.click}Clicks (Eff)</small><b>${p.clicks} (${p.eff}%)</b></div>
-    </div>
-    <div class="sunk" style="margin-bottom:6px;font-size:12px">
-      <b>Gained:</b> ${gainParts.length ? gainParts.join(", ") : "None (custom)"}<br>
-      ${p.runLoot !== undefined ? `<b>Run Gold Total:</b> ${amount("gold", p.runLoot)}<br>` : ""}
-      ${ICONS.streak} <b>Win Streak:</b> ${p.streak} (Best: ${p.bestStreak})
-      ${p.note ? `<br>${ICONS.check} ${esc(p.note)}` : ""}
-      ${p.assisted ? `<br><small>Radar used — not eligible for records.</small>` : ""}
-      ${p.trophies && p.trophies.length ? `<br>${ICONS.trophy} <b>Trophy Unlocked:</b> ${esc(p.trophies.join(", "))}` : ""}
-    </div>
-    <div class="row" style="margin:0;justify-content:flex-end"><button class="btn-info" onclick="$('winpop').hidden=true">${ICONS.check}Close</button></div>`;
-  $("winpop").hidden = false;
+    <section class="wp-section">
+      <div class="wp-section-title">${ICONS.speed} Run statistics</div>
+      <div class="wp-grid">
+        <div class="wp-stat"><small>${ICONS.clock}Time</small><b>${Number(p.time || 0).toFixed(2)}s</b></div>
+        <div class="wp-stat"><small>${ICONS.grid}3BV</small><b>${esc(p.bv ?? "—")}</b></div>
+        <div class="wp-stat"><small>${ICONS.speed}3BV/s</small><b>${esc(p.bvs ?? "—")}</b></div>
+        <div class="wp-stat"><small>${ICONS.check}Perf. ZiNi</small><b>${esc(p.zini ?? "—")}</b></div>
+        <div class="wp-stat"><small>${ICONS.speed}Clicks/sec</small><b>${esc(p.cps ?? "—")}</b></div>
+        <div class="wp-stat"><small>${ICONS.click}Clicks / efficiency</small><b>${esc(p.clicks ?? "—")} (${esc(p.eff ?? "—")}%)</b></div>
+        <div class="wp-stat"><small>${ICONS.streak}Win streak</small><b>${esc(p.streak ?? "—")} · Best ${esc(p.bestStreak ?? "—")}</b></div>
+      </div>
+    </section>
+    <section class="wp-section">
+      <div class="wp-section-title">${ICONS.gold} Materials & rewards</div>
+      ${materials.length ? `<div class="wp-materials">${materials.join("")}</div>` : '<div class="wp-extra">No materials awarded for this board.</div>'}
+      ${extras.length ? `<div class="wp-extra">${extras.join("<br>")}</div>` : ""}
+    </section>
+    <div class="wp-actions"><button id="wp-dismiss" class="btn-go" type="button">${ICONS.check}Close notification</button></div>`;
+  $("win-dim").hidden = false; $("winpop").hidden = false;
+  positionWinPopup(); requestAnimationFrame(positionWinPopup);
+  $("wp-dismiss").onclick = closeWinPopup;
 }
 
 function applyCosmetics() { if (!me) return; $("board").className = `bs-${me.boardStyle || "classic"} nf-${me.numFont || "courier"} nc-${me.numColor || "classic"}`; }
@@ -1018,7 +1049,7 @@ $("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input ty
   <div class="row" data-catbox="dungeon"><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
   <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
-function newSolo(mode) { lastMode = mode; drawn = ""; $("winpop").hidden = true; send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
+function newSolo(mode) { lastMode = mode; drawn = ""; closeWinPopup(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
 const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
@@ -1094,7 +1125,7 @@ $("board").addEventListener("pointercancel", () => clearTimeout(hold));
 $("board").addEventListener("click", (e) => { const i = idx(e); if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left"); });
 document.addEventListener("pointerup", () => { document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down")); if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile; });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { $("winpop").hidden = true; $("modal").hidden = true; return; }
+  if (e.key === "Escape") { closeWinPopup(); $("modal").hidden = true; return; }
   if (e.target.matches("input,select")) return;
   if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
   if (e.code === "Space" && hover >= 0 && tab === "play" && game) { e.preventDefault(); const cell = $("board").children[hover]; cell.classList.contains("open") ? send("chord", { i: hover }) : flag(hover); }
