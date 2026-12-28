@@ -310,6 +310,17 @@ const TROPHIES = [
   { id: "tr_fl_15",    tier: "gold",     name: "Deep Delver",          desc: "Clear Dungeon floor 15",            check: (u) => u.deepest >= 15 },
   { id: "tr_duel_25",  tier: "gold",     name: "Duel Veteran",         desc: "Win 25 duels",                      check: (u) => u.duelsWon >= 25 },
   { id: "tr_elo_1600", tier: "platinum", name: "Diamond Mind",         desc: "Reach 1600 duel rating",            check: (u) => u.peak >= 1600 },
+  { id: "tr_games_10", tier: "bronze", name: "Getting Started", desc: "Play 10 games", check: (u) => u.played >= 10 },
+  { id: "tr_games_50", tier: "silver", name: "Regular", desc: "Play 50 games", check: (u) => u.played >= 50 },
+  { id: "tr_games_100", tier: "gold", name: "Part of the Furniture", desc: "Play 100 games", check: (u) => u.played >= 100 },
+  { id: "tr_wins_10", tier: "bronze", name: "First Collection", desc: "Win 10 games", check: (u) => u.won >= 10 },
+  { id: "tr_wins_50", tier: "silver", name: "On a Roll", desc: "Win 50 games", check: (u) => u.won >= 50 },
+  { id: "tr_wins_100", tier: "gold", name: "Century Club", desc: "Win 100 games", check: (u) => u.won >= 100 },
+  { id: "tr_cells_1000", tier: "bronze", name: "Clearing Space", desc: "Open 1,000 safe squares", check: (u) => u.cellsTotal >= 1000 },
+  { id: "tr_cells_10000", tier: "silver", name: "Square by Square", desc: "Open 10,000 safe squares", check: (u) => u.cellsTotal >= 10000 },
+  { id: "tr_cells_50000", tier: "platinum", name: "Board Veteran", desc: "Open 50,000 safe squares", check: (u) => u.cellsTotal >= 50000 },
+  { id: "tr_streak_5", tier: "bronze", name: "Hot Hand", desc: "Reach a 5-game win streak", check: (u) => u.bestStreak >= 5 },
+  { id: "tr_floor_5", tier: "silver", name: "Going Deeper", desc: "Reach dungeon floor 5", check: (u) => u.deepest >= 5 },
 ];
 
 function checkTrophies(u) {
@@ -830,7 +841,7 @@ function streak(u, won) { u.streak = won ? u.streak + 1 : 0; u.bestStreak = Math
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
-    const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 300) };
+    const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
     u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 10);
   }
   const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
@@ -880,12 +891,14 @@ function dailyBoard() {
   return (dailyCache = { id, w, h, m, start, board });
 }
 
-function recordReplayFrame(g) {
-  if (!g.board || !g.replayFrames || g.replayFrames.length >= 300) return;
-  const opened = [...g.open].slice(g._replayOpenCount || 0); g._replayOpenCount = g.open.size;
-  g.replayFrames.push([Math.max(0, Date.now() - g.started), opened, [...g.flags], [...g.boom]]);
+function recordReplayFrame(g, pressed, action, at) {
+  if (!g.board || !g.replayFrames || g.replayFrames.length >= 1000) return;
+  const opened = [...g.open].slice(g._replayOpenCount || 0);
+  g._replayOpenCount = g.open.size;
+  g.replayFrames.push([Math.max(0, at - g.started), opened, [...g.flags], [...g.boom], pressed, action]);
 }
 function applyMove(u, g, type, i) {
+  const pressedAt = Date.now();
   if (g.status === "won" || g.status === "lost") return;
   const duel = g.kind === "duel" ? duels.get(u.id) : null;
   if (duel && (duel.over || Date.now() < duel.startsAt)) return;
@@ -894,7 +907,7 @@ function applyMove(u, g, type, i) {
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
-    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g); }
+    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g, i, "flag", pressedAt); }
     return;
   }
   g.fresh = [];
@@ -913,7 +926,7 @@ function applyMove(u, g, type, i) {
   const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
   if (opened && g.mode !== "custom") { count(u, "cells", opened); u.cellsTotal += opened; }
   if (run) collect(u, run);
-  recordReplayFrame(g);
+  recordReplayFrame(g, i, type, pressedAt);
 
   if (hit >= 0) {
     g.boom.push(hit);
