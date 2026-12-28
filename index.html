@@ -901,7 +901,7 @@ let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, ad
 let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 let profileRequestId = null, profileRequestActive = false, profileRequestPushUrl = false;
-let replayReturnPath = "/play", keyboardCell = 0;
+let replayReturnPath = "/play", keyboardCell = 0, reconnectTimer = null, reconnectAttempts = 0;
 const chat = [];
 
 const GROUPS = {
@@ -1086,17 +1086,21 @@ function ping() { pingAt = Date.now(); send("ping"); }
 setInterval(ping, 10000);
 
 function connect() {
+  if(ws && (ws.readyState===WebSocket.CONNECTING || ws.readyState===WebSocket.OPEN)) return;
   $("conn-state").textContent = "connecting";
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
-  ws.onopen = () => { $("connecting").hidden = true; $("conn-state").textContent = "online"; const token = store.get("ms_token"); if (token) send("resume", { token }); };
+  try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host); } catch { scheduleReconnect(); return; }
+  ws.onopen = () => { clearTimeout(reconnectTimer); reconnectTimer=null; reconnectAttempts=0; $("connecting").hidden = true; $("conn-state").textContent = "online"; const token = store.get("ms_token"); if (token) send("resume", { token }); };
   ws.onclose = (e) => {
     $("connecting").hidden = false; $("conn-state").textContent = "offline";
     if (e.code === 4000) return toast("Session opened in another tab.");
     if (e.code === 4002) return toast("You were kicked. Refresh the page to come back.");
-    setTimeout(connect, 1800);
+    if (e.code === 4003) return;
+    scheduleReconnect();
   };
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  ws.onerror = () => { if(ws && ws.readyState===WebSocket.OPEN) ws.close(); };
+  ws.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch { toast("An update could not be read. Refresh if the screen stops updating."); } };
 }
+function scheduleReconnect(){if(reconnectTimer)return;const delay=Math.min(15000,900*Math.pow(1.7,reconnectAttempts++));$("connecting").hidden=false;$("conn-state").textContent="reconnecting";reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect();},delay);}
 
 function handle(m) {
   if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; playCat = "solo"; needBoard = true; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
