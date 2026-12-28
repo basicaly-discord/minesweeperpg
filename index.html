@@ -429,7 +429,38 @@ body.night select:focus-visible,body.night a:focus-visible{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
-.pfp-editor{margin-top:8px}.pfp-adjust-row{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-top:8px}.pfp-preview{width:132px;height:132px;border:2px solid #333;border-radius:50%;background:#ddd center/cover no-repeat;box-shadow:0 0 0 3px #fff,0 0 0 4px #666;touch-action:none;cursor:grab;flex-shrink:0}.pfp-adjust-controls{display:flex;flex-direction:column;gap:7px;max-width:300px}.pfp-adjust-controls input[type=range]{width:220px}.pfp-adjust-controls small{max-width:280px}</style>
+.pfp-editor{margin-top:8px}.pfp-adjust-row{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-top:8px}.pfp-preview{width:132px;height:132px;border:2px solid #333;border-radius:50%;background:#ddd center/cover no-repeat;box-shadow:0 0 0 3px #fff,0 0 0 4px #666;touch-action:none;cursor:grab;flex-shrink:0}.pfp-adjust-controls{display:flex;flex-direction:column;gap:7px;max-width:300px}.pfp-adjust-controls input[type=range]{width:220px}.pfp-adjust-controls small{max-width:280px}
+/* BVForge classic interface polish */
+#app-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-top:1px solid #777;background:var(--face);color:var(--ink);font:11px Tahoma,Arial,sans-serif}
+#app-footer span{white-space:nowrap}
+.subnav{padding-bottom:3px;border-bottom:1px solid #777;margin-bottom:8px}
+.subnav button{min-height:32px}
+.packet button.on,.subnav button.on{box-shadow:inset 1px 1px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(0,0,0,.22)}
+table tr:not(:first-child){transition:background .1s}
+table tr:not(:first-child):hover td{background:rgba(49,105,166,.10)}
+.pchip{display:inline-flex;align-items:center;gap:5px;min-height:26px}
+.pchip .pfp{width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1px #777}
+.pchip .pfp img{border-radius:50%}
+a.who{font-weight:700}
+.badge-pill{vertical-align:middle;box-shadow:inset 1px 1px #fff,inset -1px -1px #aaa}
+.dot{box-shadow:0 0 0 1px #1b5b24}
+.dot.off{box-shadow:0 0 0 1px #555}
+.title{min-height:30px;user-select:none}
+#panel h3,#panel h4{margin-top:6px;margin-bottom:7px}
+#panel .sunk{line-height:1.4}
+#panel table{margin-top:5px}
+#modal .title{cursor:move}
+#modal .modal{max-width:460px;width:min(460px,calc(100vw - 24px));box-shadow:4px 5px 0 rgba(0,0,0,.28)}
+#modal .modal-body{max-height:min(70vh,620px);overflow:auto}
+.profile-window-head{display:flex;align-items:center;gap:10px;padding:5px 0 10px;border-bottom:1px solid #888;margin-bottom:8px}
+.profile-window-head .pfp{width:58px;height:58px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 3px #666}
+.profile-window-head .pfp img{border-radius:50%}
+.profile-window-head h3{margin:0 0 3px}
+.profile-window-head .sub{font-size:11px;opacity:.8}
+.profile-window-actions{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.profile-window-actions button{min-height:30px}
+@media(max-width:600px){#app-footer{justify-content:center;text-align:center}#app-footer span{white-space:normal}#modal .modal{width:calc(100vw - 16px)}.profile-window-head .pfp{width:48px;height:48px}}
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#3a6ea5">
@@ -512,6 +543,7 @@ body.night select:focus-visible,body.night a:focus-visible{
         </section>
       </div>
     </div>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span></footer>
   </div>
 </div>
 
@@ -675,6 +707,14 @@ $("logo-ico").innerHTML = ICONS.mine;
 document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
 $("smiley").innerHTML = ICONS.smile;
 $("wp-close").onclick = () => ($("winpop").hidden = true);
+
+$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; };
+let profileDrag = null;
+const profileTitle = $("modal").querySelector(".title");
+profileTitle.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=$("modal").querySelector(".modal").getBoundingClientRect();profileDrag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};profileTitle.setPointerCapture(e.pointerId);});
+profileTitle.addEventListener("pointermove",e=>{if(!profileDrag)return;const box=$("modal").querySelector(".modal");const l=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,profileDrag.left+e.clientX-profileDrag.x));const t=Math.max(8,Math.min(innerHeight-box.offsetHeight-8,profileDrag.top+e.clientY-profileDrag.y));box.style.position="fixed";box.style.left=l+"px";box.style.top=t+"px";box.style.margin="0";});
+profileTitle.addEventListener("pointerup",()=>{profileDrag=null;});
+
 $("banner-close").onclick = () => ($("banner").hidden = true);
 
 const binds = Object.assign({ left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" }, JSON.parse(store.get("ms_binds") || "{}"));
@@ -724,6 +764,20 @@ function pickMode(k) {
   else if (k === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) { playCat = "solo"; send("daily"); } }
   else { playCat = k; if (k === "dungeon") send("dungeon"); }
   drawModes();
+}
+
+function showPlayerWindow(p) {
+  const date = p.created ? new Date(p.created).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "Unknown";
+  const winRate = p.played ? Math.round(p.won / p.played * 100) + "%" : "—";
+  const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
+  $("modal-title").textContent = "Player profile";
+  $("modal-body").innerHTML = `
+    <div class="profile-window-head">${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h3 class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title)+" " : ""}${esc(p.name)}</h3>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
+    ${p.bio ? `<div class="sunk">${esc(p.bio)}</div>` : ""}
+    <div class="profile-window-actions">${p.id === me.id ? "" : `${p.isFriend ? `<button data-friend-rm="${esc(p.id)}" class="btn-danger">Remove friend</button>` : `<button data-friend-add="${esc(p.id)}" class="btn-go">Add friend</button>`}<button data-dm-open="${esc(p.id)}" class="btn-info">Whisper</button>${p.online ? `<button data-challenge="${esc(p.id)}" class="btn-warn">Duel</button>` : ""}`}</div>
+    <div class="stat-grid">${Object.entries({"ELO":p.elo,"Games won":p.won,"Games played":p.played,"Win rate":winRate,"Duels won":p.duelsWon,"Duels lost":p.duelsLost,"Current streak":p.streak,"Best streak":p.bestStreak,"Best 3BV/s":p.bestBvs || "—","Deepest floor":p.deepest,"Achievements":p.achievements,"Trophies":p.trophies,"Gear score":p.gear}).map(([k,v])=>`<div class="wp-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
+    <div class="sunk" style="margin-top:8px"><b>Best times</b><br><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}<br><b>Joined:</b> ${esc(date)}</div>`;
+  $("modal").hidden = false; decorate($("modal-body"));
 }
 function openTab(t) {
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
@@ -825,9 +879,9 @@ function handle(m) {
   else if (m.t === "waiting") { playCat = "duel"; drawModes(); $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; decorate($("duel")); game = null; }
   else if (m.t === "left") { duel = game = null; $("duel").hidden = $("game").hidden = true; $("info").textContent = ""; }
   else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
-  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; }
+  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; $("footer-ping").textContent = `ping ${ms} ms`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
-  else if (m.t === "profile") { viewed = m.p; tab = "profile"; drawPanel(); }
+  else if (m.t === "profile") { viewed = m.p; showPlayerWindow(m.p); }
   else if (m.t === "invite") {
     const d = document.createElement("div"); d.innerHTML = `${esc(m.name)} challenges you (${esc(m.mode)})! <button data-send="accept">Accept</button>`; decorate(d);
     d.addEventListener("click", () => setTimeout(() => d.remove())); $("toasts").append(d); setTimeout(() => d.remove(), 30000); beep(880, 200);
