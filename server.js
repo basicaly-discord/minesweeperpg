@@ -18,6 +18,7 @@ const ADMIN_USERS = new Set([
     .filter(Boolean),
 ]);
 const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
+const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
 
 /* ---------------- storage ---------------- */
 const db = { users: {}, clubs: {}, modLog: [] };
@@ -1239,7 +1240,14 @@ function authenticate(ws, msg, ip) {
       if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return fail("Name: 3-16 letters, digits, spaces, _ or -.");
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
-      u = newUser(name, pass); db.users[u.id] = u;
+      if (!IP_HASH_SECRET) return fail("Registration is temporarily unavailable. Please try again later.");
+      if (!ip || ip === "unknown") return fail("Could not verify your network. Please try again.");
+      const ipFingerprint = crypto.createHmac("sha256", IP_HASH_SECRET).update(ip).digest("hex");
+      if (Object.values(db.users).some((account) => account.ipFingerprint === ipFingerprint))
+        return fail("Only one account can be registered from this network.");
+      u = newUser(name, pass);
+      u.ipFingerprint = ipFingerprint;
+      db.users[u.id] = u;
     } else if (!u || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   }
