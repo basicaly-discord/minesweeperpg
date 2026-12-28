@@ -71,6 +71,8 @@ button:disabled{opacity:.65;cursor:default}
 
 button.btn-go,button.on,.packet button.on,.packet button.btn-go{background:#1b4f8c;color:#ffffff}
 button.btn-danger{color:#a61c1c}
+button.btn-warn{background:#fff3cd;color:#5c3c00}
+button.btn-info{background:#e3eef8;color:#0a246a}
 
 input,select{
   background:#ffffff;
@@ -156,7 +158,7 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
   border-color:var(--lo) var(--hi) var(--hi) var(--lo);
 }
 #smiley{padding:3px 7px;line-height:0}
-#board{
+#board,.tut-board{
   display:grid;
   border:3px solid;
   border-color:var(--lo) var(--hi) var(--hi) var(--lo);
@@ -184,10 +186,10 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
   color:#000000;
 }
 .cell.open,.cell.down{border:1px solid #808080;background:#eceae4;box-shadow:inset 1px 1px 2px rgba(0,0,0,.18)}
-
-
 .cell.boom{background-color:#f66}
 .cell.wait{filter:brightness(.92)}
+.cell.defuse-hover{outline:2px solid #b26a00;z-index:2}
+#board.defuse-cursor{cursor:crosshair}
 
 #board.bs-flat .cell{border:1px solid #8a8a8a;background:#c8c4bc}
 #board.bs-flat .cell.open,#board.bs-flat .cell.down{background:#f3f1ec;border-color:#9e9e9e;box-shadow:inset 1px 1px 2px rgba(0,0,0,.2)}
@@ -202,30 +204,27 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 #board.bs-blueprint{background:#1d4ed8}
 #board.bs-blueprint .cell{background:#2563eb;border-color:#93c5fd #1e3a8a #1e3a8a #93c5fd;color:#ffffff}
 #board.bs-blueprint .cell.open,#board.bs-blueprint .cell.down{background:#0f172a;border-color:#3b82f6;box-shadow:inset 1px 1px 3px rgba(0,0,0,.45)}
-#board .cell.open,#board .cell.down{
+#board .cell.open,#board .cell.down,.tut-board .cell.open{
   border:1px solid #8a8a8a;
   background-color:#f2f0ea;
   background-image:none;
   box-shadow:inset 1px 1px 2px rgba(0,0,0,.22);
 }
-#board .cell.open.flag,#board .cell.open.mine,#board .cell.open.boom{
-  background-image:var(--tile-img);
-}
-#board .cell.flag{
+#board .cell.flag,.tut-board .cell.flag{
   background-color:#c4c0b8 !important;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2v8L3 6z' fill='%23d00'/%3E%3Cpath d='M9 2h1v10h2v1h2v2H4v-2h2v-1h3z' fill='%23111'/%3E%3C/svg%3E") !important;
   background-position:center !important;
   background-size:70% !important;
   background-repeat:no-repeat !important;
 }
-#board .cell.mine{
+#board .cell.mine,.tut-board .cell.mine{
   background-color:#d8d5ce !important;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1v14M1 8h14M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='4.6' fill='%23000'/%3E%3Crect x='5.5' y='5.5' width='1.8' height='1.8' fill='%23fff'/%3E%3C/svg%3E") !important;
   background-position:center !important;
   background-size:72% !important;
   background-repeat:no-repeat !important;
 }
-#board .cell.boom{
+#board .cell.boom,.tut-board .cell.boom{
   background-color:#ff4d4d !important;
   border-color:#990000 !important;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1v14M1 8h14M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='4.6' fill='%23000'/%3E%3Crect x='5.5' y='5.5' width='1.8' height='1.8' fill='%23fff'/%3E%3C/svg%3E") !important;
@@ -240,7 +239,7 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 #board.nf-terminal .cell{font-family:Consolas,"Lucida Console",monospace}
 #board.nf-rounded .cell{font-family:Trebuchet MS,Verdana,sans-serif}
 
-.nc-classic .n1{color:#0000ff}.nc-classic .n2{color:#008000}.nc-classic .n3{color:#ff0000}.nc-classic .n4{color:#000080}.nc-classic .n5{color:#800000}.nc-classic .n6{color:#008080}.nc-classic .n7{color:#000000}.nc-classic .n8{color:#555555}
+.nc-classic .n1,.n1{color:#0000ff}.nc-classic .n2,.n2{color:#008000}.nc-classic .n3,.n3{color:#ff0000}.nc-classic .n4,.n4{color:#000080}.nc-classic .n5,.n5{color:#800000}.nc-classic .n6,.n6{color:#008080}.nc-classic .n7,.n7{color:#000000}.nc-classic .n8,.n8{color:#555555}
 .nc-contrast .n1{color:#0033cc}.nc-contrast .n2{color:#006600}.nc-contrast .n3{color:#cc0000}.nc-contrast .n4{color:#660099}.nc-contrast .n5{color:#b34700}.nc-contrast .n6{color:#006677}.nc-contrast .n7{color:#000000}.nc-contrast .n8{color:#333333}
 .nc-muted .n1{color:#4b6b84}.nc-muted .n2{color:#4f735a}.nc-muted .n3{color:#945252}.nc-muted .n4{color:#5e5478}.nc-muted .n5{color:#856347}.nc-muted .n6{color:#467070}.nc-muted .n7{color:#2d3748}.nc-muted .n8{color:#666666}
 .nc-ocean .n1{color:#0077b6}.nc-ocean .n2{color:#0096c7}.nc-ocean .n3{color:#023e8a}.nc-ocean .n4{color:#1d3557}.nc-ocean .n5{color:#005f73}.nc-ocean .n6{color:#0a9396}.nc-ocean .n7{color:#001219}.nc-ocean .n8{color:#4a5568}
@@ -261,13 +260,15 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 .pfp{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid #666;background:#fff;color:#000;flex-shrink:0;overflow:hidden}
 .pfp.lg{width:44px;height:44px}
 .flag-badge{display:inline-block;font:700 9px/1 sans-serif;padding:1px 3px;border:1px solid #666;background:#eee;color:#000}
+.guest-tag{display:inline-block;font:700 9px/1 sans-serif;padding:1px 4px;border:1px solid #555;background:#e6e2da;color:#222;letter-spacing:.03em}
 .flag-svg{width:18px;height:12px;border:1px solid #444;display:inline-block;vertical-align:middle;flex-shrink:0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e7d32;vertical-align:middle}
 .dot.off{background:#888}
 .ico{width:14px;height:14px;vertical-align:middle;display:inline-block;flex-shrink:0}
 .admin-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 4px;background:#a61c1c;color:#fff;border:1px solid #500;letter-spacing:.03em}
+.mod-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 5px;background:#1b4f8c;color:#fff;border:1px solid #06164a;margin-left:4px}
 
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:8px}
 .card{
   background:#ffffff;
   color:#000000;
@@ -308,6 +309,9 @@ a.who:hover{text-decoration:underline;color:#0a246a}
 .hint{font-size:12px;opacity:.8}
 .help{position:relative}
 .help ul{margin:6px 0 0;padding-left:18px}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:6px}
+.help-box{border:1px solid #999;padding:6px 8px;background:#f8f7f4}
+.tut-step{border-left:4px solid #0a246a;padding:6px 10px;background:#f4f6fa;margin-bottom:8px}
 #chat-toggle{width:100%;justify-content:space-between}
 #chat-body{margin-top:8px}
 @media(max-width:860px){
@@ -329,7 +333,6 @@ button:active:not(:disabled){transform:translateY(1px) scale(.97);box-shadow:non
 .me-card{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px}
 #game{padding:6px}
-/* night themes: light text on the dark panels */
 body.night{background-image:linear-gradient(160deg,rgba(255,255,255,.07),rgba(0,0,0,.4))}
 body.night .win{background-image:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.14))}
 body.night,body.night .win,body.night .body,body.night button,body.night input,body.night select,body.night .packet,body.night .packet-title,body.night #game,body.night #winpop,body.night #winpop .wp-body,body.night .modal{color:var(--ink)}
@@ -338,10 +341,10 @@ body.night button:active:not(:disabled){background:var(--win)}
 body.night button.on,body.night .packet button.on,body.night button.btn-go,body.night .packet button.btn-go{background:#1b4f8c;color:#fff}
 body.night button.btn-danger{color:#ff9a91}
 body.night .packet-title,body.night th{background:var(--face);color:var(--ink)}
-body.night input,body.night select,body.night .sunk,body.night table,body.night td,body.night .card,body.night .wp-stat,body.night .wp-stat b,body.night .wp-stat small,body.night #chatlog,body.night #chatlog>div,body.night #dmlog{background:var(--field);color:var(--ink)}
+body.night input,body.night select,body.night .sunk,body.night table,body.night td,body.night .card,body.night .wp-stat,body.night .wp-stat b,body.night .wp-stat small,body.night #chatlog,body.night #chatlog>div,body.night #dmlog,body.night .help-box,body.night .tut-step{background:var(--field);color:var(--ink)}
 body.night #head.sunk{background:var(--win)}
 body.night .card.done{background:var(--face)}
-body.night .badge-pill{background:var(--face);color:var(--ink)}
+body.night .badge-pill,body.night .guest-tag{background:var(--face);color:var(--ink)}
 body.night a.who,body.night a.who:hover{color:var(--ink)}
 body.night #chatlog>div{border-color:var(--face)}
 .amt{white-space:nowrap;display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
@@ -372,8 +375,11 @@ body.night #chatlog>div{border-color:var(--face)}
       <form class="row" id="authform">
         <input id="name" placeholder="Username" maxlength="16" autocomplete="username" required>
         <input id="pass" type="password" placeholder="Password (6+)" autocomplete="current-password" required>
-        <button name="login" class="btn-go">Log in</button><button name="register">Register</button>
+        <button name="login" class="btn-go">Log in</button>
+        <button name="register">Register</button>
+        <button type="button" id="guest-btn">Play as guest</button>
       </form>
+      <small>Guest accounts appear in the Online list right away and can be claimed later in Profile &amp; Controls without losing progress.</small><br>
       <span id="connecting">Connecting...</span>
     </div>
     <div id="main" hidden>
@@ -414,18 +420,40 @@ body.night #chatlog>div{border-color:var(--face)}
                 <div id="board"></div>
               </div>
             </div>
-            <div class="sunk help" id="help" hidden><b>How to play</b>
-              <ul>
-                <li>Tap or click a square to open it.</li>
-                <li>A number shows how many mines touch that square.</li>
-                <li>Hold, right-click or use Flag mode to flag a mine.</li>
-                <li>When a number has all its flags, tap it to open the rest.</li>
-                <li>Open every safe square to win.</li>
-              </ul>
+            <div class="sunk help" id="help" hidden>
+              <b>Quick Guide &amp; Reference</b>
+              <div class="help-grid">
+                <div class="help-box">
+                  <b>Controls</b>
+                  <ul>
+                    <li>Tap or click a hidden square to open it.</li>
+                    <li>Right-click, long-press, or toggle Flag mode to mark a mine.</li>
+                    <li>When a number touches all its flags, click it (chord) to open the rest.</li>
+                    <li>Press Space over a square to flag (hidden) or chord (open). F2 starts a new game.</li>
+                  </ul>
+                </div>
+                <div class="help-box">
+                  <b>Board Metrics</b>
+                  <ul>
+                    <li><b>3BV:</b> Minimum clicks needed to solve without flags.</li>
+                    <li><b>3BV/s:</b> Sustained board speed (3BV divided by seconds).</li>
+                    <li><b>Perf. ZiNi:</b> Estimated optimal chord-assisted click count.</li>
+                    <li><b>Eff:</b> Click efficiency (`3BV / clicks`). Higher is cleaner.</li>
+                  </ul>
+                </div>
+                <div class="help-box">
+                  <b>Dungeon &amp; Guests</b>
+                  <ul>
+                    <li><b>Scan / Defuse / Guard:</b> Active skills for dungeon floors.</li>
+                    <li><b>Extract:</b> Available after clearing a floor; banks +50% bonus gold.</li>
+                    <li><b>Guest accounts:</b> Show up in Online with a GUEST tag. Claim them in Profile &amp; Controls to keep progress permanently.</li>
+                  </ul>
+                </div>
+              </div>
             </div>
             <div class="row" style="justify-content:space-between;margin-top:8px">
               <span id="info"></span>
-              <span><button id="helpbtn">Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> <button id="fit">Fit</button> <span class="amt" data-icon="zoom">Zoom</span> <input id="zoom" type="range" min="18" max="48" value="26"></span>
+              <span><button id="tut-open-btn">Tutorial</button> <button id="helpbtn">Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> <button id="fit">Fit</button> <span class="amt" data-icon="zoom">Zoom</span> <input id="zoom" type="range" min="18" max="48" value="26"></span>
             </div>
           </div>
           <div class="sunk" style="margin-top:8px">
@@ -449,7 +477,7 @@ body.night #chatlog>div{border-color:var(--face)}
 
 <div id="modal" class="modal-bg" hidden>
   <div class="modal">
-    <div class="title"><span id="modal-title">Achievement</span><button id="modal-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
+    <div class="title"><span id="modal-title">Info</span><button id="modal-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
     <div class="modal-body" id="modal-body"></div>
   </div>
 </div>
@@ -491,23 +519,23 @@ Object.assign(ICONS, {
   spring: draw(`<g fill="#ee8fb8" stroke="#8a2f5a" stroke-width=".7"><circle cx="8" cy="4" r="2.7"/><circle cx="12" cy="7" r="2.7"/><circle cx="10.5" cy="12" r="2.7"/><circle cx="5.5" cy="12" r="2.7"/><circle cx="4" cy="7" r="2.7"/></g><circle cx="8" cy="8.3" r="2.2" fill="#f7d44c"/>`),
   summer: draw(`<path d="M8 14L1.5 7C2.5 1 13.5 1 14.5 7z" fill="#f4b183" stroke="#8a4a20"/><path d="M8 14V3M8 14L4.5 4M8 14l3.5-10" fill="none" stroke="#8a4a20" stroke-width=".8"/>`),
   autumn: draw(`<path d="M14 2C6 1 2 6 4 12c6 2 11-2 10-10z" fill="#d9772b" stroke="#6e3000"/><path d="M2 14L11 5" stroke="#6e3000" stroke-width="1.2"/>`),
-  xp: draw(`<path d="M8 1l2 4.6 5 .4-3.8 3.3 1.2 4.9L8 11.6l-4.400 2.600 1.200-4.900L1 6l5-.4z" fill="#8e6bd8" stroke="#3b2470"/>`),
+  xp: draw(`<path d="M8 1l2 4.6 5 .4-3.8 3.3 1.2 4.9L8 11.6l-4.4 2.6 1.2-4.9L1 6l5-.4z" fill="#8e6bd8" stroke="#3b2470"/>`),
   level: draw(`<path d="M8 1l7 7h-4v7H5V8H1z" fill="#4caf50" stroke="#1b5e20"/>`),
-  streak: draw(`<path d="M8 1c1 3 5 4.5 5 9a5 5 0 01-10 0c0-2 1-3 2-4 0 1.500 1 2 2 2C6 5 7 3 8 1z" fill="#f4721f" stroke="#8a2c00"/><path d="M8 9c2 2 2 5 0 5s-2-3 0-5z" fill="#ffd54a"/>`),
-  rank: draw(`<path d="M4 1h3l2 5H6zM12 1H9L7 6h3z" fill="#3a6ea5"/><circle cx="8" cy="10.500" r="4.500" fill="#d9a520" stroke="#5c4300"/>`),
+  streak: draw(`<path d="M8 1c1 3 5 4.5 5 9a5 5 0 01-10 0c0-2 1-3 2-4 0 1.5 1 2 2 2C6 5 7 3 8 1z" fill="#f4721f" stroke="#8a2c00"/><path d="M8 9c2 2 2 5 0 5s-2-3 0-5z" fill="#ffd54a"/>`),
+  rank: draw(`<path d="M4 1h3l2 5H6zM12 1H9L7 6h3z" fill="#3a6ea5"/><circle cx="8" cy="10.5" r="4.5" fill="#d9a520" stroke="#5c4300"/>`),
   heart: draw(`<path d="M8 14L2 8C-1 4 5 0 8 5c3-5 9-1 6 3z" fill="#e53935" stroke="#7f0000"/>`),
   shield: draw(`<path d="M8 1l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V3z" fill="#5c8fc7" stroke="#14395e"/>`),
   flag: draw(`<path d="M4 2v12M2 14h5" stroke="currentColor" stroke-width="1.5"/><path d="M5 2l8 3-8 3z" fill="#d50000"/>`),
   radar: line("M8 8l4-4M14 8a6 6 0 11-6-6M11 8a3 3 0 11-3-3"),
-  clock: line("M8 2a6 6 0 100 12 6 6 0 100-12zM8 5v3l2.5 1.500"),
-  click: draw(`<path d="M4 1l9 8H9l2 5-2.500 1-2-5-2.500 3z" fill="currentColor"/>`),
+  clock: line("M8 2a6 6 0 100 12 6 6 0 100-12zM8 5v3l2.5 1.5"),
+  click: draw(`<path d="M4 1l9 8H9l2 5-2.5 1-2-5-2.5 3z" fill="currentColor"/>`),
   speed: line("M9 1L3 9h4l-1 6 7-9H9z"),
-  help: line("M5.500 5.500a2.500 2.500 0 113.500 2.300c-.8.4-1 .9-1 2.200M8 13.500v.2"),
+  help: line("M5.5 5.5a2.5 2.5 0 113.5 2.3c-.8.4-1 .9-1 2.2M8 13.5v.2"),
   fit: line("M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"),
   zoom: line("M7 2a5 5 0 100 10A5 5 0 007 2zM11 11l4 4M5 7h4M7 5v4"),
   bars1: draw(`<path d="M2 10h3v4H2z" fill="currentColor"/><path d="M7 7h2v7H7zM12 3h2v11h-2z" fill="currentColor" opacity=".3"/>`),
-  bars2: draw(`<path d="M2 10h3v4H2zM6.500 7h3v7h-3z" fill="currentColor"/><path d="M12 3h2v11h-2z" fill="currentColor" opacity=".3"/>`),
-  bars3: draw(`<path d="M2 10h3v4H2zM6.500 7h3v7h-3zM11 3h3v11h-3z" fill="currentColor"/>`),
+  bars2: draw(`<path d="M2 10h3v4H2zM6.5 7h3v7h-3z" fill="currentColor"/><path d="M12 3h2v11h-2z" fill="currentColor" opacity=".3"/>`),
+  bars3: draw(`<path d="M2 10h3v4H2zM6.5 7h3v7h-3zM11 3h3v11h-3z" fill="currentColor"/>`),
   calendar: line("M2 4h12v10H2zM2 7h12M5 2v3M11 2v3"),
   door: line("M3 15V2h10v13M1 15h14M10 8v1"),
   swords: line("M2 2l9 9M14 2l-9 9M3 10l3 3M13 10l-3 3M2 14l2-2M14 14l-2-2"),
@@ -515,39 +543,35 @@ Object.assign(ICONS, {
   globe: line("M8 2a6 6 0 100 12A6 6 0 008 2zM2 8h12M8 2c-3 3-3 9 0 12 3-3 3-9 0-12"),
   send: line("M2 2l13 6-13 6 3-6zM5 8h5"),
   people: ICONS.people,
-  addUser: line("M6 2a3 3 0 100 6 3 3 0 000-6zM1 15c0-7 10-7 10 0M13 4v5M10.500 6.500h5"),
+  addUser: line("M6 2a3 3 0 100 6 3 3 0 000-6zM1 15c0-7 10-7 10 0M13 4v5M10.5 6.5h5"),
   scroll: line("M4 2h9v10a2 2 0 01-2 2H3V3M6 5h5M6 8h5M6 11h3"),
   hammer: line("M3 6l4-4 5 5-2 2-2-1-6 7-1-1 6-7z"),
   list: line("M5 4h9M5 8h9M5 12h9M2 4h.1M2 8h.1M2 12h.1"),
-  palette: draw(`<path d="M8 1a7 7 0 100 14c2 0 1-2 2-3s5 1 5-4c0-4-3-7-7-7z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="5" cy="5" r="1.2" fill="#d32f2f"/><circle cx="9.500" cy="4.500" r="1.2" fill="#2e7d32"/><circle cx="4.500" cy="9.500" r="1.2" fill="#1565c0"/>`),
+  palette: draw(`<path d="M8 1a7 7 0 100 14c2 0 1-2 2-3s5 1 5-4c0-4-3-7-7-7z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="5" cy="5" r="1.2" fill="#d32f2f"/><circle cx="9.5" cy="4.5" r="1.2" fill="#2e7d32"/><circle cx="4.5" cy="9.5" r="1.2" fill="#1565c0"/>`),
   tag: line("M2 2h6l7 7-6 6-7-7zM5 5h.1"),
   check: line("M2 9l4 4 8-10"),
   cross: line("M3 3l10 10M13 3L3 13"),
-  reload: line("M13 5a6 6 0 10.500 5M13 1v4H9"),
+  reload: line("M13 5a6 6 0 10.5 5M13 1v4H9"),
   login: line("M9 2h5v12H9M1 8h9M7 5l3 3-3 3"),
   logout: line("M7 2H2v12h5M5 8h10M12 5l3 3-3 3"),
   mute: line("M2 6h3l4-4v12l-4-4H2zM11 6l4 4M15 6l-4 4"),
   megaphone: line("M2 6v4h3l8 4V2L5 6zM5 10l1 4h2"),
 });
-// every currency is shown as icon + number + name
+
 const CUR_NAMES = { gold: "gold", iron: "iron", gems: "gems", xp: "XP" };
 const curIcon = (k) => (k === "tokens" ? ICONS[data?.season?.key] || ICONS.winter : ICONS[k] || "");
 const curName = (k) => (k === "tokens" ? data.season.token : CUR_NAMES[k] || k);
 const amount = (k, v) => `<span class="amt">${curIcon(k)}${v} ${curName(k)}</span>`;
-// adds icons to amounts written by the server, e.g. "+60 gold" (text must already be escaped)
 const decorateText = (html) => html.replace(/([+-]?\d[\d,]*)(g\b| (?:gold|iron|gems?|XP|Snowflakes|Petals|Shells|Leaves)\b)/g, (all, n, unit) => {
   const word = unit.trim(), k = word === "g" ? "gold" : word === "gem" ? "gems" : ["gold", "iron", "gems", "XP"].includes(word) ? word.toLowerCase() : "tokens";
   return `<span class="amt">${curIcon(k)}${n}${word === "g" ? " gold" : unit}</span>`;
 });
-// which icon goes on which button
+
 const BUTTON_ICONS = [
-  ["[data-tab=play]", "play"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
+  ["[data-tab=play]", "play"], ["[data-tab=tutorial]", "scroll"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
   ["[data-tab=online]", "globe"], ["[data-tab=friends]", "people"], ["[data-tab=ranks]", "list"], ["[data-tab=club]", "shield"], ["[data-tab=styles]", "palette"], ["[data-tab=shop]", "cart"], ["[data-tab=settings]", "user"], ["[data-tab=admin]", "lock"],
-  ["[data-cat=solo]", "mine"], ["[data-cat=dungeon]", "door"], ["[data-cat=duel]", "swords"], ["[data-cat=custom]", "grid"],
-  ["[data-solo=beginner]", "bars1"], ["[data-solo=intermediate]", "bars2"], ["[data-solo=expert]", "bars3"], ["[data-solo=custom]", "play"], ["[data-daily]", "calendar"],
-  ["[data-dungeon]", "door"], ["[data-restart]", "reload"], ["[data-quick]", "swords"], ["[data-room]", "login"], ["[data-rematch]", "reload"], ["[data-leave]", "logout"],
-  ["#helpbtn", "help"], ["#flagmode", "flag"], ["#fit", "fit"], ["[data-ch=global]", "globe"], ["[data-ch=club]", "shield"], ["#chatform button", "send"], ["#dmform button", "send"],
-  ["[name=login]", "login"], ["[name=register]", "addUser"], ["[data-logout]", "logout"], ["#bio-save", "check"], ["#adm-claim", "lock"],
+  ["#tut-open-btn", "scroll"], ["#helpbtn", "help"], ["#flagmode", "flag"], ["#fit", "fit"], ["[data-ch=global]", "globe"], ["[data-ch=club]", "shield"], ["#chatform button", "send"], ["#dmform button", "send"],
+  ["[name=login]", "login"], ["[name=register]", "addUser"], ["#guest-btn", "user"], ["[data-logout]", "logout"], ["#bio-save", "check"], ["#adm-claim", "lock"],
   ["[data-challenge]", "swords"], ["[data-dm-open]", "chat"], ["[data-friend-add]", "addUser"], ["[data-friend-rm]", "cross"], ["[data-send=online]", "reload"], ["[data-send=accept]", "check"],
   ["[data-equip]", "check"], ["[data-act=upgrade]", "level"], ["[data-act=craft]", "hammer"], ["[data-act=claim]", "gift"], ["[data-act=buy]", "cart"], ["[data-act=classic]", "reload"], ["[data-act=clubJoin]", "addUser"], ["[data-act=clubLeave]", "logout"], ["#clubform button", "shield"],
   ["[data-sec=themes]", "palette"], ["[data-sec=board]", "grid"], ["[data-sec=numbers]", "list"], ["[data-sec=names]", "tag"],
@@ -586,29 +610,131 @@ const FLAGS = {
 };
 const renderPfp = (id, lg = false) => `<span class="pfp${lg ? " lg" : ""}" title="${esc(id || "shield")}"><svg viewBox="0 0 16 16" width="${lg ? 34 : 16}" height="${lg ? 34 : 16}">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
 const renderFlag = (code) => !code ? "" : FLAGS[code] ? `<svg class="flag-svg" viewBox="0 0 18 12" title="${esc(code)}">${FLAGS[code]}</svg>` : `<span class="flag-badge" title="${esc(code)}">${esc(code)}</span>`;
-const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}"><span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span></a>` : `<span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
+const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}"><span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span></a>` : `<span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`}${p.isGuest ? ` <span class="guest-tag">GUEST</span>` : ""}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
 
 $("logo-ico").innerHTML = ICONS.mine;
 document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
 $("smiley").innerHTML = ICONS.smile;
 $("wp-close").onclick = () => ($("winpop").hidden = true);
+$("modal-close").onclick = () => ($("modal").hidden = true);
 $("banner-close").onclick = () => ($("banner").hidden = true);
 
 const binds = Object.assign({ left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" }, JSON.parse(store.get("ms_binds") || "{}"));
 let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = store.get("ms_ch") || "global", boardType = "alltime:beginner", clubList = [], rows = [];
 let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, adminFilter = "", onlineFilter = "";
 let dmTarget = null; const dmThreads = new Map();
-let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
+let flagMode = false, defuseMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 const chat = [];
 
+// Replayable interactive tutorial state (isolated from real stats)
+const TUT_MODULES = [
+  {
+    id: "basics",
+    title: "1. Basics & Chording",
+    desc: "Numbers show how many mines touch that square. Flag known mines and chord completed numbers.",
+    steps: [
+      "Left-click or tap any hidden square on the 5x5 sandbox board below to open it.",
+      "Right-click (or use Flag toggle) to flag the mine(s) you deduce.",
+      "Once a number touches all of its flags, click the number to chord and clear its safe neighbors in one move."
+    ],
+    w: 5, h: 5, mines: [0, 6, 18], startOpen: [12, 13, 17, 11, 7, 8, 16, 21, 22, 23],
+  },
+  {
+    id: "patterns",
+    title: "2. Core Logic & 3BV",
+    desc: "Learn 1-2-1 reductions and how 3BV, 3BV/s, ZiNi, and efficiency work.",
+    steps: [
+      "3BV counts the minimum clicks needed to clear a board without flags.",
+      "Chording reduces total clicks toward Perf. ZiNi when a number already has its flags placed.",
+      "Try clearing the sandbox below without hitting a mine."
+    ],
+    w: 5, h: 5, mines: [1, 3, 14, 20], startOpen: [10, 11, 12, 15, 16, 17, 6, 7, 8],
+  },
+  {
+    id: "dungeon",
+    title: "3. Dungeon & Skills",
+    desc: "Floor modifiers, active skills (Scan, Defuse, Guard), special rooms, and extraction checkpoints.",
+    steps: [
+      "Every floor may roll a modifier (Rich Vein, Overcharge, or Iron Fog) that shifts mine density and rewards.",
+      "Use Scan to open a safe tile, Guard to absorb your next mine hit, or Defuse to disarm a hidden mine for gold.",
+      "After clearing a floor you can pick a Relic, choose your next Door (Vault, Den, Camp, Merchant, Runic Forge, Blood Shrine), or Extract to bank +50% bonus gold."
+    ],
+    w: 5, h: 5, mines: [4, 12, 24], startOpen: [0, 1, 5, 6, 10, 15, 16, 20],
+  },
+  {
+    id: "accounts",
+    title: "4. Guest Accounts & Online",
+    desc: "Play instantly as a guest, show up in the Online list, and claim your account later.",
+    steps: [
+      "Guests receive a live session (Guest_XXXX) and appear directly in Social -> Online with a GUEST badge.",
+      "Guests can chat, add friends, duel, and run Dungeon floors just like registered players.",
+      "To keep your progress forever, open Profile & Controls and claim a username + password."
+    ],
+    w: 0, h: 0, mines: [], startOpen: [],
+  },
+];
+let tutActive = "basics", tutState = null;
+
+function initTutBoard(modId) {
+  tutActive = modId;
+  const m = TUT_MODULES.find((x) => x.id === modId) || TUT_MODULES[0];
+  if (!m.w) { tutState = { modId, open: new Set(), flags: new Set(), boom: -1, status: "info" }; return; }
+  const nums = new Array(m.w * m.h).fill(0);
+  const mineSet = new Set(m.mines);
+  for (let i = 0; i < m.w * m.h; i++) {
+    const x = i % m.w, y = Math.floor(i / m.w);
+    let c = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if ((dx || dy) && nx >= 0 && nx < m.w && ny >= 0 && ny < m.h && mineSet.has(ny * m.w + nx)) c++;
+    }
+    nums[i] = c;
+  }
+  tutState = { modId, w: m.w, h: m.h, mines: mineSet, nums, open: new Set(m.startOpen), flags: new Set(), boom: -1, status: "playing" };
+}
+function tutNeighbors(i, w, h) {
+  const x = i % w, y = Math.floor(i / w), out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if ((dx || dy) && nx >= 0 && nx < w && ny >= 0 && ny < h) out.push(ny * w + nx);
+  }
+  return out;
+}
+function tutClick(i, right = false) {
+  if (!tutState || tutState.status !== "playing") return;
+  if (right) {
+    if (tutState.open.has(i)) return;
+    tutState.flags.has(i) ? tutState.flags.delete(i) : tutState.flags.add(i);
+    drawPanel(); return;
+  }
+  if (tutState.open.has(i)) {
+    const around = tutNeighbors(i, tutState.w, tutState.h);
+    const fl = around.filter((n) => tutState.flags.has(n)).length;
+    if (fl === tutState.nums[i]) {
+      for (const n of around) if (!tutState.open.has(n) && !tutState.flags.has(n)) {
+        if (tutState.mines.has(n)) { tutState.boom = n; tutState.status = "lost"; break; }
+        tutState.open.add(n);
+      }
+    }
+  } else if (!tutState.flags.has(i)) {
+    if (tutState.mines.has(i)) { tutState.boom = i; tutState.status = "lost"; }
+    else tutState.open.add(i);
+  }
+  if (tutState.status === "playing" && tutState.open.size >= tutState.w * tutState.h - tutState.mines.size) {
+    tutState.status = "won";
+    send("tutorial_complete", { id: tutState.modId });
+  }
+  drawPanel();
+}
+
 const GROUPS = {
-  play: [["play", "Play"]],
+  play: [["play", "Play"], ["tutorial", "Tutorial"]],
   progress: [["quests", "Quests"], ["awards", "Achievements"], ["trophies", "Trophies", 1], ["gear", "Gear", 1], ["craft", "Crafting", 1]],
   social: [["online", "Online"], ["friends", "Friends"], ["ranks", "Leaderboards"], ["club", "Clubs", 1]],
   style: [["styles", "Themes & Styles"], ["shop", "Shop & Titles"]],
   me: [["settings", "Profile & Controls"]],
   admin: [["admin", "Admin Panel"]],
-}; // a third value of 1 means: hidden in the simple menu
+};
 let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
 const groupOf = (t) => (t === "profile" ? "social" : Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t)));
 function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
@@ -637,6 +763,7 @@ function drawModes() {
   document.querySelectorAll("[data-catbox]").forEach((x) => (x.hidden = x.dataset.catbox !== playCat));
 }
 function pickMode(k) {
+  defuseMode = false;
   if (["beginner", "intermediate", "expert"].includes(k)) { playCat = "solo"; newSolo(k); }
   else if (k === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) { playCat = "solo"; send("daily"); } }
   else { playCat = k; if (k === "dungeon") send("dungeon"); }
@@ -644,6 +771,7 @@ function pickMode(k) {
 }
 function openTab(t) {
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
+  if (t === "tutorial" && !tutState) initTutBoard(tutActive);
   if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
   if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
   drawPanel();
@@ -682,14 +810,17 @@ function showWinPopup(p) {
       ${p.runLoot !== undefined ? `<b>Run Gold Total:</b> ${amount("gold", p.runLoot)}<br>` : ""}
       ${ICONS.streak} <b>Win Streak:</b> ${p.streak} (Best: ${p.bestStreak})
       ${p.note ? `<br>${ICONS.check} ${esc(p.note)}` : ""}
-      ${p.assisted ? `<br><small>Radar used — not eligible for records.</small>` : ""}
+      ${p.assisted ? `<br><small>Radar or Scan used — not eligible for records.</small>` : ""}
       ${p.trophies && p.trophies.length ? `<br>${ICONS.trophy} <b>Trophy Unlocked:</b> ${esc(p.trophies.join(", "))}` : ""}
     </div>
     <div class="row" style="margin:0;justify-content:flex-end"><button class="btn-info" onclick="$('winpop').hidden=true">${ICONS.check}Close</button></div>`;
   $("winpop").hidden = false;
 }
 
-function applyCosmetics() { if (!me) return; $("board").className = `bs-${me.boardStyle || "classic"} nf-${me.numFont || "courier"} nc-${me.numColor || "classic"}`; }
+function applyCosmetics() {
+  if (!me) return;
+  $("board").className = `bs-${me.boardStyle || "classic"} nf-${me.numFont || "courier"} nc-${me.numColor || "classic"}${defuseMode ? " defuse-cursor" : ""}`;
+}
 function ping() { pingAt = Date.now(); send("ping"); }
 setInterval(ping, 10000);
 
@@ -707,7 +838,7 @@ function connect() {
 }
 
 function handle(m) {
-  if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; playCat = "solo"; needBoard = true; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
+  if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; defuseMode = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; playCat = "solo"; needBoard = true; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
   else if (m.t === "logout") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; }
   else if (m.t === "banned") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; toast(`Banned: ${m.reason}`); }
   else if (m.t === "announce") { $("banner-text").textContent = `ANNOUNCEMENT (${m.from}): ${m.text}`; $("banner").hidden = false; beep(660, 180, "triangle", 0.08); }
@@ -740,7 +871,7 @@ function handle(m) {
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
   else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000); }
   else if (m.t === "waiting") { playCat = "duel"; drawModes(); $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; decorate($("duel")); game = null; }
-  else if (m.t === "left") { duel = game = null; $("duel").hidden = $("game").hidden = true; $("info").textContent = ""; }
+  else if (m.t === "left") { duel = game = null; defuseMode = false; $("duel").hidden = $("game").hidden = $("relics").hidden = true; $("info").textContent = ""; }
   else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
   else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
@@ -765,7 +896,6 @@ function handle(m) {
 function drawStats() {
   const s = data.season, days = Math.max(0, Math.ceil((s.ends - Date.now()) / 86400000));
   $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
-  const full = isFull();
   const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
   $("stats").innerHTML = `<span>${playerBadge(me, false)}</span><button id="more" class="${moreOpen ? "on" : ""}">${ICONS.list}Stats</button>`;
   $("stats-more").hidden = !moreOpen;
@@ -788,10 +918,44 @@ const table = (head, body) => `<div class="scroll"><table><tr>${head.map((h) => 
 function drawPanel() {
   updateNavActive(); if (!data || tab === "play") return;
   let h = "";
-  if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
-  if (tab === "admin") {
+  if (tab === "tutorial") {
+    const doneSet = new Set(me.tutorialDone || []);
+    const mod = TUT_MODULES.find((x) => x.id === tutActive) || TUT_MODULES[0];
+    if (!tutState || tutState.modId !== mod.id) initTutBoard(mod.id);
+    const boardHtml = mod.w ? `
+      <div class="sunk" style="text-align:center">
+        <div class="row" style="justify-content:space-between">
+          <b>Interactive Sandbox (${mod.w}x${mod.h}, isolated from stats)</b>
+          <span>
+            <button id="tut-reset" class="btn-info">Replay Module</button>
+            <button id="tut-mark-done" class="btn-go">${doneSet.has(mod.id) ? "Completed" : "Mark Complete"}</button>
+          </span>
+        </div>
+        <div class="tut-board" id="tut-board" style="grid-template-columns:repeat(${tutState.w}, 32px);--cell:32px;margin:8px auto">
+          ${Array.from({ length: tutState.w * tutState.h }, (_, i) => {
+            const isOpen = tutState.open.has(i), isFlag = tutState.flags.has(i), isBoom = tutState.boom === i;
+            const cls = isBoom ? "cell open boom" : isOpen ? `cell open n${tutState.nums[i]}` : isFlag ? "cell flag" : "cell";
+            const txt = isOpen && tutState.nums[i] > 0 ? tutState.nums[i] : "";
+            return `<div class="${cls}" data-ti="${i}">${txt}</div>`;
+          }).join("")}
+        </div>
+        <small>${tutState.status === "won" ? "Sandbox cleared! You can replay anytime." : tutState.status === "lost" ? "Hit a mine! Click Replay Module to try again." : "Left-click to open or chord, right-click to flag."}</small>
+      </div>` : `<div class="sunk"><button id="tut-mark-done" class="btn-go">${doneSet.has(mod.id) ? "Completed" : "Mark Complete"}</button> <button id="tut-to-play">Return to Play</button></div>`;
+    h = `<div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">Tutorial (Replayable)</h3>
+        <button id="tut-to-play" class="btn-info">Back to Game</button>
+      </div>
+      <div class="cards">${TUT_MODULES.map((m) => `<div class="card ${doneSet.has(m.id) ? "done" : ""}" style="${m.id === mod.id ? "outline:2px solid #0a246a" : ""}">
+        <b>${esc(m.title)}</b>${doneSet.has(m.id) ? ` <span class="badge-pill">DONE</span>` : ""}<br>
+        <small>${esc(m.desc)}</small><br>
+        <button data-tut-mod="${m.id}" class="${m.id === mod.id ? "on" : ""}" style="margin-top:6px">${m.id === mod.id ? "Active" : doneSet.has(m.id) ? "Replay" : "Open"}</button>
+      </div>`).join("")}</div>
+      <div class="tut-step"><b>${esc(mod.title)}</b><ul>${mod.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>
+      ${boardHtml}`;
+  } else if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
+  else if (tab === "admin") {
     const filtered = adminData.users.filter((u) => !adminFilter || u.name.toLowerCase().includes(adminFilter.toLowerCase()));
-    const uOpts = filtered.map((u) => `<option value="${u.id}">${esc(u.name)} ${u.online ? "(online)" : ""} ${u.bannedUntil > Date.now() ? "[BANNED]" : ""}</option>`).join("");
+    const uOpts = filtered.map((u) => `<option value="${u.id}">${esc(u.name)}${u.isGuest ? " [GUEST]" : ""} ${u.online ? "(online)" : ""} ${u.bannedUntil > Date.now() ? "[BANNED]" : ""}</option>`).join("");
     const fOpts = (adminData.textFonts || Object.keys(data.cosmetics.textFont)).map((f) => `<option value="${f}">${f}</option>`).join("");
     h = `<h3>Admin</h3>
       <div class="sunk"><b>Server</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
@@ -839,7 +1003,7 @@ function drawPanel() {
   } else if (tab === "profile" && viewed) {
     const p = viewed, best = ["beginner", "intermediate", "expert"].map((k) => `${k}: ${p.best[k] ? p.best[k] + "s" : "-"}`).join(", ");
     const actions = p.id === me.id ? "" : `<div class="row">${p.isFriend ? `<button data-friend-rm="${p.id}" class="btn-danger">Remove Friend</button>` : `<button data-friend-add="${p.id}" class="btn-go">Add Friend</button>`} <button data-dm-open="${p.id}" class="btn-info">Whisper</button> ${p.online ? `<button data-challenge="${p.id}" class="btn-warn">Duel</button>` : ""}</div>`;
-    h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> ${p.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</div>${p.bio ? `<p class="sunk">${esc(p.bio)}</p>` : ""}${actions}` + table(["Stat", "Value"], Object.entries({ Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`, "Current streak": p.streak, "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, Trophies: p.trophies, "Gear levels": p.gear }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(""));
+    h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> ${p.isGuest ? `<span class="guest-tag">GUEST</span>` : ""} ${p.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</div>${p.bio ? `<p class="sunk">${esc(p.bio)}</p>` : ""}${actions}` + table(["Stat", "Value"], Object.entries({ Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`, "Current streak": p.streak, "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, Trophies: p.trophies, "Gear levels": p.gear }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(""));
   } else if (tab === "quests") {
     h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${(q.have / q.goal) * 100}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
   } else if (tab === "craft") {
@@ -862,7 +1026,8 @@ function drawPanel() {
     const STAT_ICONS = { "Games won": "trophy", "Win rate": "check", Streak: "streak", "Duel rating": "rank", Duels: "swords", "Best Beginner": "clock", "Best Intermediate": "clock", "Best Expert": "clock", "Best 3BV/s": "speed", "Deepest floor": "door", "Squares opened": "grid", Achievements: "rank", Trophies: "trophy" };
     const time = (k) => (me.best[k] ? me.best[k] + "s" : "-");
     const stats = { "Games won": `${me.won} of ${me.played}`, "Win rate": me.played ? Math.min(100, Math.round((me.won / me.played) * 100)) + "%" : "-", Streak: `${me.streak} (best ${me.bestStreak})`, "Duel rating": `${me.rank} ${me.elo}`, Duels: `${me.duelsWon} won, ${me.duelsLost} lost`, "Best Beginner": time("beginner"), "Best Intermediate": time("intermediate"), "Best Expert": time("expert"), "Best 3BV/s": me.bestBvs || "-", "Deepest floor": me.deepest, "Squares opened": me.cellsTotal, Achievements: me.ach.length, Trophies: me.trophies.length };
-    h = `<div class="sunk"><div class="me-card">${renderPfp(me.avatar, true)} ${playerBadge(me, false)} <span>Level <b>${me.level}</b> (${me.xp}/${me.xpNeed} XP)</span></div><div class="bar"><i style="width:${(me.xp / me.xpNeed) * 100}%"></i></div><div class="stat-grid">${Object.entries(stats).map(([k, v]) => `<div class="wp-stat"><small>${ICONS[STAT_ICONS[k]]}${k}</small><b>${v}</b></div>`).join("")}</div></div>` +
+    const claimBox = me.isGuest ? `<div class="sunk" style="border-color:#0a246a"><b>Claim Guest Account</b><br><small>Set a username and password to convert this guest account without losing any progress, gold, or gear.</small><div class="row" style="margin-top:6px"><input id="claim-name" placeholder="New username" maxlength="16"><input id="claim-pass" type="password" placeholder="Password (6+)" autocomplete="new-password"><button id="claim-btn" class="btn-go">Claim Account</button></div></div>` : "";
+    h = claimBox + `<div class="sunk"><div class="me-card">${renderPfp(me.avatar, true)} ${playerBadge(me, false)} <span>Level <b>${me.level}</b> (${me.xp}/${me.xpNeed} XP)</span></div><div class="bar"><i style="width:${(me.xp / me.xpNeed) * 100}%"></i></div><div class="stat-grid">${Object.entries(stats).map(([k, v]) => `<div class="wp-stat"><small>${ICONS[STAT_ICONS[k]]}${k}</small><b>${v}</b></div>`).join("")}</div></div>` +
       `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
       (!me.isAdmin && new URLSearchParams(location.search).has("admin") ? `<div class="sunk"><b>Admin key:</b> <input id="adm-secret" type="password" placeholder="Admin secret"> <button id="adm-claim" class="btn-danger">Activate</button></div>` : "") +
       table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr><tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr><tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr><tr><td>Fast click (open on pointer down)</td><td>${sel("fast", ["on", "off"])}</td></tr><tr><td>Sounds</td><td>${sel("sound", ["on", "off"])}</td></tr>`) +
@@ -883,7 +1048,7 @@ drawModes();
 function newSolo(mode) { lastMode = mode; drawn = ""; $("winpop").hidden = true; send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
-const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
+const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems", toolkit: "hammer", compass: "radar" };
 function drawGame(changed) {
   $("game").hidden = false; applyCosmetics();
   const key = `${game.kind}:${game.w}x${game.h}`, board = $("board");
@@ -901,21 +1066,40 @@ function drawGame(changed) {
   counter(); $("smiley").innerHTML = game.status === "won" ? ICONS.win : game.status === "lost" ? ICONS.lose : ICONS.smile; tick();
   const run = game.run;
   const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("info").innerHTML = run ? `${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
+  $("info").innerHTML = run ? `${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.guardActive ? ` | <b>GUARD ON</b>` : "") + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
   for (const [i, type] of game.found || []) cells[i].classList.add("loot", `l-${type}`);
   drawDungeon(run);
 }
-const ROOM_ICONS = { cavern: "door", vault: "gold", den: "swords", camp: "heart", merchant: "cart", golem: "shield", clock: "clock", frost: "winter" };
+const ROOM_ICONS = { cavern: "door", vault: "gold", den: "swords", camp: "heart", merchant: "cart", forge: "hammer", shrine: "gems", golem: "shield", clock: "clock", frost: "winter" };
 function drawDungeon(run) {
   const box = $("relics"); box.hidden = !run;
   if (!run) return;
   const title = (icon, text) => `<b class="amt">${ICONS[icon]}${text}</b>`;
   const option = (attr, id, icon, name, text) => `<button ${attr}="${id}" style="text-align:left">${ICONS[icon]}<span><b>${esc(name)}</b>${text ? `<br><small>${text}</small>` : ""}</span></button>`;
+  const skills = run.skills || { scan: 0, defuse: 0, guard: 0 };
+  const skillBar = (game.status === "playing" && !run.choices.length && !run.shop && !run.forge && !run.shrine)
+    ? `<div class="row" style="margin:6px 0 0">
+        <b>Skills:</b>
+        <button id="sk-scan" class="btn-info" ${skills.scan < 1 ? "disabled" : ""}>Scan (${skills.scan})</button>
+        <button id="sk-defuse" class="${defuseMode ? "on" : "btn-warn"}" ${skills.defuse < 1 ? "disabled" : ""}>${defuseMode ? "Defuse ON (click tile)" : `Defuse (${skills.defuse})`}</button>
+        <button id="sk-guard" class="${run.guardActive ? "on" : "btn-go"}" ${skills.guard < 1 || run.guardActive ? "disabled" : ""}>${run.guardActive ? "Guard Active" : `Guard (${skills.guard})`}</button>
+      </div>` : "";
   if (game.status === "lost") box.innerHTML = `${title("heart", "Your run is over.")} You reached floor ${run.floor}. Tap the face to try again.`;
-  else if (run.choices.length) box.innerHTML = `${title("gems", "Floor cleared! Step 1: pick a relic")}<div class="row" style="margin:6px 0 0">${run.choices.map((c) => { const [name, ...text] = c.text.split(": "); return option("data-relic", c.id, RELIC_ICONS[c.id] || "gems", name, decorateText(esc(text.join(": ")))); }).join("")}</div>`;
-  else if (run.doors.length) box.innerHTML = `${title("door", `Step 2: choose the door to floor ${run.floor}`)}<div class="row" style="margin:6px 0 0">${run.doors.map((d) => option("data-door", d.id, ROOM_ICONS[d.id], d.name, esc(d.text))).join("")}</div>`;
-  else if (run.shop) box.innerHTML = `${title("cart", "Merchant")} You have ${amount("gold", me.gold)}<div class="row" style="margin:6px 0 0">${run.shop.map((w) => option("data-ware", w.id, w.id === "heart" ? "heart" : w.id === "radar" ? "radar" : "shield", w.name, amount("gold", w.price))).join("")}<button data-ware="leave" class="btn-go">${ICONS.door}Continue</button></div>`;
-  else box.innerHTML = `${title(ROOM_ICONS[run.room.id], `Floor ${run.floor}: ${esc(run.room.name)}`)} <small>${esc(run.room.text)}</small>${run.goal ? `<br>${title("check", "Bonus goal:")} ${esc(run.goal.text)}` : ""}<br><small>Hidden loot: <span class="key l-chest"></span> gold <span class="key l-potion"></span> heart <span class="key l-gem"></span> gem <span class="key l-scroll"></span> radar</small>`;
+  else if (run.choices.length) box.innerHTML = `${title("gems", "Floor cleared! Pick a relic or Extract")}
+    <div class="row" style="margin:6px 0 0">${run.choices.map((c) => { const [name, ...text] = c.text.split(": "); return option("data-relic", c.id, RELIC_ICONS[c.id] || "gems", name, decorateText(esc(text.join(": ")))); }).join("")}
+    <button id="sk-extract" class="btn-warn">${ICONS.gold}<span><b>Extract Now</b><br><small>Bank +${Math.round(run.loot * 0.5)} bonus gold &amp; end run</small></span></button></div>`;
+  else if (run.doors.length) box.innerHTML = `${title("door", `Choose the door to floor ${run.floor}`)}<div class="row" style="margin:6px 0 0">${run.doors.map((d) => option("data-door", d.id, ROOM_ICONS[d.id], d.name, esc(d.text))).join("")}</div>`;
+  else if (run.shop) box.innerHTML = `${title("cart", "Merchant")} You have ${amount("gold", me.gold)}<div class="row" style="margin:6px 0 0">${run.shop.map((w) => option("data-ware", w.id, w.id === "heart" ? "heart" : w.id === "radar" || w.id === "scan" ? "radar" : w.id === "defuse" ? "hammer" : "shield", w.name, amount("gold", w.price))).join("")}<button data-ware="leave" class="btn-go">${ICONS.door}Continue</button></div>`;
+  else if (run.forge) box.innerHTML = `${title("hammer", "Runic Forge")} You have ${amount("iron", me.iron)}<div class="row" style="margin:6px 0 0">
+    ${option("data-forge", "scan", "radar", "+1 Scan Charge", amount("iron", 2))}
+    ${option("data-forge", "defuse", "hammer", "+1 Defuse Charge", amount("iron", 2))}
+    ${option("data-forge", "guard", "shield", "+1 Guard Charge", amount("iron", 2))}
+    ${option("data-forge", "shield", "shield", "+1 Shield Charm", amount("iron", 3))}
+    <button data-forge="leave" class="btn-go">${ICONS.door}Enter Board</button></div>`;
+  else if (run.shrine) box.innerHTML = `${title("gems", "Blood Shrine")} Current hearts: ${run.hearts}<div class="row" style="margin:6px 0 0">
+    <button data-shrine="offer" class="btn-danger" ${run.hearts <= 1 ? "disabled" : ""}>${ICONS.heart}Sacrifice 1 Heart (+80 gold, +2 gems)</button>
+    <button data-shrine="leave" class="btn-go">${ICONS.door}Skip &amp; Enter Board</button></div>`;
+  else box.innerHTML = `${title(ROOM_ICONS[run.room.id], `Floor ${run.floor}: ${esc(run.room.name)}`)}` + (run.mod && run.mod.id !== "none" ? ` <span class="mod-tag">${esc(run.mod.name)}: ${esc(run.mod.text)}</span>` : "") + ` <small>${esc(run.room.text)}</small>${run.goal ? `<br>${title("check", "Bonus goal:")} ${esc(run.goal.text)}` : ""}${skillBar}<br><small>Hidden loot: <span class="key l-chest"></span> gold <span class="key l-potion"></span> heart <span class="key l-gem"></span> gem <span class="key l-scroll"></span> radar</small>`;
 }
 function drawDuel() {
   const r = duel.result; $("duel").hidden = false;
@@ -927,6 +1111,9 @@ setInterval(() => running && tick(), 150);
 
 function act(i, button) {
   if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
+  if (defuseMode && button === "left" && game.kind === "dungeon") {
+    defuseMode = false; applyCosmetics(); send("skill_defuse", { i }); return;
+  }
   const cell = $("board").children[i];
   if (cell.classList.contains("open")) { if (binds.chord === button && cell.textContent) send("chord", { i }); return; }
   let action = binds[button]; if (flagMode && button === "left") action = action === "flag" ? "reveal" : "flag";
@@ -956,15 +1143,32 @@ $("board").addEventListener("pointercancel", () => clearTimeout(hold));
 $("board").addEventListener("click", (e) => { const i = idx(e); if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left"); });
 document.addEventListener("pointerup", () => { document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down")); if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile; });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { $("winpop").hidden = true; $("modal").hidden = true; return; }
+  if (e.key === "Escape") { $("winpop").hidden = true; $("modal").hidden = true; defuseMode = false; applyCosmetics(); return; }
   if (e.target.matches("input,select")) return;
   if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
   if (e.code === "Space" && hover >= 0 && tab === "play" && game) { e.preventDefault(); const cell = $("board").children[hover]; cell.classList.contains("open") ? send("chord", { i: hover }) : flag(hover); }
 });
 
+document.addEventListener("contextmenu", (e) => {
+  if (e.target.dataset.ti !== undefined) { e.preventDefault(); tutClick(Number(e.target.dataset.ti), true); }
+});
 document.addEventListener("click", (e) => {
+  if (e.target.dataset.ti !== undefined) { tutClick(Number(e.target.dataset.ti), false); return; }
   const who = e.target.closest("[data-who]"); if (who) return send("profile", { id: who.dataset.who });
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (b.id === "guest-btn") return send("guest");
+  if (b.id === "tut-open-btn") return openTab("tutorial");
+  if (b.id === "tut-to-play") return openTab("play");
+  if (b.id === "tut-reset") { initTutBoard(tutActive); return drawPanel(); }
+  if (b.id === "tut-mark-done") { send("tutorial_complete", { id: tutActive }); return; }
+  if (d.tutMod) { initTutBoard(d.tutMod); return drawPanel(); }
+  if (b.id === "sk-scan") return send("skill_scan");
+  if (b.id === "sk-guard") return send("skill_guard");
+  if (b.id === "sk-defuse") { defuseMode = !defuseMode; applyCosmetics(); return drawDungeon(game?.run); }
+  if (b.id === "sk-extract") { if (confirm("Extract now and end this run?")) send("skill_extract"); return; }
+  if (d.forge) return send("forge", { id: d.forge });
+  if (d.shrine) return send("shrine", { id: d.shrine });
+  if (b.id === "claim-btn") return send("claim_guest", { name: $("claim-name").value, pass: $("claim-pass").value });
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
   else if (d.tab) openTab(d.tab);
   else if (d.sec) { styleSec = d.sec; drawPanel(); }
@@ -1006,7 +1210,6 @@ $("radar").onclick = () => {
 $("flagmode").onclick = () => { flagMode = !flagMode; $("flagmode").classList.toggle("on", flagMode); };
 const autoFit = () => store.get("ms_fit") !== "0";
 function setCell(px) { document.documentElement.style.setProperty("--cell", px + "px"); $("zoom").value = px; }
-// picks the biggest square size that shows the whole board
 function fitBoard() {
   $("fit").classList.toggle("on", autoFit());
   if (!autoFit() || !game || $("play").hidden || $("main").hidden) return;
@@ -1046,7 +1249,7 @@ function drawChat() {
   const log = $("chatlog");
   log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => {
     const del = (me?.isAdmin && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
-    return `<div><span>${when(m.ts)}${renderPfp(m.avatar)}${renderFlag(m.country)} <b class="tf-${esc(m.textFont || "default")}">${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
+    return `<div><span>${when(m.ts)}${renderPfp(m.avatar)}${renderFlag(m.country)} <b class="tf-${esc(m.textFont || "default")}">${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)} ${m.isGuest ? `<span class="guest-tag">GUEST</span>` : ""} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
   }).join("") || `<div><small>No messages yet.</small></div>`;
   log.scrollTop = log.scrollHeight;
 }
@@ -1057,8 +1260,5 @@ decorate();
 drawChat();
 connect();
 </script>
-
-
-
 </body>
 </html>

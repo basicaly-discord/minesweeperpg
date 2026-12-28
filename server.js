@@ -338,7 +338,8 @@ function migrate(u) {
     dailyDone: "", dailyDay: "", dailyTime: 0,
     avatar: "shield", country: "", bio: "", friends: [],
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
-    grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
+    grantedFonts: [], isAdmin: false, isGuest: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
+    tutorialDone: [],
   };
   for (const [k, v] of Object.entries(extra)) if (u[k] === undefined) u[k] = v;
   if (ADMIN_USERS.has(String(u.name || "").toLowerCase())) u.isAdmin = true;
@@ -364,11 +365,27 @@ function newUser(name, pass) {
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
     radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
-    isAdmin, textFont: isAdmin ? "neon" : "default",
+    isAdmin, isGuest: false, textFont: isAdmin ? "neon" : "default",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
-    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
+    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(), tutorialDone: [],
   });
 }
+
+function newGuest() {
+  let name;
+  do {
+    name = `Guest_${crypto.randomInt(1000, 9999)}`;
+  } while (Object.values(db.users).some((x) => x.name.toLowerCase() === name.toLowerCase()));
+  return migrate({
+    id: crypto.randomBytes(8).toString("hex"), name, salt: "", hash: "", tokenHash: "",
+    elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
+    radar: 1, shield: 0, owned: [], theme: "classic", title: "Guest", club: "",
+    isAdmin: false, isGuest: true, textFont: "default",
+    season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
+    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(), tutorialDone: [],
+  });
+}
+
 const hashPass = (p, salt) => crypto.scryptSync(p, salt, 32).toString("hex");
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -584,7 +601,7 @@ function logMod(admin, action, targetName, detail) {
 
 function adminUsersList() {
   return Object.values(db.users).map((u) => ({
-    id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin,
+    id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin, isGuest: !!u.isGuest,
     level: u.level, elo: u.elo, streak: u.streak, gold: u.gold, gems: u.gems, iron: u.iron, tokens: u.tokens,
     mutedUntil: u.mutedUntil || 0, bannedUntil: u.bannedUntil || 0, banReason: u.banReason || "",
     online: sockets.has(u.id),
@@ -619,7 +636,7 @@ function profile(u) {
     canClaimDaily: u.loginDay !== dayId(),
     dailyPlayed: u.dailyDone === dayId(),
     friends: (u.friends || []).map((fid) => db.users[fid]).filter(Boolean).map((f) => ({
-      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
+      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin, isGuest: !!f.isGuest,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
     me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
@@ -629,7 +646,7 @@ function profile(u) {
       name: club.name, tag: club.tag, owner: club.owner,
       points: club.season === s.id ? club.points : 0,
       members: club.members.map((id) => db.users[id]).filter(Boolean)
-        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, isAdmin: m.isAdmin, rank: rankName(m.elo), online: sockets.has(m.id) })),
+        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, isAdmin: m.isAdmin, isGuest: !!m.isGuest, rank: rankName(m.elo), online: sockets.has(m.id) })),
     },
   };
 }
@@ -646,10 +663,15 @@ function view(g, run, partial = false) {
     noGuess: g.board ? g.board.noGuess : true,
     found: g.got ? [...g.got].map((i) => [i, g.loot.get(i)]) : [],
     run: run && {
-      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot,
+      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot, banked: run.banked || 0,
       room: { id: run.room, ...ROOMS[run.room] }, goal: run.goal,
+      mod: run.mod || DUNGEON_MODS[0],
+      skills: run.skills || { scan: 0, defuse: 0, guard: 0 },
+      guardActive: !!run.guardActive,
       doors: run.doors.map((id) => ({ id, ...ROOMS[id] })),
       shop: run.shop ? Object.entries(WARES).map(([id, w]) => ({ id, ...w })) : null,
+      forge: !!run.forge,
+      shrine: !!run.shrine,
     },
   };
 }
@@ -658,31 +680,57 @@ const sendGame = (uid, partial) => {
   if (g) send(uid, view(g, g.kind === "dungeon" ? runs.get(uid) : null, partial));
 };
 
-/* ---------------- dungeon ---------------- */
+/* ---------------- dungeon 2.0 ---------------- */
 const RELICS = {
-  heart: "Heart Container: +1 heart now", greed: "Greed Idol: +50% dungeon gold", scout: "Scout's Map: one free square opens on each floor",
-  calm: "Calm Charm: 10% fewer mines", medic: "Field Medic: heal 1 heart every 3rd floor", satchel: "Satchel: +1 Radar Charm now",
-  clover: "Lucky Clover: 2 extra chests on every floor", midas: "Midas Touch: chests give double gold", hourglass: "Hourglass: +50% time on timed goals",
-  sage: "Sage's Tome: +50% dungeon XP", miner: "Ore Cart: +2 iron per floor", aegis: "Aegis: +2 Shield Charms now", prism: "Gem Prism: +1 gem every 2nd floor",
+  heart: "Heart Container: +1 heart now",
+  greed: "Greed Idol: +50% dungeon gold",
+  scout: "Scout's Map: one free square opens on each floor",
+  calm: "Calm Charm: 10% fewer mines",
+  medic: "Field Medic: heal 1 heart every 3rd floor",
+  satchel: "Satchel: +1 Radar Charm now",
+  clover: "Lucky Clover: 2 extra chests on every floor",
+  midas: "Midas Touch: chests give double gold",
+  hourglass: "Hourglass: +50% time on timed goals",
+  sage: "Sage's Tome: +50% dungeon XP",
+  miner: "Ore Cart: +2 iron per floor",
+  aegis: "Aegis: +2 Shield Charms now",
+  prism: "Gem Prism: +1 gem every 2nd floor",
+  toolkit: "Tinkerer's Kit: +1 Defuse charge now",
+  compass: "Brass Compass: +1 Scan charge now",
 };
 
+const DUNGEON_MODS = [
+  { id: "none",       name: "Standard",   text: "Normal hazards and loot.", minesMult: 1,    lootMult: 1,    xpMult: 1 },
+  { id: "rich_vein",  name: "Rich Vein",  text: "+40% gold, +10% mines.", minesMult: 1.1,  lootMult: 1.4,  xpMult: 1 },
+  { id: "overcharge", name: "Overcharge", text: "+50% XP, +5% mines.",    minesMult: 1.05, lootMult: 1.1,  xpMult: 1.5 },
+  { id: "iron_fog",   name: "Iron Fog",   text: "+2 bonus iron, +15% mines.", minesMult: 1.15, lootMult: 1.15, xpMult: 1, bonusIron: 2 },
+];
+
 const ROOMS = {
-  cavern: { name: "Cavern", text: "A normal floor.", mines: 1 },
-  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15 },
-  den: { name: "Monster Den", text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
-  camp: { name: "Campfire", text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
-  merchant: { name: "Merchant", text: "Buy supplies, then play a normal floor.", mines: 1 },
-  golem: { name: "Boss: Stone Golem", text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
-  clock: { name: "Boss: Clockwork King", text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
-  frost: { name: "Boss: Frost Witch", text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
+  cavern:   { name: "Cavern",              text: "A normal floor.", mines: 1 },
+  vault:    { name: "Treasure Vault",      text: "4 extra chests, a few more mines.", mines: 1.15 },
+  den:      { name: "Monster Den",         text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
+  camp:     { name: "Campfire",            text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
+  merchant: { name: "Merchant",            text: "Buy supplies, then play a normal floor.", mines: 1 },
+  forge:    { name: "Runic Forge",         text: "Trade iron for skill charges or shields.", mines: 0.85 },
+  shrine:   { name: "Blood Shrine",        text: "Sacrifice 1 heart for +80 gold & +2 gems.", mines: 0.85 },
+  golem:    { name: "Boss: Stone Golem",   text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
+  clock:    { name: "Boss: Clockwork King",text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
+  frost:    { name: "Boss: Frost Witch",   text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
 };
 const BOSSES = ["golem", "clock", "frost"];
-const WARES = { heart: { name: "1 heart", price: 80 }, radar: { name: "1 Radar Charm", price: 50 }, shield: { name: "1 Shield Charm", price: 90 } };
+const WARES = {
+  heart:  { name: "1 heart",         price: 80 },
+  radar:  { name: "1 Radar Charm",   price: 50 },
+  shield: { name: "1 Shield Charm",  price: 90 },
+  defuse: { name: "1 Defuse charge", price: 70 },
+  scan:   { name: "1 Scan charge",   price: 60 },
+};
 const bossFor = (floor) => BOSSES[(floor / 5 - 1) % BOSSES.length];
 
 function doorsFor(floor) {
   if (floor % 5 === 0) return [bossFor(floor)];
-  const pool = ["vault", "den", "camp", "merchant"];
+  const pool = ["vault", "den", "camp", "merchant", "forge", "shrine"];
   const out = ["cavern"];
   while (out.length < 3) out.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
   return out;
@@ -695,14 +743,15 @@ function goalFor(run, w, h) {
   return [
     { type: "time", secs, text: `Clear within ${secs}s` },
     { type: "safe", text: "Clear without touching a mine" },
-    { type: "noradar", text: "Clear without using Radar" },
+    { type: "noradar", text: "Clear without using Radar or Scan" },
   ][crypto.randomInt(3)];
 }
 
 function floorGame(run) {
   const f = run.floor, room = ROOMS[run.room], small = run.room === "camp" ? 2 : 0;
+  run.mod = f > 1 && chance(60) ? DUNGEON_MODS[1 + crypto.randomInt(DUNGEON_MODS.length - 1)] : DUNGEON_MODS[0];
   const w = Math.min(8 + f, 24) - small, h = Math.min(8 + Math.floor(f * 0.6), 16) - small;
-  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines, 0.24);
+  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines * run.mod.minesMult, 0.25);
   if (run.relics.includes("calm")) density *= 0.9;
   const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
   const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
@@ -712,10 +761,10 @@ function floorGame(run) {
   if (chance(20)) g.lootPlan.push("scroll");
   g.loot = new Map(); g.got = new Set();
   run.goal = goalFor(run, w, h);
+  run.guardActive = false;
   return g;
 }
 
-// pick up everything on squares that have just been opened
 function collect(u, run) {
   const g = run.game;
   for (const [i, type] of g.loot) {
@@ -732,7 +781,7 @@ function collect(u, run) {
 }
 
 function enterRoom(u, run, room) {
-  run.room = room; run.doors = []; run.shop = false;
+  run.room = room; run.doors = []; run.shop = false; run.forge = false; run.shrine = false;
   if (room === "camp") run.hearts++;
   run.game = floorGame(run); freeOpening(u, run); games.set(u.id, run.game);
 }
@@ -759,9 +808,10 @@ function endRun(u, run) {
 
 function floorCleared(u, run) {
   const g = run.game, boss = !!ROOMS[run.room].boss;
+  const mod = run.mod || DUNGEON_MODS[0];
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
-  let gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
-  const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
+  let gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * roomGold * mod.lootMult));
+  const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0) + (mod.bonusIron || 0);
   let gems = 0;
   if (boss) gems += 3;
   if (run.room === "den") gems += 2;
@@ -779,12 +829,18 @@ function floorCleared(u, run) {
   }
   if (run.room === "frost") gems += 5;
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1));
+  const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1) * mod.xpMult);
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp); count(u, "floors"); clubPoints(u, 1);
   u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
-  const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
+  // Recharge 1 random skill charge on boss clear
+  if (boss) {
+    run.skills.scan++;
+    run.skills.defuse++;
+    run.skills.guard++;
+  }
+  const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis", "toolkit", "compass"].includes(k) || !run.relics.includes(k));
   const trophies = checkTrophies(u); award(u);
   run.choices = [];
   while (run.choices.length < 3 && pool.length) {
@@ -856,7 +912,7 @@ function applyMove(u, g, type, i) {
   const duel = g.kind === "duel" ? duels.get(u.id) : null;
   if (duel && (duel.over || Date.now() < duel.startsAt)) return;
   const run = g.kind === "dungeon" ? runs.get(u.id) : null;
-  if (run && run.choices.length) return;
+  if (run && (run.choices.length || run.shop || run.forge || run.shrine)) return;
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
@@ -884,7 +940,8 @@ function applyMove(u, g, type, i) {
     g.boom.push(hit);
     if (duel) return endDuel(duel, duel.players.find((p) => p !== u.id), `${u.name} hit a mine`);
     if (run) {
-      if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
+      if (run.guardActive) { run.guardActive = false; toast(u.id, "Guard stance absorbed the mine!"); }
+      else if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
       else if (u.shield > 0) { u.shield--; toast(u.id, "Shield Charm absorbed the blast."); }
       else run.hearts--;
       g.flags.add(hit); touch(u);
@@ -920,7 +977,7 @@ function startDuel(a, b, mode) {
 function sendDuel(duel, result) {
   const players = duel.players.map((id) => {
     const u = db.users[id], g = games.get(id), total = g.w * g.h - g.m;
-    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
+    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
   });
   duel.players.forEach((id) => { if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result }); });
 }
@@ -960,7 +1017,7 @@ function leaderboard(type) {
   const sid = season().id, users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now()), cur = users.filter((u) => u.season === sid);
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
   const top = (list, val, asc) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
-    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u) }));
+    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, value: val(u) }));
   const [scope, mode] = type.split(":");
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
   if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true);
@@ -990,6 +1047,35 @@ function abandon(u) { const g = games.get(u.id); if (g && g.status === "playing"
 
 const handlers = {
   ping(u) { send(u.id, { t: "pong" }); },
+  tutorial_complete(u, msg) {
+    const id = clean(msg.id, 24);
+    if (!["basics", "patterns", "dungeon", "accounts"].includes(id)) return;
+    if (!Array.isArray(u.tutorialDone)) u.tutorialDone = [];
+    if (!u.tutorialDone.includes(id)) {
+      u.tutorialDone.push(id);
+      touch(u);
+      sendMe(u);
+      toast(u.id, `Tutorial module completed: ${id}`);
+    }
+  },
+  claim_guest(u, msg) {
+    if (!u.isGuest) return toast(u.id, "Account is already registered.");
+    const name = clean(msg.name, 16), pass = String(msg.pass || "").slice(0, 100);
+    if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return toast(u.id, "Name: 3-16 letters, digits, spaces, _ or -.");
+    if (pass.length < 6) return toast(u.id, "Password needs at least 6 characters.");
+    if (Object.values(db.users).some((x) => x.id !== u.id && x.name.toLowerCase() === name.toLowerCase())) {
+      return toast(u.id, "That name is taken.");
+    }
+    u.salt = crypto.randomBytes(16).toString("hex");
+    u.hash = hashPass(pass, u.salt);
+    u.name = name;
+    u.isGuest = false;
+    if (u.title === "Guest") u.title = "";
+    touch(u);
+    toast(u.id, "Guest account claimed. All progress, gold, and gear kept.");
+    sendMe(u);
+    broadcastCount();
+  },
   solo(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     const g = MODES[msg.mode] ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
@@ -1031,12 +1117,12 @@ const handlers = {
   },
   online(u) {
     const list = [...sockets.keys()].slice(0, 100).map((id) => db.users[id]).filter(Boolean)
-      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, isGuest: !!p.isGuest, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, isGuest: !!p.isGuest, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1055,17 +1141,35 @@ const handlers = {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
     if (msg.restart && run) { endRun(u, run); run = null; }
-    if (!run) { run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0 }; runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u); }
+    if (!run) {
+      run = {
+        floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2),
+        relics: [], choices: [], doors: [], shop: false, forge: false, shrine: false,
+        loot: 0, banked: 0, mod: DUNGEON_MODS[0],
+        skills: { scan: 1, defuse: 1, guard: 1 }, guardActive: false,
+      };
+      runs.set(u.id, run);
+      enterRoom(u, run, "cavern");
+      sendMe(u);
+    }
     games.set(u.id, run.game); sendGame(u.id);
   },
   relic(u, msg) {
     const run = runs.get(u.id); if (!run || !run.choices.some((c) => c.id === msg.id)) return;
-    if (msg.id === "heart") run.hearts++; else if (msg.id === "satchel") { u.radar++; touch(u); } else if (msg.id === "aegis") { u.shield += 2; touch(u); } else run.relics.push(msg.id);
-    run.choices = []; run.floor++; run.doors = doorsFor(run.floor); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
+    if (msg.id === "heart") run.hearts++;
+    else if (msg.id === "satchel") { u.radar++; touch(u); }
+    else if (msg.id === "aegis") { u.shield += 2; touch(u); }
+    else if (msg.id === "toolkit") run.skills.defuse++;
+    else if (msg.id === "compass") run.skills.scan++;
+    else run.relics.push(msg.id);
+    run.choices = []; run.floor++; run.doors = doorsFor(run.floor);
+    games.set(u.id, run.game); sendGame(u.id); sendMe(u);
   },
   door(u, msg) {
-    const run = runs.get(u.id); if (!run || run.shop || !run.doors.includes(msg.id)) return;
+    const run = runs.get(u.id); if (!run || run.shop || run.forge || run.shrine || !run.doors.includes(msg.id)) return;
     if (msg.id === "merchant") { run.shop = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
+    if (msg.id === "forge") { run.forge = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
+    if (msg.id === "shrine") { run.shrine = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
     enterRoom(u, run, msg.id); sendGame(u.id); sendMe(u);
   },
   merchant(u, msg) {
@@ -1073,8 +1177,85 @@ const handlers = {
     if (msg.id === "leave") { enterRoom(u, run, "cavern"); sendGame(u.id); return sendMe(u); }
     if (!Object.hasOwn(WARES, msg.id)) return;
     if (!pay(u, { gold: WARES[msg.id].price })) return toast(u.id, "Not enough gold.");
-    if (msg.id === "heart") run.hearts++; else u[msg.id]++;
+    if (msg.id === "heart") run.hearts++;
+    else if (msg.id === "defuse") run.skills.defuse++;
+    else if (msg.id === "scan") run.skills.scan++;
+    else u[msg.id]++;
     touch(u); toast(u.id, `Bought ${WARES[msg.id].name}.`); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
+  },
+  forge(u, msg) {
+    const run = runs.get(u.id); if (!run || !run.forge) return;
+    if (msg.id === "leave") { enterRoom(u, run, "forge"); sendGame(u.id); return sendMe(u); }
+    if (msg.id === "scan" && pay(u, { iron: 2 })) { run.skills.scan++; toast(u.id, "Forged +1 Scan charge."); }
+    else if (msg.id === "defuse" && pay(u, { iron: 2 })) { run.skills.defuse++; toast(u.id, "Forged +1 Defuse charge."); }
+    else if (msg.id === "guard" && pay(u, { iron: 2 })) { run.skills.guard++; toast(u.id, "Forged +1 Guard charge."); }
+    else if (msg.id === "shield" && pay(u, { iron: 3 })) { u.shield++; toast(u.id, "Forged +1 Shield Charm."); }
+    else return toast(u.id, "Not enough iron.");
+    touch(u); sendGame(u.id); sendMe(u);
+  },
+  shrine(u, msg) {
+    const run = runs.get(u.id); if (!run || !run.shrine) return;
+    if (msg.id === "leave") { enterRoom(u, run, "shrine"); sendGame(u.id); return sendMe(u); }
+    if (msg.id === "offer") {
+      if (run.hearts <= 1) return toast(u.id, "You need at least 2 hearts to make an offering.");
+      run.hearts--;
+      const gBonus = goldFor(u, 80);
+      u.gold += gBonus; u.gems += 2; run.loot += gBonus;
+      touch(u); toast(u.id, `Shrine accepted: -1 heart, +${gBonus} gold, +2 gems.`);
+      enterRoom(u, run, "shrine"); sendGame(u.id); sendMe(u);
+    }
+  },
+  skill_scan(u) {
+    const run = runs.get(u.id), g = games.get(u.id);
+    if (!run || !g || !g.board || g.kind !== "dungeon" || g.status !== "playing" || run.skills.scan < 1) return toast(u.id, "Scan requires an active dungeon board.");
+    const i = safeHidden(g); if (i < 0) return;
+    run.skills.scan--; g.assisted = true;
+    applyMove(u, g, "reveal", i);
+    sendMe(u);
+  },
+  skill_guard(u) {
+    const run = runs.get(u.id), g = games.get(u.id);
+    if (!run || !g || g.kind !== "dungeon" || g.status !== "playing" || run.skills.guard < 1) return toast(u.id, "No Guard charges left.");
+    if (run.guardActive) return toast(u.id, "Guard stance is already active.");
+    run.skills.guard--; run.guardActive = true;
+    toast(u.id, "Guard stance raised. Next mine hit will be absorbed.");
+    sendGame(u.id);
+  },
+  skill_defuse(u, msg) {
+    const run = runs.get(u.id), g = games.get(u.id);
+    if (!run || !g || !g.board || g.kind !== "dungeon" || g.status !== "playing" || run.skills.defuse < 1) return toast(u.id, "Defuse requires an active dungeon board and charge.");
+    const i = Number(msg.i);
+    if (!Number.isInteger(i) || i < 0 || i >= g.w * g.h || g.open.has(i)) return;
+    run.skills.defuse--;
+    if (g.board.mine[i]) {
+      g.board.mine[i] = 0;
+      g.flags.delete(i);
+      for (const n of neighbors(i, g.w, g.h)) if (g.board.num[n] > 0) g.board.num[n]--;
+      g.m = Math.max(0, g.m - 1);
+      const gain = goldFor(u, 15 + run.floor * 3);
+      u.gold += gain; run.loot += gain;
+      toast(u.id, `Defused a mine for +${gain} gold.`);
+      if (cleared(g)) { g.status = "won"; g.ended = Date.now(); floorCleared(u, run); }
+    } else {
+      openCells(g, [i]);
+      collect(u, run);
+      toast(u.id, "No mine there — square opened safely.");
+      if (cleared(g)) { g.status = "won"; g.ended = Date.now(); floorCleared(u, run); }
+    }
+    touch(u); sendGame(u.id, false); sendMe(u);
+  },
+  skill_extract(u) {
+    const run = runs.get(u.id);
+    if (!run || run.choices.length === 0) return toast(u.id, "You can only extract right after clearing a floor.");
+    const bonus = Math.round(run.loot * 0.5);
+    u.gold += bonus; run.banked += bonus;
+    const fl = run.floor;
+    runs.delete(u.id); games.delete(u.id);
+    u.deepest = Math.max(u.deepest, fl);
+    u.seasonDeepest = Math.max(u.seasonDeepest, fl);
+    touch(u);
+    toast(u.id, `Extracted on floor ${fl}! Banked +${bonus} bonus gold.`);
+    send(u.id, { t: "left" }); sendMe(u);
   },
   reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {
@@ -1132,7 +1313,7 @@ const handlers = {
     const text = clean(msg.text, 200), ch = msg.ch === "club" ? u.club : "global";
     if (!text || !ch || Date.now() - (u.lastChat || 0) < 500) return;
     u.lastChat = Date.now();
-    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, text };
+    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, text };
     if (ch === "global") { chatLog.global = [...chatLog.global.slice(-49), line]; for (const id of sockets.keys()) send(id, line); }
     else db.clubs[ch]?.members.forEach((id) => send(id, line));
   },
@@ -1156,7 +1337,7 @@ const handlers = {
     const target = db.users[msg.toId]; if (!target) return toast(u.id, "Player not found.");
     const text = clean(msg.text, 240); if (!text) return;
     const key = [u.id, target.id].sort().join(":");
-    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
+    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, text };
     const arr = dmLog.get(key) || [];
     arr.push(line);
     dmLog.set(key, arr.slice(-50));
@@ -1230,6 +1411,10 @@ function authenticate(ws, msg, ip) {
   if (msg.t === "resume") {
     const [id, secret] = token.split("."); u = Object.hasOwn(db.users, id) ? db.users[id] : null;
     if (!u || !secret || u.tokenHash !== sha(secret)) return ws.send(JSON.stringify({ t: "logout" }));
+  } else if (msg.t === "guest") {
+    if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
+    u = newGuest(); db.users[u.id] = u;
+    const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   } else {
     if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
     const name = clean(msg.name, 16), pass = String(msg.pass || "").slice(0, 100);
@@ -1240,7 +1425,7 @@ function authenticate(ws, msg, ip) {
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
       u = newUser(name, pass); db.users[u.id] = u;
-    } else if (!u || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
+    } else if (!u || u.isGuest || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   }
   if (u.bannedUntil && u.bannedUntil > Date.now()) return ws.send(JSON.stringify({ t: "banned", reason: u.banReason || "Account banned." }));
@@ -1276,7 +1461,7 @@ wss.on("connection", (ws, req) => {
     const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now; if (--tokens < 0) return;
     try {
       const msg = JSON.parse(raw);
-      if (["register", "login", "resume"].includes(msg.t)) return authenticate(ws, msg, ip);
+      if (["register", "login", "resume", "guest"].includes(msg.t)) return authenticate(ws, msg, ip);
       const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
