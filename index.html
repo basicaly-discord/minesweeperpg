@@ -686,7 +686,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.8</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.9</span></footer>
   </div>
 </div>
 
@@ -1109,7 +1109,8 @@ function handle(m) {
   else if (m.t === "profile") {
     const p = m.p;
     if (!p) return;
-    if (profileRequestActive && profileRequestId && String(p.id) !== profileRequestId && String(p.publicId) !== profileRequestId) return;
+    if (!profileRequestActive) return;
+    if (profileRequestId && String(p.id) !== profileRequestId && String(p.publicId) !== profileRequestId) return;
     const shouldPushProfileUrl = profileRequestPushUrl;
     profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false;
     viewed = p; tab = "profile";
