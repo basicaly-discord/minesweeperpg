@@ -694,7 +694,7 @@ function profile(u) {
       id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
-    me: { ...pub, replays: (u.replays || []).slice(0, 10).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created, moves: r.frames.length })), rank: rankName(u.elo), xpNeed: u.level * 100 },
+    me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: (r.frames || []).length })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
@@ -710,7 +710,7 @@ const sendMe = (u) => send(u.id, profile(u));
 function view(g, run, partial = false) {
   const over = g.status === "won" || g.status === "lost";
   return {
-    t: "game", partial, gameId: g.gameId || null, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
+    t: "game", partial, gameId: g.gameId || run?.gameId || null, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
     cells: (partial ? g.fresh : [...g.open]).map((i) => [i, g.board.num[i]]),
     flags: partial && !g.boom.length ? null : [...g.flags], boom: g.boom,
     mines: over && g.board ? [...g.board.mine.keys()].filter((i) => g.board.mine[i]) : [],
@@ -853,7 +853,9 @@ function collect(u, run) {
 function enterRoom(u, run, room) {
   run.room = room; run.doors = []; run.shop = false;
   if (room === "camp") run.hearts++;
-  run.game = floorGame(run); freeOpening(u, run); games.set(u.id, run.game);
+  run.game = floorGame(run);
+  if (run.game && run.gameId) run.game.gameId = run.gameId;
+  freeOpening(u, run); games.set(u.id, run.game);
 }
 
 function safeHidden(g) {
@@ -961,7 +963,7 @@ function finishSolo(u, g, won) {
   }
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
     const replay = { id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId, mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
-    u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 10);
+    u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 50);
     publishReplay(u, replay);
   }
   const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
@@ -1254,9 +1256,11 @@ const handlers = {
   },
   async game_get(u, msg) {
     const id = String(msg.id || ""); if (!/^[0-9]{1,12}$/.test(id)) return toast(u.id, "Invalid game link.");
+    const active = games.get(u.id);
+    if (active && Number(active.gameId || runs.get(u.id)?.gameId) === Number(id) && active.status === "playing") return sendGame(u.id);
     let replay = db.games[id];
     if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
-    if (!replay) return toast(u.id, "Game not found.");
+    if (!replay) return toast(u.id, "Replay not found yet, or this run is still in progress on another account.");
     send(u.id, { t: "replay", replay, gameId: Number(id) });
   },
   replay_get(u, msg) {
@@ -1283,7 +1287,7 @@ const handlers = {
     if (!inv || inv.until < Date.now() || !sockets.has(inv.from)) return toast(u.id, "That challenge expired.");
     leaveDuel(u.id); leaveDuel(inv.from); startDuel(inv.from, u.id, inv.mode);
   },
-  dungeon(u, msg) {
+  async dungeon(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
     if (msg.restart && run) { endRun(u, run); run = null; }
@@ -1291,7 +1295,7 @@ const handlers = {
       const difficulty = ["easy", "normal", "hard", "nightmare"].includes(msg.difficulty) ? msg.difficulty : (u.dungeonDifficulty || "normal");
       u.dungeonDifficulty = difficulty;
       const ds = dungeonStat(u, difficulty), officialSnapshot = snapshotDungeonLeaderboard(u, difficulty); ds.runs++;
-      run = { floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, clubPointsCounted: {}, cellsOpened: 0 };
+      run = { gameId: Number(REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++), floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, clubPointsCounted: {}, cellsOpened: 0 };
       runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u);
     }
     games.set(u.id, run.game); sendGame(u.id);
