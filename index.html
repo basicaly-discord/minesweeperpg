@@ -701,7 +701,7 @@ const renderFlag = (code) => {
   if (!/^[A-Z]{2}$/.test(country)) return "";
   return `<img class="flag-svg" src="https://flagcdn.com/24x18/${country.toLowerCase()}.png" srcset="https://flagcdn.com/48x36/${country.toLowerCase()}.png 2x" width="18" height="12" alt="${esc(country)} flag" title="${esc(country)}" loading="lazy" decoding="async">`;
 };
-const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}"><span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span></a>` : `<span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
+const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${p.online === true ? '<span class="dot" title="Online"></span>' : p.online === false ? '<span class="dot off" title="Offline"></span>' : ""}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}"><span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span></a>` : `<span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
 
 $("logo-ico").innerHTML = ICONS.mine;
 document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
@@ -966,7 +966,7 @@ function drawPanel() {
   } else if (tab === "online") {
     const list = onlineList.filter((p) => !onlineFilter || p.name.toLowerCase().includes(onlineFilter.toLowerCase()));
     h = `<div class="row"><input id="online-filter" value="${esc(onlineFilter)}" placeholder="Filter players" style="width:200px"><button data-send="online" class="btn-info">Refresh</button></div>` +
-      table(["Player", "Rank", "Level", "Doing", "Challenge"], list.map((p) => `<tr><td>${playerBadge(p, true)}</td><td>${p.rank}</td><td>${p.level}</td><td>${esc(p.doing)}</td><td>${p.id === me.id ? "you" : `<button data-challenge="${p.id}" class="btn-warn">Duel</button>`}</td></tr>`).join(""));
+      table(["Player", "Rank", "Level", "Doing", "Challenge"], list.map((p) => `<tr><td>${playerBadge(p, true)}</td><td><span class="badge-pill">${esc(p.rank)}</span></td><td>${p.level}</td><td>${esc(p.doing)}</td><td>${p.id === me.id ? "you" : `<button data-challenge="${p.id}" class="btn-warn">Duel</button>`}</td></tr>`).join(""));
   } else if (tab === "friends") {
     const list = data.friends || [];
     const activeId = dmTarget || list[0]?.id || "";
