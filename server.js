@@ -1298,7 +1298,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 2048 });
+const wss = new WebSocketServer({ server, maxPayload: 256 * 1024 });
 wss.on("connection", (ws, req) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim();
   let tokens = 160, last = Date.now();
