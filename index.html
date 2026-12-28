@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BVForge — Minesweeper</title>
-<meta name="description" content="Play Minesweeper, improve your times, and compete with other players on BVForge.">
+<meta name="description" content="Play classic Minesweeper, save replays, improve your times, and compete on BVForge.">
+<meta name="theme-color" content="#3a6ea5">
+<meta name="color-scheme" content="light dark">
 <style>
 :root{
   --bg:#c0c0c0;
@@ -607,6 +609,22 @@ a.who{display:inline-flex;align-items:center;gap:3px}
  .welcome-card{margin:0 0 9px;padding:12px;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi);background:var(--panel)}
  .welcome-card h2{font-size:20px;margin:0 0 5px}.welcome-card p{margin:5px 0 9px}.welcome-card .row{margin:7px 0 0}
  body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data-group="play"]),body.ms-first-run #chat-wrap{display:none!important}
+/* BVForge polish pass: accessibility, touch, layout and readable states */
+:focus-visible{outline:2px dotted #0a246a!important;outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{position:relative;z-index:2}
+[hidden]{display:none!important}
+button{min-height:28px}
+@media(max-width:600px){body{padding:5px}.body{padding:7px}.win{margin-bottom:6px}.row{gap:5px}.scroll{max-width:100%;overscroll-behavior-x:contain}#game{max-width:100%;padding:4px}#head{gap:5px}.led{min-width:54px;font-size:19px;padding:4px}#info{width:100%;line-height:1.6}#app-footer{justify-content:center;text-align:center}.subnav{overflow-x:auto;flex-wrap:nowrap}.subnav button{flex:0 0 auto}}
+@media(max-width:380px){button{padding:4px 6px}.led{min-width:48px;font-size:17px}}
+#board{outline:none;max-width:100%;overscroll-behavior:contain}#board:focus-visible{outline:2px dotted #0a246a;outline-offset:4px}
+#board .cell:focus-visible{outline:2px solid #ff8c00;outline-offset:-3px;position:relative;z-index:1}
+.replay-board{max-width:100%;overflow:auto;overscroll-behavior:contain}.replay-pressed{outline:2px solid #ff8c00;outline-offset:-3px}
+.sunk small,.card small{line-height:1.45}table th{position:sticky;top:0;z-index:1}table td{overflow-wrap:anywhere}
+.empty-state{padding:12px;text-align:center;background:#fff;border:1px dashed #888;color:#333}
+#toasts{pointer-events:none}#toasts div{pointer-events:auto;max-width:min(320px,calc(100vw - 28px));overflow-wrap:anywhere}
+#game-status-live,.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(prefers-contrast:more){button,input,select,.sunk,.card{border-width:2px}a.who{text-decoration:underline}}
+@media print{.sidebar,#chat-wrap,#controls,#help,#toasts,#winpop,#win-dim,footer{display:none!important}body{background:#fff;padding:0}.win{border:0;max-width:none}}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -697,7 +715,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.15</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.16</span></footer>
   </div>
 </div>
 
