@@ -686,7 +686,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.10</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.11</span></footer>
   </div>
 </div>
 
@@ -1020,7 +1020,7 @@ function showWinPopup(p) {
   const extras = [
     p.runLoot !== undefined ? `<b>Dungeon run gold:</b> ${amount("gold", p.runLoot)}` : "",
     p.note ? `${ICONS.check} ${esc(p.note)}` : "",
-    p.assisted ? "<small>Radar used — this run is not eligible for records.</small>" : "",
+    p.assisted ? "<small>Radar used — this run is unranked and does not affect official leaderboards. Material rewards are reduced by 50% on boards where Radar is used.</small>" : "",
     p.trophies?.length ? `${ICONS.trophy} <b>Trophy unlocked:</b> ${esc(p.trophies.join(", "))}` : ""
   ].filter(Boolean);
   $("wp-body").innerHTML = `
