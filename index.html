@@ -594,6 +594,12 @@ a.who{display:inline-flex;align-items:center;gap:3px}
 @media(hover:hover){button:hover:not(:disabled){transform:none;filter:brightness(1.04);box-shadow:0 1px 2px rgba(0,0,0,.16)}}
 
  .account-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;margin:8px 0}.account-option{display:flex;align-items:flex-start;gap:8px;padding:7px;border:1px solid #888;background:#f3f1ec}.account-option span{display:grid;gap:2px}.account-option small{color:#444}.replay-board{display:grid;gap:1px;max-width:100%;overflow:auto;border:3px ridge #777;background:#888;padding:3px;margin:8px auto;width:max-content;--cell:clamp(16px,3vw,28px);user-select:none}.replay-board .cell{width:var(--cell);height:var(--cell);min-width:0;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell)*.62);padding:0}.replay-board .cell.flag{background:#c4c0b8 center/70% no-repeat!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2v8L3 6z' fill='%23d00'/%3E%3Cpath d='M9 2h1v10h2v1h2v2H4v-2h2v-1h3z' fill='%23111'/%3E%3C/svg%3E")!important}.replay-board .cell.boom{background:#f66!important}.replay-board .cell.replay-pressed{outline:2px solid #e6a400;outline-offset:-2px;filter:brightness(.86)}.replay-board .cell.n1{color:#0000cc}.replay-board .cell.n2{color:#008000}.replay-board .cell.n3{color:#cc0000}.replay-board .cell.n4{color:#000080}.replay-board .cell.n5{color:#800000}.replay-board .cell.n6{color:#008080}.replay-board .cell.n7{color:#111}.replay-board .cell.n8{color:#666}
+
+/* Profile and replay routes live in the normal BVForge content column. */
+#modal.modal-bg{position:relative!important;inset:auto!important;display:block!important;width:100%;padding:0;margin:0 0 10px;background:transparent!important;z-index:1}
+#modal.modal-bg[hidden]{display:none!important}
+#modal .modal.modal-profile,#modal .modal.modal-replay{width:100%;height:auto;max-width:none;max-height:none;margin:0;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi);box-shadow:none;display:block;position:relative;left:auto;top:auto;right:auto;bottom:auto}
+#modal .modal-profile>.modal-body,#modal .modal-replay>.modal-body{max-height:none;overflow:visible;min-height:0;padding:10px}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -677,7 +683,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.1</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.2</span></footer>
   </div>
 </div>
 
