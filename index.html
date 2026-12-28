@@ -470,6 +470,25 @@ a.who{font-weight:700}
 .profile-window-actions{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
 .profile-window-actions button{min-height:30px}
 @media(max-width:600px){#app-footer{justify-content:center;text-align:center}#app-footer span{white-space:normal}#modal .modal{width:calc(100vw - 16px)}.profile-window-head .pfp{width:48px;height:48px}}
+
+/* Victory notice: keep the board visible and the reward details crisp in every theme */
+#win-dim{background:rgba(0,0,0,.30);backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px)}
+#winpop{width:min(440px,calc(100vw - 24px));background:#d4d0c8;color:#171717;border-color:#fff #404040 #404040 #fff;box-shadow:4px 5px 0 rgba(0,0,0,.35)}
+#winpop .title{background:linear-gradient(90deg,#102b66,#3c78b5);color:#fff}
+#winpop .wp-body{background:#d4d0c8;color:#171717}
+#winpop .wp-stat,#winpop .wp-material{background:#fff!important;color:#171717!important;border:1px solid #777;box-shadow:inset 1px 1px #eee,inset -1px -1px #bbb}
+#winpop .wp-stat small,#winpop .wp-stat b,#winpop .wp-material .amt{color:#222!important}
+#winpop .wp-stat small{font-size:10px;letter-spacing:.25px}
+#winpop .wp-stat b{font-size:14px}
+#winpop .wp-material{min-height:38px}
+#winpop .wp-material .amt{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700}
+#winpop .wp-section-title{background:#c8c4bb;border-color:#888;color:#222}
+#winpop .wp-extra{background:#e8e6df;color:#222;border-color:#999}
+#winpop .wp-actions{border-top:1px solid #999}
+@media(max-width:480px){#winpop{width:calc(100vw - 18px)}}
+@media(prefers-reduced-motion:no-preference){#winpop:not([hidden]){animation:winNoticeIn .16s ease-out}}
+@keyframes winNoticeIn{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
