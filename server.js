@@ -1139,7 +1139,7 @@ const handlers = {
     send(u.id, { t: "online", list });
   },
   async game_get(u, msg) {
-    const id = String(msg.id || ""); if (!/^\\d{1,12}$/.test(id)) return toast(u.id, "Invalid game link.");
+    const id = String(msg.id || ""); if (!/^[0-9]{1,12}$/.test(id)) return toast(u.id, "Invalid game link.");
     let replay = db.games[id];
     if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
     if (!replay) return toast(u.id, "Game not found.");
@@ -1416,7 +1416,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
-  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !/^\\/(users\\/[a-f0-9]+|game\\/\\d+)$/.test(new URL(req.url, "http://localhost").pathname)) { res.writeHead(404); return res.end("Not found"); }
+  const routePath = new URL(req.url, "http://localhost").pathname;
+  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
 });
