@@ -953,7 +953,7 @@ async function publishReplay(u, replay) {
       await redis(["ZADD", "ms:game_index", String(record.created), String(id)]);
     } else { db.games[String(id)] = record; dirty.games.add(String(id)); scheduleFlush(); }
     touch(u);
-  } catch (e) { console.error("public replay save failed:", e.message); }
+  } catch (e) { console.error("public replay save failed:", e.message); toast(u.id, "Your run ended, but its public replay link could not be saved. The result is still in your account history."); }
 }
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
@@ -1257,7 +1257,7 @@ const handlers = {
   async game_get(u, msg) {
     const id = String(msg.id || ""); if (!/^[0-9]{1,12}$/.test(id)) return toast(u.id, "Invalid game link.");
     const active = games.get(u.id);
-    if (active && Number(active.gameId || runs.get(u.id)?.gameId) === Number(id) && active.status === "playing") return sendGame(u.id);
+    if (active && Number(active.gameId || runs.get(u.id)?.gameId) === Number(id) && (active.status === "ready" || active.status === "playing" || runs.has(u.id))) return sendGame(u.id);
     let replay = db.games[id];
     if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
     if (!replay) return toast(u.id, "Replay not found yet, or this run is still in progress on another account.");
