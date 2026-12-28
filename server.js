@@ -878,7 +878,7 @@ function dungeonReplayFloor(run, g, result) {
     time: +Math.max(0, (ended - (g.started || ended)) / 1000).toFixed(2),
     w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num),
     mines: [...g.board.mine.keys()].filter(i => g.board.mine[i]),
-    frames: g.replayFrames.slice(0, 1000)
+    frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated
   };
 }
 function endRun(u, run) {
@@ -897,7 +897,7 @@ function endRun(u, run) {
       mode: "Dungeon (" + run.difficulty + ")", result, assisted: !!run.assisted,
       time: +floors.reduce((sum, f) => sum + (Number(f.time) || 0), 0).toFixed(2),
       created: Date.now(), w: last.w, h: last.h, m: last.m, nums: last.nums,
-      mines: last.mines, frames: last.frames, floors
+      mines: last.mines, frames: last.frames, truncated: floors.some(f => f.truncated), floors
     };
     u.replays = [replay, ...(u.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50);
     publishReplay(u, replay);
@@ -995,7 +995,7 @@ function finishSolo(u, g, won) {
     count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened;
   }
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
-    const replay = { id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId, mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
+    const replay = { id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId, mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated };
     u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 50);
     publishReplay(u, replay);
   }
@@ -1052,7 +1052,8 @@ function dailyBoard() {
 }
 
 function recordReplayFrame(g, pressed, action, at) {
-  if (!g.board || !g.replayFrames || g.replayFrames.length >= 1000) return;
+  if (!g.board || !g.replayFrames) return;
+  if (g.replayFrames.length >= 5000) { g.replayTruncated = true; return; }
   const opened = [...g.open].slice(g._replayOpenCount || 0);
   g._replayOpenCount = g.open.size;
   g.replayFrames.push([Math.max(0, at - g.started), opened, [...g.flags], [...g.boom], pressed, action]);
@@ -1167,7 +1168,7 @@ function endDuel(duel, winnerId, reason) {
         created: g.ended, w: g.w, h: g.h, m: g.m,
         nums: Array.from(g.board.num),
         mines: [...g.board.mine.keys()].filter(i => g.board.mine[i]),
-        frames: g.replayFrames.slice(0, 1000)
+        frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated
       };
       player.replays = [replay, ...(player.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50);
       publishReplay(player, replay);
