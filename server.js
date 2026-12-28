@@ -1090,12 +1090,11 @@ const handlers = {
     if (newPass.length < 8) return toast(u.id, "Use at least 8 characters for the new password.");
     u.salt = crypto.randomBytes(16).toString("hex"); u.hash = hashPass(newPass, u.salt);
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret);
-    touch(u); sendMe(u); toast(u.id, "Password changed. Other sessions have been signed out.");
-    const ws = sockets.get(u.id); if (ws) { ws._newToken = u.id + "." + secret; }
+    touch(u); send(u.id, { t: "account_reauth" }); toast(u.id, "Password changed. Please log in again.");
   },
   accountLogoutAll(u) {
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); touch(u);
-    send(u.id, { t: "account_reauth", token: u.id + "." + secret });
+    send(u.id, { t: "account_reauth" });
   },
   accountDelete(u, msg) {
     const pass = String(msg.pass || "").slice(0,100), got = Buffer.from(hashPass(pass, u.salt), "hex"), saved = Buffer.from(u.hash, "hex");
@@ -1103,9 +1102,9 @@ const handlers = {
     const id = u.id;
     for (const p of Object.values(db.users)) { p.friends = (p.friends || []).filter(x => x !== id); p.blockedUsers = (p.blockedUsers || []).filter(x => x !== id); }
     for (const c of Object.values(db.clubs)) { c.members = c.members.filter(x => x !== id); if (c.owner === id) c.owner = c.members[0] || ""; if (!c.members.length) delete db.clubs[c.id]; }
-    db.users[id] && delete db.users[id]; games.delete(id); runs.delete(id); sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
+    delete db.users[id]; dirty.users.add(id); scheduleFlush(); games.delete(id); runs.delete(id); sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
     for (const [key] of dmLog) if (key.split(":").includes(id)) dmLog.delete(key);
-    touchDB(); flush();
+    flush();
   },
   equip(u, msg) {
     const { kind, id } = msg;
