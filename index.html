@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BV Forge</title>
+<title>BV Forge — Minesweeper</title>
+<meta name="description" content="Play Minesweeper, chase records, and meet other players on BV Forge.">
 <style>
 :root{
   --bg:#c0c0c0;
@@ -374,7 +375,7 @@ body.night #chatlog>div{border-color:var(--face)}
         <input id="pass" type="password" placeholder="Password (6+)" autocomplete="current-password" required>
         <button name="login" class="btn-go">Log in</button><button name="register">Register</button>
       </form>
-      <span id="connecting">Connecting...</span>
+      <span id="connecting">Connecting to the server...</span>
     </div>
     <div id="main" hidden>
       <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
@@ -387,7 +388,7 @@ body.night #chatlog>div{border-color:var(--face)}
             <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
             <button data-group="progress" data-icon="trophy"><span>Progress</span></button>
             <button data-group="social" data-icon="people"><span id="social-btn">Social</span></button>
-            <button data-group="style" id="style-btn" data-icon="cart"><span>Shop &amp; Style</span></button>
+            <button data-group="style" id="style-btn" data-icon="cart"><span>Customize</span></button>
             <button data-group="me" data-icon="user"><span>Profile</span></button>
             <button id="gift" data-send="login_reward" class="btn-go" data-icon="gift" hidden><span>Daily Reward</span></button>
           </div>
@@ -396,7 +397,7 @@ body.night #chatlog>div{border-color:var(--face)}
             <button data-group="admin" data-icon="lock"><span>Admin Panel</span></button>
           </div>
           <div class="packet">
-            <button id="menu-mode" data-icon="grid"><span id="menu-label">Show all features</span></button>
+            <button id="menu-mode" data-icon="grid"><span id="menu-label">More options</span></button>
           </div>
         </aside>
 
@@ -416,11 +417,11 @@ body.night #chatlog>div{border-color:var(--face)}
             </div>
             <div class="sunk help" id="help" hidden><b>How to play</b>
               <ul>
-                <li>Tap or click a square to open it.</li>
-                <li>A number shows how many mines touch that square.</li>
-                <li>Hold, right-click or use Flag mode to flag a mine.</li>
-                <li>When a number has all its flags, tap it to open the rest.</li>
-                <li>Open every safe square to win.</li>
+                <li>Click or tap a square to reveal it.</li>
+                <li>Numbers show how many mines are in the surrounding squares.</li>
+                <li>Right-click, hold a square, or turn on Flag mode to mark a mine.</li>
+                <li>Once you have flagged the mines around a number, click it to reveal the remaining squares.</li>
+                <li>Reveal every safe square to win.</li>
               </ul>
             </div>
             <div class="row" style="justify-content:space-between;margin-top:8px">
@@ -443,7 +444,7 @@ body.night #chatlog>div{border-color:var(--face)}
 </div>
 
 <div id="winpop" hidden>
-  <div class="title"><span id="wp-title">Board Cleared</span><button id="wp-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
+  <div class="title"><span id="wp-title">Board cleared!</span><button id="wp-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
   <div class="wp-body" id="wp-body"></div>
 </div>
 
@@ -617,7 +618,7 @@ function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === 
 
 function drawLayout() {
   const full = isFull();
-  $("menu-label").textContent = full ? "Use simple menu" : "Show all features";
+  $("menu-label").textContent = full ? "Fewer options" : "More options";
   $("style-btn").hidden = !full;
   $("helpbtn").classList.toggle("on", helpOpen()); $("help").hidden = !helpOpen();
   $("radar").hidden = !full;
