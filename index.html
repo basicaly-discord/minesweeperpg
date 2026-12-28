@@ -982,7 +982,7 @@ function connect() {
 function handle(m) {
   if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; playCat = "solo"; needBoard = true; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
   else if (m.t === "logout") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; }
-  else if (m.t === "account_reauth") { store.set("ms_token",m.token);ws.close(4000,"Signed out everywhere");$("auth").hidden=false;$("main").hidden=true;toast("Signed out. Log in again with your new password."); }
+  else if (m.t === "account_reauth") { store.set("ms_token","");ws.close(4000,"Reauthentication required");$("auth").hidden=false;$("main").hidden=true;toast("Please log in again."); }
   else if (m.t === "banned") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; toast(`Banned: ${m.reason}`); }
   else if (m.t === "announce") { $("banner-text").textContent = `ANNOUNCEMENT (${m.from}): ${m.text}`; $("banner").hidden = false; beep(660, 180, "triangle", 0.08); }
   else if (m.t === "chat_clear") { chat.length = 0; drawChat(); }
