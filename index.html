@@ -1100,13 +1100,12 @@ document.addEventListener("click", (e) => {
   else if (b.id === "pfp-cancel") clearPfpEditor();
   else if (b.id === "pfp-save") {
     if (!pfpImage) return;
-    const side = 256, fit = Math.max(side / pfpImage.naturalWidth, side / pfpImage.naturalHeight) * pfpZoom;
-    const sw = side / fit, sh = side / fit;
+    const side = 256, cropSize = Math.min(pfpImage.naturalWidth, pfpImage.naturalHeight) / pfpZoom, fit = side / cropSize;
     const cx = pfpImage.naturalWidth / 2 - pfpPanX / fit, cy = pfpImage.naturalHeight / 2 - pfpPanY / fit;
-    const sx = Math.max(0, Math.min(pfpImage.naturalWidth - sw, cx - sw / 2));
-    const sy = Math.max(0, Math.min(pfpImage.naturalHeight - sh, cy - sh / 2));
+    const sx = Math.max(0, Math.min(pfpImage.naturalWidth - cropSize, cx - cropSize / 2));
+    const sy = Math.max(0, Math.min(pfpImage.naturalHeight - cropSize, cy - cropSize / 2));
     const canvas = document.createElement("canvas"); canvas.width = canvas.height = side;
-    canvas.getContext("2d").drawImage(pfpImage, sx, sy, sw, sh, 0, 0, side, side);
+    canvas.getContext("2d").drawImage(pfpImage, sx, sy, cropSize, cropSize, 0, 0, side, side);
     const avatarData = canvas.toDataURL("image/jpeg", .82);
     if (avatarData.length > 120000) return toast("Image is too large after compression. Try another one.");
     send("setProfile", { avatarData }); clearPfpEditor(); toast("Profile picture saved.");
