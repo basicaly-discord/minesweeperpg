@@ -1310,7 +1310,7 @@ const handlers = {
     const id = String(msg.id || ""); if (!/^[0-9]{1,12}$/.test(id)) return toast(u.id, "Invalid game link.");
     const active = games.get(u.id);
     if (active && Number(active.gameId || runs.get(u.id)?.gameId) === Number(id) && (active.status === "ready" || active.status === "playing" || runs.has(u.id))) return sendGame(u.id);
-    let replay = db.games[id];
+    let replay = (u.replays || []).find((r) => Number(r.gameId) === Number(id)) || db.games[id];
     if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
     if (!replay) return toast(u.id, "Replay not found yet, or this run is still in progress on another account.");
     send(u.id, { t: "replay", replay, gameId: Number(id) });
