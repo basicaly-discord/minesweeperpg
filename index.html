@@ -503,8 +503,22 @@ button:disabled{filter:grayscale(.25)}
 .row{row-gap:7px}
 .sunk{box-shadow:inset 1px 1px rgba(0,0,0,.08)}
 .scroll{max-width:100%;overscroll-behavior-x:contain}
-table tr:nth-child(even) td{background:#f3f1eb}
+/* Tables follow the active theme: never pair pale text with pale zebra rows. */
+table tr:nth-child(even) td{background:#f3f1eb;color:#111}
+body.night table tr:nth-child(even) td{
+  background:color-mix(in srgb,var(--field) 92%,white)!important;
+  color:var(--ink)!important
+}
+body.night table td{color:var(--ink)}
+body.night table tr:hover td{background:color-mix(in srgb,var(--field) 84%,white)!important}
 table tr:hover td{transition:background .1s}
+body.night button:disabled{opacity:.92;color:var(--ink)}
+#panel table td{vertical-align:middle}
+#panel table th{white-space:normal}
+#panel table td small{display:inline-block;margin-top:2px}
+#panel table .bar{min-width:72px}
+#panel table button:disabled{cursor:default}
+
 #game{box-shadow:2px 2px 0 rgba(0,0,0,.18)}
 #head{padding:2px 1px 6px}
 #board{box-shadow:inset 1px 1px rgba(0,0,0,.08)}
@@ -525,6 +539,11 @@ table tr:hover td{transition:background .1s}
 @media(max-width:860px){.layout{gap:8px}.sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.sidebar .packet{min-width:0}}
 @media(max-width:560px){body{padding:5px}.body{padding:7px}.layout{gap:7px}.sidebar{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.packet{padding:5px}.packet button{font-size:12px;padding:5px;min-height:36px}.row{gap:5px}.row input:not([type=checkbox]):not([type=range]),.row select{max-width:100%;min-width:0}td,th{padding:5px}#game{max-width:100%;overflow:auto}#app-footer{gap:6px}}
 @media(max-width:380px){.sidebar{grid-template-columns:1fr}.led{min-width:52px;font-size:19px}.wp-grid{grid-template-columns:1fr 1fr}}
+
+body.night .quest-claimed td{color:var(--ink)!important}
+body.night .quest-claimed td:first-child{box-shadow:inset 3px 0 #4f9b65}
+body.night .quest-ready td:first-child{box-shadow:inset 3px 0 #d4a72c}
+body.night .quest-progress td{color:var(--ink)}
 
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
@@ -1070,7 +1089,7 @@ function drawPanel() {
     const actions = p.id === me.id ? "" : `<div class="row">${p.isFriend ? `<button data-friend-rm="${p.id}" class="btn-danger">Remove Friend</button>` : `<button data-friend-add="${p.id}" class="btn-go">Add Friend</button>`} <button data-dm-open="${p.id}" class="btn-info">Whisper</button> ${p.online ? `<button data-challenge="${p.id}" class="btn-warn">Duel</button>` : ""}</div>`;
     h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> ${p.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</div>${p.bio ? `<p class="sunk">${esc(p.bio)}</p>` : ""}${actions}` + table(["Stat", "Value"], Object.entries({ Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`, "Current streak": p.streak, "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, Trophies: p.trophies, "Gear levels": p.gear }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(""));
   } else if (tab === "quests") {
-    h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${(q.have / q.goal) * 100}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
+    h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr class="${q.claimed ? "quest-claimed" : q.have >= q.goal ? "quest-ready" : "quest-progress"}"><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${Math.min(100, q.have / q.goal * 100)}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
   } else if (tab === "craft") {
     h = table(["Item", "Effect", "Cost", "Owned", ""], Object.entries(data.craft).map(([id, c]) => `<tr><td>${id === "radar" ? ICONS.radar : ICONS.shield} ${c.name}</td><td>${c.text}</td><td>${costText(c.cost)}</td><td>${c.once ? (me[id] ? "Yes" : "No") : me[id]}</td><td><button data-act="craft" data-id="${id}" class="btn-go" ${c.once && me[id] ? "disabled" : ""}>Craft</button></td></tr>`).join(""));
   } else if (tab === "shop") {
