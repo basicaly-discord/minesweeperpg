@@ -22,7 +22,7 @@ const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 /* ---------------- storage ---------------- */
 const db = { users: {}, clubs: {}, modLog: [] };
 const dirty = { users: new Set(), clubs: new Set() };
-let flushTimer = null;
+let flushTimer = null, modDirty = false;
 const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
 const touchClub = (c) => { dirty.clubs.add(c.id); scheduleFlush(); };
 
@@ -51,6 +51,7 @@ async function loadDB() {
       const flat = (await redis(["HGETALL", "ms:" + table])) || [];
       for (let i = 0; i < flat.length; i += 2) db[table][flat[i]] = JSON.parse(flat[i + 1]);
     }
+    db.modLog = JSON.parse((await redis(["GET", "ms:modlog"])) || "[]");
   } else if (fs.existsSync(DATA_FILE)) {
     Object.assign(db, JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
   }
@@ -60,11 +61,13 @@ async function loadDB() {
 
 let saving = false;
 async function flush() {
-  if (saving || (!dirty.users.size && !dirty.clubs.size)) return;
+  if (saving || (!dirty.users.size && !dirty.clubs.size && !modDirty)) return;
   saving = true;
   const batch = { users: [...dirty.users], clubs: [...dirty.clubs] };
   dirty.users.clear();
   dirty.clubs.clear();
+  const saveLog = modDirty;
+  modDirty = false;
   try {
     if (REDIS_URL) {
       for (const table of ["users", "clubs"]) {
@@ -76,6 +79,7 @@ async function flush() {
         if (set.length) await redis(["HSET", "ms:" + table, ...set]);
         if (del.length) await redis(["HDEL", "ms:" + table, ...del]);
       }
+      if (saveLog) await redis(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
     } else {
       fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db));
       fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
@@ -83,6 +87,7 @@ async function flush() {
   } catch (e) {
     console.error("save failed, will retry:", e.message);
     for (const t of ["users", "clubs"]) batch[t].forEach((id) => dirty[t].add(id));
+    modDirty ||= saveLog;
   }
   saving = false;
 }
@@ -565,6 +570,7 @@ const broadcast = (msg) => { for (const id of sockets.keys()) send(id, msg); };
 
 function logMod(admin, action, targetName, detail) {
   db.modLog = [{ ts: Date.now(), admin: admin.name, action, target: targetName, detail }, ...db.modLog.slice(0, 99)];
+  modDirty = true;
   scheduleFlush();
 }
 
@@ -919,7 +925,7 @@ const handlers = {
     const { kind, id } = msg;
     if (kind === "theme") { if (Object.hasOwn(THEMES, id) && (!THEMES[id][10] || u.owned.includes(id) || u.isAdmin)) { u.theme = id; touch(u); sendMe(u); } return; }
     const unl = unlockedCosmetics(u);
-    if (unl[kind] && unl[kind].has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, `Equipped ${kind}: ${id}`); }
+    if (unl[kind] && unl[kind].has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, "Style equipped."); }
     else toast(u.id, "That style is still locked. Unlock its achievement first.");
   },
   upgrade(u, msg) {
@@ -1017,7 +1023,7 @@ const handlers = {
     const text = clean(msg.text, 200), ch = msg.ch === "club" ? u.club : "global";
     if (!text || !ch || Date.now() - (u.lastChat || 0) < 500) return;
     u.lastChat = Date.now();
-    const line = { t: "chat", id: chatSeq++, ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, text };
+    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, text };
     if (ch === "global") { chatLog.global = [...chatLog.global.slice(-49), line]; for (const id of sockets.keys()) send(id, line); }
     else db.clubs[ch]?.members.forEach((id) => send(id, line));
   },
