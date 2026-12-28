@@ -694,7 +694,7 @@ function profile(u) {
       id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
-    me: { ...pub, replays: (u.replays || []).slice(0, 10).map((r) => ({ id: r.id, mode: r.mode, result: r.result, time: r.time, created: r.created, moves: r.frames.length })), rank: rankName(u.elo), xpNeed: u.level * 100 },
+    me: { ...pub, replays: (u.replays || []).slice(0, 10).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created, moves: r.frames.length })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
@@ -1262,7 +1262,7 @@ const handlers = {
   replay_get(u, msg) {
     const replay = (u.replays || []).find((r) => r.id === String(msg.id || ""));
     if (!replay) return toast(u.id, "Replay not found.");
-    send(u.id, { t: "replay", replay });
+    send(u.id, { t: "replay", replay, gameId: replay.gameId });
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
