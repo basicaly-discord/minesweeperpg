@@ -404,8 +404,12 @@ function migrate(u) {
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
     grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
     privateProfile: false, hideOnline: false, hideStats: false, hideCountry: false, allowDMs: true, allowFriendRequests: true, blockedUsers: [],
+    dungeonStats: { easy: { runs: 0, floors: 0, deepest: 0 }, normal: { runs: 0, floors: 0, deepest: 0 }, hard: { runs: 0, floors: 0, deepest: 0 }, nightmare: { runs: 0, floors: 0, deepest: 0 } },
+    dungeonDifficulty: "normal",
   };
   for (const [k, v] of Object.entries(extra)) if (u[k] === undefined) u[k] = v;
+  for (const d of ["easy", "normal", "hard", "nightmare"]) u.dungeonStats[d] ||= { runs: 0, floors: 0, deepest: 0 };
+  if (!["easy", "normal", "hard", "nightmare"].includes(u.dungeonDifficulty)) u.dungeonDifficulty = "normal";
   if (ADMIN_USERS.has(String(u.name || "").toLowerCase())) u.isAdmin = true;
   return u;
 }
@@ -713,7 +717,7 @@ function view(g, run, partial = false) {
     noGuess: g.board ? g.board.noGuess : true,
     found: g.got ? [...g.got].map((i) => [i, g.loot.get(i)]) : [],
     run: run && {
-      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot,
+      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot, difficulty: run.difficulty,
       room: { id: run.room, ...ROOMS[run.room] }, goal: run.goal,
       doors: run.doors.map((id) => ({ id, ...ROOMS[id] })),
       shop: run.shop ? Object.entries(WARES).map(([id, w]) => ({ id, ...w })) : null,
@@ -766,10 +770,19 @@ function goalFor(run, w, h) {
   ][crypto.randomInt(3)];
 }
 
+const DUNGEON_DIFFICULTIES = {
+  easy: { label: "Easy", mines: 0.78, hearts: 5, reward: 0.75, size: 0 },
+  normal: { label: "Normal", mines: 1, hearts: 3, reward: 1, size: 0 },
+  hard: { label: "Hard", mines: 1.22, hearts: 3, reward: 1.5, size: 2 },
+  nightmare: { label: "Nightmare", mines: 1.42, hearts: 2, reward: 2.25, size: 3 },
+};
+function dungeonStat(u, difficulty) {
+  return u.dungeonStats[difficulty] || (u.dungeonStats[difficulty] = { runs: 0, floors: 0, deepest: 0 });
+}
 function floorGame(run) {
-  const f = run.floor, room = ROOMS[run.room], small = run.room === "camp" ? 2 : 0;
-  const w = Math.min(8 + f, 24) - small, h = Math.min(8 + Math.floor(f * 0.6), 16) - small;
-  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines, 0.24);
+  const f = run.floor, room = ROOMS[run.room], diff = DUNGEON_DIFFICULTIES[run.difficulty] || DUNGEON_DIFFICULTIES.normal, small = run.room === "camp" ? 2 : 0;
+  const w = Math.min(8 + f + diff.size, 24) - small, h = Math.min(8 + Math.floor(f * 0.6) + Math.floor(diff.size / 2), 16) - small;
+  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines * diff.mines, 0.34);
   if (run.relics.includes("calm")) density *= 0.9;
   const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
   const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
@@ -820,6 +833,7 @@ function endRun(u, run) {
   runs.delete(u.id);
   u.deepest = Math.max(u.deepest, run.floor - 1);
   u.seasonDeepest = Math.max(u.seasonDeepest, run.floor - 1);
+  const ds = dungeonStat(u, run.difficulty); ds.deepest = Math.max(ds.deepest, run.floor - 1);
   touch(u);
   toast(u.id, `Run over. Floors cleared: ${run.floor - 1}, gold earned: ${run.loot}.`);
 }
@@ -827,8 +841,9 @@ function endRun(u, run) {
 function floorCleared(u, run) {
   const g = run.game, boss = !!ROOMS[run.room].boss;
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
-  let gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
-  const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
+  const rewardMult = DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1;
+  let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
+  const iron = Math.max(1, Math.round((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult));
   let gems = 0;
   if (boss) gems += 3;
   if (run.room === "den") gems += 2;
@@ -839,7 +854,7 @@ function floorCleared(u, run) {
     const took = (Date.now() - g.started) / 1000;
     const met = goal.type === "time" ? took <= goal.secs : goal.type === "safe" ? !g.boom.length : !g.assisted;
     if (met) {
-      const bonus = goldFor(u, 10 + run.floor * 4), bonusGems = run.room === "clock" ? 5 : 1;
+      const bonus = goldFor(u, Math.round((10 + run.floor * 4) * rewardMult)), bonusGems = run.room === "clock" ? 5 : 1;
       gold += bonus; gems += bonusGems;
       note = `Goal met: +${bonus} gold, +${bonusGems} gems (included above)`;
     } else note = "Goal missed this time";
@@ -850,6 +865,7 @@ function floorCleared(u, run) {
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp); count(u, "floors"); clubPoints(u, 1);
   u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
+  const ds = dungeonStat(u, run.difficulty); ds.floors++; ds.deepest = Math.max(ds.deepest, run.floor);
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
   const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
   const trophies = checkTrophies(u); award(u);
@@ -1185,7 +1201,7 @@ const handlers = {
     const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
+    send(u.id, { t: "profile", p: { id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1204,7 +1220,13 @@ const handlers = {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
     if (msg.restart && run) { endRun(u, run); run = null; }
-    if (!run) { run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0 }; runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u); }
+    if (!run) {
+      const difficulty = ["easy", "normal", "hard", "nightmare"].includes(msg.difficulty) ? msg.difficulty : (u.dungeonDifficulty || "normal");
+      u.dungeonDifficulty = difficulty;
+      const ds = dungeonStat(u, difficulty); ds.runs++;
+      run = { floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0 };
+      runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u);
+    }
     games.set(u.id, run.game); sendGame(u.id);
   },
   relic(u, msg) {
