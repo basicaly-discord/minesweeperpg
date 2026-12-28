@@ -357,6 +357,196 @@ body.night #chatlog>div{border-color:var(--face)}
 .cell.l-scroll::after,.key.l-scroll{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M3%202h10v12H3z%27%20fill%3D%27%23f4e3b2%27%20stroke%3D%27%236b4e00%27/%3E%3Cpath%20d%3D%27M5%205h6M5%208h6M5%2011h4%27%20stroke%3D%27%236b4e00%27/%3E%3C/svg%3E")}
 .key{display:inline-block;width:14px;height:14px;background:center/contain no-repeat;vertical-align:middle}
 [hidden]{display:none!important}
+
+/* BVForge visual refresh — keep the original game and all existing features intact. */
+:root{
+  --bg:#0b1020;--win:#121b2e;--face:#1b2940;--hi:#43536d;--lo:#080d18;
+  --ink:#e8eef8;--field:#0d1525;--bar:#39c6a5;--accent:#39c6a5;
+  --cell:30px;color-scheme:dark;
+}
+html{scroll-behavior:smooth}
+body{
+  padding:clamp(10px,2.4vw,28px);
+  color:#e8eef8;
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(44,112,148,.24),transparent 34rem),
+    radial-gradient(ellipse at 92% 12%,rgba(45,177,142,.13),transparent 30rem),
+    #0b1020;
+  font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.win{
+  max-width:1480px;margin:0 auto 18px;border:1px solid #293750;border-radius:18px;
+  overflow:hidden;background:rgba(18,27,46,.94);
+  box-shadow:0 24px 80px rgba(0,0,0,.34),0 1px 0 rgba(255,255,255,.04) inset;
+  color:#e8eef8;
+}
+.title{
+  min-height:54px;padding:12px 18px;
+  background:linear-gradient(110deg,#101a2d,#172b43 58%,#174d50);
+  border-bottom:1px solid rgba(148,170,196,.16);
+  letter-spacing:.01em;
+}
+.title-left{font-size:17px;letter-spacing:.04em}
+.title-left #logo-ico{display:inline-flex;width:27px;height:27px;align-items:center;justify-content:center;border-radius:8px;background:#1e7569;color:#d9fff4}
+.title-left #logo-ico .ico{width:19px;height:19px}
+.title small{color:#a9bad0;font-weight:500}
+.body{padding:clamp(12px,2vw,24px);color:#e8eef8}
+#auth{background:#111d30;border:1px solid #2a3a54;border-radius:14px;color:#e8eef8;padding:18px}
+#authform{gap:9px}
+button,input,select{font:inherit}
+button{
+  min-height:36px;padding:7px 12px;border:1px solid #3a4b65;border-radius:9px;
+  background:linear-gradient(180deg,#24334b,#1a2940);color:#e8eef8;
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset;
+  transition:transform .14s ease,border-color .14s ease,background .14s ease,box-shadow .14s ease;
+}
+button:active:not(:disabled),button.on{background:#254b50;border-color:#3d9e8a;color:#f1fffb}
+button.btn-go,button.on,.packet button.on,.packet button.btn-go{
+  color:#061b1a;background:linear-gradient(135deg,#65e0bd,#35b99d);border-color:#65e0bd;
+  box-shadow:0 5px 16px rgba(53,185,157,.16);
+}
+button.btn-danger{color:#ffaaa8;border-color:#74434b}
+button:disabled{opacity:.48}
+input,select{
+  min-height:36px;padding:7px 10px;border:1px solid #3a4b65;border-radius:9px;
+  background:#0d1728;color:#e8eef8;
+}
+input::placeholder{color:#8192aa}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{
+  outline:2px solid #66dfbf;outline-offset:2px;
+}
+.row{gap:8px;margin-bottom:10px}
+.sunk{
+  padding:12px;background:rgba(10,18,32,.68);border:1px solid #2a3a54;
+  border-radius:12px;color:#e8eef8;
+}
+.layout{grid-template-columns:196px minmax(0,1fr);gap:18px}
+.sidebar{gap:12px}
+.packet{
+  padding:9px;background:#111c2f;border:1px solid #2b3b55;border-radius:13px;
+  box-shadow:0 8px 22px rgba(0,0,0,.12);
+}
+.packet-title{
+  margin:0 0 7px;padding:4px 7px;background:transparent;color:#8298b4;
+  font-size:10px;letter-spacing:.13em;
+}
+.packet button{
+  width:100%;min-height:39px;margin:2px 0;padding:8px 10px;
+  border:1px solid transparent;border-radius:8px;background:transparent;color:#c2cfe0;
+}
+.packet button:hover:not(:disabled){background:#1b2b43;border-color:#2b405c;box-shadow:none}
+.packet button.on{background:linear-gradient(90deg,rgba(64,190,161,.2),rgba(64,190,161,.06));border-color:rgba(91,213,181,.35);color:#aaf3dc}
+.packet button.btn-go{color:#06211c}
+.content{min-width:0}
+#subnav{padding:6px;background:#0e192a;border:1px solid #293b54;border-radius:11px}
+#subnav button{min-height:33px;padding:6px 11px}
+#play::before{
+  content:"BVFORGE  /  MINESWEEPER ARENA";
+  display:block;margin:0 0 14px;padding:17px 190px 17px 18px;min-height:82px;
+  border:1px solid rgba(104,207,183,.24);border-radius:14px;
+  color:#e9fff8;font-size:clamp(16px,2vw,22px);font-weight:800;letter-spacing:.09em;
+  background-color:#122b36;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 100'%3E%3Cg transform='translate(112 12)'%3E%3Crect x='0' y='0' width='34' height='34' rx='5' fill='%232f746e' stroke='%237de2c5'/%3E%3Crect x='39' y='0' width='34' height='34' rx='5' fill='%231b3e50' stroke='%2354b6a2'/%3E%3Crect x='78' y='0' width='34' height='34' rx='5' fill='%232f746e' stroke='%237de2c5'/%3E%3Crect x='0' y='39' width='34' height='34' rx='5' fill='%231b3e50' stroke='%2354b6a2'/%3E%3Crect x='39' y='39' width='34' height='34' rx='5' fill='%23d5e8e3' stroke='%23ffffff'/%3E%3Ctext x='56' y='64' text-anchor='middle' font-family='Arial' font-size='23' font-weight='bold' fill='%232d8b79'%3E3%3C/text%3E%3Crect x='78' y='39' width='34' height='34' rx='5' fill='%231b3e50' stroke='%2354b6a2'/%3E%3Cpath d='M129 8v55M118 18h22M118 52h22' stroke='%23a8f2dc' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='129' cy='35' r='9' fill='%23e6a64b'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(110deg,#153b45,#142b40 58%,#172d42);
+  background-repeat:no-repeat;background-position:right 18px center;background-size:180px auto;
+}
+#play #modes{align-items:center;padding:10px 12px;background:#111d30;border:1px solid #2a3b55;border-radius:11px}
+#controls{margin:8px 0}
+#game{
+  padding:10px;border:1px solid #50617a;border-radius:12px;background:#18263a;
+  box-shadow:0 14px 36px rgba(0,0,0,.22);
+}
+#head.sunk{padding:7px;margin-bottom:9px;background:#0c1422;border:1px solid #2a3b55;border-radius:8px}
+.led{border:1px solid #33445e;border-radius:6px;color:#ff6c72;background:#050a12}
+#smiley{min-width:42px;justify-content:center;background:#20364a}
+#board{border:2px solid #50617a;border-radius:5px;overflow:hidden;background:#25354a}
+.cell{border:1px solid #52647a;background:#31435a;color:#f1f6ff}
+#board .cell.open,#board .cell.down{background:#e3eaf0;color:#111827;border:1px solid #a9b8c6;box-shadow:none}
+#board .cell.flag{background-color:#31435a!important}
+#board .cell.mine{background-color:#a8b5c4!important}
+#board .cell.boom{background-color:#ff7378!important}
+#info{color:#b6c6d9}
+#help{color:#d9e5f2}
+#chat-toggle{background:#17273b;border-color:#30445f}
+#chatlog,#dmlog{background:#0b1423;color:#e6edf7;border:1px solid #2b3c55;border-radius:9px}
+#chatlog>div{background:transparent!important;color:#dce7f4!important;border-color:#23344b!important;padding:7px 9px}
+#chatlog>div:hover{background:#14243a!important}
+#toasts{right:18px;bottom:18px;max-width:min(360px,calc(100vw - 36px))}
+#toasts div{padding:10px 13px;border:1px solid #4c6b7e;border-radius:10px;background:#14243a;color:#f3f8ff;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+#winpop,.modal{border:1px solid #40536f;border-radius:13px;overflow:hidden;background:#142137;color:#e8eef8;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#winpop .wp-body,.modal-body{background:#142137;color:#e8eef8}
+#winpop .title,.modal .title{background:#1b3548}
+.wp-stat,.card{background:#101c2e;color:#e8eef8;border:1px solid #2c405b;border-radius:10px}
+.wp-stat small{color:#9db0c8}
+.wp-stat b{color:#f1f6ff}
+.card{padding:13px;box-shadow:0 5px 16px rgba(0,0,0,.1)}
+.card.done{background:rgba(48,120,93,.17);border-color:#458b76}
+.card.locked{opacity:.72}
+.badge-pill{border:1px solid #465a73;border-radius:20px;background:#1a2a40;color:#d9e5f2;padding:3px 8px}
+.packet-title,th{color:#a9bad0}
+table{background:#101b2d;color:#e5edf7;border:1px solid #2b3e58;border-radius:10px;overflow:hidden}
+td,th{color:inherit;border-color:#293b53;padding:9px 10px}
+th{background:#1b2c43;color:#a9c2d9}
+tr:nth-child(even) td{background:rgba(255,255,255,.018)}
+.bar{height:8px;border:0;border-radius:20px;background:#29384e}
+.bar i{border-radius:20px;background:linear-gradient(90deg,#3cb99d,#7ce0bf)}
+.banner{border:1px solid #a57b38;border-radius:10px;background:#3a2d1b;color:#ffe3a6}
+a.who{color:#a8e7d5}
+a.who:hover{color:#d5fff2}
+.pfp{border:1px solid #52657c;border-radius:8px;background:#182a40;color:#fff}
+.flag-svg{border-color:#66768b;border-radius:2px}
+.dot{box-shadow:0 0 0 3px rgba(46,125,50,.16)}
+.when{color:#9aacc2}
+#auth input{flex:1;min-width:150px}
+#stats{align-items:center;padding:10px 12px;background:#111d30;border:1px solid #2b3c55;border-radius:12px}
+#stats .pchip{font-size:14px}
+#stats-more{background:#0e192a;border-color:#293b54}
+#more{margin-left:auto}
+#panel>h3,#panel>h4{color:#eaf3fb;letter-spacing:.02em}
+#panel .sunk{margin-bottom:12px}
+#panel .row{align-items:center}
+#panel .cards{gap:11px}
+#panel .card p{color:#b8c8dc}
+#panel small,.hint{color:#a8b9ce}
+#play [data-catbox] input{width:76px}
+#duel{background:linear-gradient(110deg,rgba(37,91,92,.2),rgba(17,29,48,.9));border-color:#356b68}
+#relics{background:#101c2e;border-color:#354a62}
+#relics button{background:#1b2d43;border-color:#405671}
+#relics button:hover{border-color:#69cbb0}
+#online-filter{min-width:180px}
+#chat-body{padding-top:8px}
+#chatlog{max-height:220px}
+#game[hidden],#play[hidden],#panel[hidden]{display:none!important}
+@media(max-width:860px){
+  body{padding:8px}
+  .win{border-radius:13px}
+  .layout{grid-template-columns:1fr;gap:12px}
+  .sidebar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .packet{min-width:0}
+  .packet button{width:100%;justify-content:flex-start}
+  .packet-title{display:block}
+  #play::before{padding:15px 125px 15px 14px;min-height:72px;background-size:118px auto;background-position:right 8px center;font-size:15px}
+  #game{max-width:100%;overflow:auto}
+  #board{margin:0 auto}
+  #stats{gap:8px}
+}
+@media(max-width:520px){
+  body{padding:5px}
+  .body{padding:10px}
+  .title{padding:10px 12px}
+  .title-left{font-size:15px}
+  #play::before{padding-right:100px;background-size:92px auto;font-size:13px;letter-spacing:.05em}
+  #authform{display:grid;grid-template-columns:1fr 1fr}
+  #authform input{grid-column:span 2;width:100%}
+  #authform button{justify-content:center}
+  #game{padding:6px}
+  :root{--cell:26px}
+  .cards{grid-template-columns:1fr}
+  #winpop{left:10px;right:10px;top:12px;width:auto}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
