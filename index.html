@@ -697,7 +697,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.14</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.15</span></footer>
   </div>
 </div>
 
@@ -1100,6 +1100,7 @@ function handle(m) {
     applyCosmetics(); drawStats(); drawPanel();
     if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && route[2]) { profileRequestId=route[2]; profileRequestActive=true; profileRequestPushUrl=false; tab="profile"; viewed=null; $("play").hidden=false; $("panel").hidden=false; $("subnav").hidden=false; updateNavActive(); $("panel").innerHTML='<div class="sunk">Loading player profile...</div>'; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
   } else if (m.t === "game") {
+    if (m.gameId && location.pathname !== "/game/" + m.gameId) history.pushState({ run: true }, "", "/game/" + m.gameId);
     const was = game?.status, boomsBefore = game?.boom.length || 0; let changed = null;
     if (m.partial && game) {
       const known = new Set(game.cells.map((c) => c[0])), fresh = m.cells.filter((c) => !known.has(c[0]));
