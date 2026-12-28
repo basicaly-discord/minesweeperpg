@@ -532,6 +532,14 @@ function ensureBoard(g, start) {
   if (g.board) return;
   g.board = generate(g.w, g.h, g.m, start);
   g.started = Date.now(); g.status = "playing";
+  if (g.lootPlan) {
+    const near = new Set([start, ...neighbors(start, g.w, g.h)]);
+    const spots = [...Array(g.w * g.h).keys()].filter((i) => !g.board.mine[i] && !near.has(i));
+    for (const type of g.lootPlan) {
+      if (!spots.length) break;
+      g.loot.set(spots.splice(crypto.randomInt(spots.length), 1)[0], type);
+    }
+  }
 }
 
 function openCells(g, list) {
@@ -636,7 +644,13 @@ function view(g, run, partial = false) {
     mines: over && g.board ? [...g.board.mine.keys()].filter((i) => g.board.mine[i]) : [],
     elapsed: g.started ? (g.ended || Date.now()) - g.started : 0,
     noGuess: g.board ? g.board.noGuess : true,
-    run: run && { floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot },
+    found: g.got ? [...g.got].map((i) => [i, g.loot.get(i)]) : [],
+    run: run && {
+      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot,
+      room: { id: run.room, ...ROOMS[run.room] }, goal: run.goal,
+      doors: run.doors.map((id) => ({ id, ...ROOMS[id] })),
+      shop: run.shop ? Object.entries(WARES).map(([id, w]) => ({ id, ...w })) : null,
+    },
   };
 }
 const sendGame = (uid, partial) => {
@@ -648,14 +662,79 @@ const sendGame = (uid, partial) => {
 const RELICS = {
   heart: "Heart Container: +1 heart now", greed: "Greed Idol: +50% dungeon gold", scout: "Scout's Map: one free square opens on each floor",
   calm: "Calm Charm: 10% fewer mines", medic: "Field Medic: heal 1 heart every 3rd floor", satchel: "Satchel: +1 Radar Charm now",
+  clover: "Lucky Clover: 2 extra chests on every floor", midas: "Midas Touch: chests give double gold", hourglass: "Hourglass: +50% time on timed goals",
   sage: "Sage's Tome: +50% dungeon XP", miner: "Ore Cart: +2 iron per floor", aegis: "Aegis: +2 Shield Charms now", prism: "Gem Prism: +1 gem every 2nd floor",
 };
 
+const ROOMS = {
+  cavern: { name: "Cavern", text: "A normal floor.", mines: 1 },
+  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15 },
+  den: { name: "Monster Den", text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
+  camp: { name: "Campfire", text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
+  merchant: { name: "Merchant", text: "Buy supplies, then play a normal floor.", mines: 1 },
+  golem: { name: "Boss: Stone Golem", text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
+  clock: { name: "Boss: Clockwork King", text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
+  frost: { name: "Boss: Frost Witch", text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
+};
+const BOSSES = ["golem", "clock", "frost"];
+const WARES = { heart: { name: "1 heart", price: 80 }, radar: { name: "1 Radar Charm", price: 50 }, shield: { name: "1 Shield Charm", price: 90 } };
+const bossFor = (floor) => BOSSES[(floor / 5 - 1) % BOSSES.length];
+
+function doorsFor(floor) {
+  if (floor % 5 === 0) return [bossFor(floor)];
+  const pool = ["vault", "den", "camp", "merchant"];
+  const out = ["cavern"];
+  while (out.length < 3) out.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
+  return out;
+}
+
+function goalFor(run, w, h) {
+  const secs = Math.round(w * h * 0.9 * (run.relics.includes("hourglass") ? 1.5 : 1));
+  if (run.room === "clock") return { type: "time", secs, text: `Clear within ${secs}s` };
+  if (ROOMS[run.room].boss) return null;
+  return [
+    { type: "time", secs, text: `Clear within ${secs}s` },
+    { type: "safe", text: "Clear without touching a mine" },
+    { type: "noradar", text: "Clear without using Radar" },
+  ][crypto.randomInt(3)];
+}
+
 function floorGame(run) {
-  const f = run.floor, w = Math.min(8 + f, 24), h = Math.min(8 + Math.floor(f * 0.6), 16);
-  let m = Math.floor(w * h * Math.min(0.11 + f * 0.008 + (f % 5 === 0 ? 0.02 : 0), 0.22));
-  if (run.relics.includes("calm")) m = Math.floor(m * 0.9);
-  return makeGame("dungeon", "dungeon", w, h, m);
+  const f = run.floor, room = ROOMS[run.room], small = run.room === "camp" ? 2 : 0;
+  const w = Math.min(8 + f, 24) - small, h = Math.min(8 + Math.floor(f * 0.6), 16) - small;
+  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines, 0.24);
+  if (run.relics.includes("calm")) density *= 0.9;
+  const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
+  const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
+  g.lootPlan = [...Array(2 + extra).fill("chest")];
+  if (chance(35)) g.lootPlan.push("potion");
+  if (chance(25)) g.lootPlan.push("gem");
+  if (chance(20)) g.lootPlan.push("scroll");
+  g.loot = new Map(); g.got = new Set();
+  run.goal = goalFor(run, w, h);
+  return g;
+}
+
+// pick up everything on squares that have just been opened
+function collect(u, run) {
+  const g = run.game;
+  for (const [i, type] of g.loot) {
+    if (g.got.has(i) || !g.open.has(i)) continue;
+    g.got.add(i);
+    if (type === "chest") {
+      const gold = goldFor(u, (8 + run.floor * 3) * (run.relics.includes("midas") ? 2 : 1));
+      u.gold += gold; run.loot += gold; toast(u.id, `Chest found: +${gold} gold`);
+    } else if (type === "potion") { run.hearts++; toast(u.id, "Potion found: +1 heart"); }
+    else if (type === "gem") { u.gems++; toast(u.id, "Gem found: +1 gem"); }
+    else { u.radar++; toast(u.id, "Scroll found: +1 Radar Charm"); }
+    touch(u);
+  }
+}
+
+function enterRoom(u, run, room) {
+  run.room = room; run.doors = []; run.shop = false;
+  if (room === "camp") run.hearts++;
+  run.game = floorGame(run); freeOpening(u, run); games.set(u.id, run.game);
 }
 
 function safeHidden(g) {
@@ -667,7 +746,7 @@ function safeHidden(g) {
 function freeOpening(u, run) {
   if (!run.relics.includes("scout") && !chance(20 * u.gear.lantern)) return;
   const g = run.game, start = crypto.randomInt(g.w * g.h);
-  ensureBoard(g, start); openCells(g, [start]);
+  ensureBoard(g, start); openCells(g, [start]); collect(u, run);
 }
 
 function endRun(u, run) {
@@ -679,11 +758,26 @@ function endRun(u, run) {
 }
 
 function floorCleared(u, run) {
-  const g = run.game, boss = run.floor % 5 === 0;
-  const gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * (boss ? 2 : 1)));
+  const g = run.game, boss = !!ROOMS[run.room].boss;
+  const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
+  let gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
   const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
   let gems = 0;
   if (boss) gems += 3;
+  if (run.room === "den") gems += 2;
+  if (run.room === "golem") gems += 3;
+  const goal = run.goal;
+  let note = "";
+  if (goal) {
+    const took = (Date.now() - g.started) / 1000;
+    const met = goal.type === "time" ? took <= goal.secs : goal.type === "safe" ? !g.boom.length : !g.assisted;
+    if (met) {
+      const bonus = goldFor(u, 10 + run.floor * 4), bonusGems = run.room === "clock" ? 5 : 1;
+      gold += bonus; gems += bonusGems;
+      note = `Goal met: +${bonus} gold, +${bonusGems} gems (included above)`;
+    } else note = "Goal missed this time";
+  }
+  if (run.room === "frost") gems += 5;
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
   const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1));
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
@@ -699,7 +793,7 @@ function floorCleared(u, run) {
   }
   const time = Math.max(0.01, (Date.now() - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv), clicks = Math.max(1, g.clicks);
   send(u.id, {
-    t: "win_popup", mode: `Dungeon Floor ${run.floor}${boss ? " (Boss)" : ""}`, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
+    t: "win_popup", mode: `Dungeon Floor ${run.floor}${boss ? " (Boss)" : ""}`, note, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
     eff: Math.min(100, Math.round((bv / clicks) * 100)), clicks, cps: +(clicks / time).toFixed(2),
     gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: g.assisted, runLoot: run.loot, trophies,
   });
@@ -765,6 +859,7 @@ function applyMove(u, g, type, i) {
   if (run && run.choices.length) return;
 
   if (type === "flag") {
+    if (run && ROOMS[run.room].noFlags) return;
     if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; }
     return;
   }
@@ -783,6 +878,7 @@ function applyMove(u, g, type, i) {
   }
   const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
   if (opened && g.mode !== "custom") { count(u, "cells", opened); u.cellsTotal += opened; }
+  if (run) collect(u, run);
 
   if (hit >= 0) {
     g.boom.push(hit);
@@ -881,7 +977,7 @@ const invites = new Map();
 function doing(id) {
   if (duels.has(id) && !duels.get(id).over) return "Duelling";
   if (queue.some((q) => q.uid === id)) return "Looking for a duel";
-  const g = games.get(id); if (!g) return "In the lobby";
+  const g = games.get(id); if (!g || g.status === "ready") return "In the lobby";
   return g.kind === "dungeon" ? `Dungeon floor ${runs.get(id)?.floor || 1}` : g.kind === "daily" ? "Daily board" : `Sweeping ${g.mode}`;
 }
 let lastCount = -1;
@@ -959,13 +1055,26 @@ const handlers = {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
     if (msg.restart && run) { endRun(u, run); run = null; }
-    if (!run) { run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], loot: 0 }; run.game = floorGame(run); freeOpening(u, run); runs.set(u.id, run); }
+    if (!run) { run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0 }; runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u); }
     games.set(u.id, run.game); sendGame(u.id);
   },
   relic(u, msg) {
     const run = runs.get(u.id); if (!run || !run.choices.some((c) => c.id === msg.id)) return;
     if (msg.id === "heart") run.hearts++; else if (msg.id === "satchel") { u.radar++; touch(u); } else if (msg.id === "aegis") { u.shield += 2; touch(u); } else run.relics.push(msg.id);
-    run.choices = []; run.floor++; const g = (run.game = floorGame(run)); freeOpening(u, run); games.set(u.id, g); sendGame(u.id); sendMe(u);
+    run.choices = []; run.floor++; run.doors = doorsFor(run.floor); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
+  },
+  door(u, msg) {
+    const run = runs.get(u.id); if (!run || run.shop || !run.doors.includes(msg.id)) return;
+    if (msg.id === "merchant") { run.shop = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
+    enterRoom(u, run, msg.id); sendGame(u.id); sendMe(u);
+  },
+  merchant(u, msg) {
+    const run = runs.get(u.id); if (!run || !run.shop) return;
+    if (msg.id === "leave") { enterRoom(u, run, "cavern"); sendGame(u.id); return sendMe(u); }
+    if (!Object.hasOwn(WARES, msg.id)) return;
+    if (!pay(u, { gold: WARES[msg.id].price })) return toast(u.id, "Not enough gold.");
+    if (msg.id === "heart") run.hearts++; else u[msg.id]++;
+    touch(u); toast(u.id, `Bought ${WARES[msg.id].name}.`); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
   },
   reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {

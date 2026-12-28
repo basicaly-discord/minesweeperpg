@@ -61,7 +61,7 @@ button{
   gap:5px;
   border-radius:0;
 }
-@media(hover:hover){button:hover:not(:disabled):not([class*=btn-]){background:#f2efe9}button[class*=btn-]:hover:not(:disabled){filter:brightness(1.12)}}
+@media(hover:hover){button:hover:not(:disabled):not(.on):not(.btn-go){background:#f2efe9}button.on:hover,button.btn-go:hover:not(:disabled){filter:brightness(1.12)}}
 button:active:not(:disabled),button.on{
   border-color:var(--lo) var(--hi) var(--hi) var(--lo);
   background:#dcd7ce;
@@ -69,11 +69,8 @@ button:active:not(:disabled),button.on{
 }
 button:disabled{opacity:.65;cursor:default}
 
-button.btn-go{background:#2e7d32;color:#ffffff}
-button.btn-warn{background:#b26a00;color:#ffffff}
-button.btn-danger{background:#a61c1c;color:#ffffff}
-button.btn-info{background:#1b4f8c;color:#ffffff}
-button.btn-royal{background:#3b2d8a;color:#ffffff}
+button.btn-go,button.on,.packet button.on,.packet button.btn-go{background:#1b4f8c;color:#ffffff}
+button.btn-danger{color:#a61c1c}
 
 input,select{
   background:#ffffff;
@@ -113,8 +110,7 @@ input[type=number]{width:68px}
   margin:0 0 4px;
   background:#c8c4bc;
 }
-.packet.p-admin{border-color:#a61c1c}
-.packet.p-admin .packet-title{background:#a61c1c;color:#ffffff}
+
 .packet button{
   width:100%;
   justify-content:flex-start;
@@ -291,7 +287,7 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 a.who{color:#000000;text-decoration:none;cursor:pointer}
 a.who:hover{text-decoration:underline;color:#0a246a}
 .bar{height:8px;background:#ccc;border:1px solid #666;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#0a246a}
-#chatlog{height:140px;overflow:auto;background:#ffffff;color:#000000;text-align:left;padding:0}
+#chatlog{max-height:140px;min-height:30px;overflow:auto;background:#ffffff;color:#000000;text-align:left;padding:0}
 #chatlog>div{padding:4px 6px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#000000}
 .banner{background:#fff3cd;color:#000000;border:2px solid #b26a00;padding:6px 8px;margin-bottom:8px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
 
@@ -338,8 +334,9 @@ body.night{background-image:linear-gradient(160deg,rgba(255,255,255,.07),rgba(0,
 body.night .win{background-image:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.14))}
 body.night,body.night .win,body.night .body,body.night button,body.night input,body.night select,body.night .packet,body.night .packet-title,body.night #game,body.night #winpop,body.night #winpop .wp-body,body.night .modal{color:var(--ink)}
 body.night button,body.night .packet button{background:var(--face)}
-body.night button.on,body.night button:active:not(:disabled){background:var(--win)}
-body.night button.btn-go{background:#2e7d32;color:#fff}body.night button.btn-warn{background:#b26a00;color:#fff}body.night button.btn-danger{background:#a61c1c;color:#fff}body.night button.btn-info{background:#1b4f8c;color:#fff}body.night button.btn-royal{background:#3b2d8a;color:#fff}
+body.night button:active:not(:disabled){background:var(--win)}
+body.night button.on,body.night .packet button.on,body.night button.btn-go,body.night .packet button.btn-go{background:#1b4f8c;color:#fff}
+body.night button.btn-danger{color:#ff9a91}
 body.night .packet-title,body.night th{background:var(--face);color:var(--ink)}
 body.night input,body.night select,body.night .sunk,body.night table,body.night td,body.night .card,body.night .wp-stat,body.night .wp-stat b,body.night .wp-stat small,body.night #chatlog,body.night #chatlog>div,body.night #dmlog{background:var(--field);color:var(--ink)}
 body.night #head.sunk{background:var(--win)}
@@ -350,6 +347,14 @@ body.night #chatlog>div{border-color:var(--face)}
 .amt{white-space:nowrap;display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
 .wp-stat small .ico{width:12px;height:12px;margin-right:3px}
 #info .amt,#toasts .amt{margin:0 1px}
+.cell.loot{position:relative}
+.cell.loot::after{content:"";position:absolute;right:0;bottom:0;width:48%;height:48%;background:center/contain no-repeat}
+.cell.loot:empty::after{inset:12%;width:auto;height:auto}
+.cell.l-chest::after,.key.l-chest{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M1%207c0-6%2014-6%2014%200v7H1z%27%20fill%3D%27%23a0621f%27%20stroke%3D%27%233d2200%27/%3E%3Cpath%20d%3D%27M1%207h14%27%20stroke%3D%27%233d2200%27/%3E%3Crect%20x%3D%276.5%27%20y%3D%276%27%20width%3D%273%27%20height%3D%274%27%20fill%3D%27%23f2c230%27%20stroke%3D%27%233d2200%27/%3E%3C/svg%3E")}
+.cell.l-potion::after,.key.l-potion{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M6%201h4v4l3%205c1%203-1%205-5%205s-6-2-5-5l3-5z%27%20fill%3D%27%23e53935%27%20stroke%3D%27%235c0000%27/%3E%3Cpath%20d%3D%27M6%202h4%27%20stroke%3D%27%23fff%27/%3E%3C/svg%3E")}
+.cell.l-gem::after,.key.l-gem{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M4%202h8l3%204-7%208-7-8z%27%20fill%3D%27%2335c3d6%27%20stroke%3D%27%230b4f5c%27/%3E%3C/svg%3E")}
+.cell.l-scroll::after,.key.l-scroll{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M3%202h10v12H3z%27%20fill%3D%27%23f4e3b2%27%20stroke%3D%27%236b4e00%27/%3E%3Cpath%20d%3D%27M5%205h6M5%208h6M5%2011h4%27%20stroke%3D%27%236b4e00%27/%3E%3C/svg%3E")}
+.key{display:inline-block;width:14px;height:14px;background:center/contain no-repeat;vertical-align:middle}
 [hidden]{display:none!important}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
@@ -367,13 +372,14 @@ body.night #chatlog>div{border-color:var(--face)}
       <form class="row" id="authform">
         <input id="name" placeholder="Username" maxlength="16" autocomplete="username" required>
         <input id="pass" type="password" placeholder="Password (6+)" autocomplete="current-password" required>
-        <button name="login" class="btn-info">Log in</button><button name="register" class="btn-go">Register</button>
+        <button name="login" class="btn-go">Log in</button><button name="register">Register</button>
       </form>
       <span id="connecting">Connecting...</span>
     </div>
     <div id="main" hidden>
       <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
       <div class="row" id="stats" style="justify-content:space-between"></div>
+      <div class="sunk row" id="stats-more" hidden style="gap:14px"></div>
       <div class="layout">
         <aside class="sidebar">
           <div class="packet">
@@ -400,6 +406,14 @@ body.night #chatlog>div{border-color:var(--face)}
           <div id="play">
             <div class="row" id="modes"></div>
             <div id="controls"></div>
+            <div class="sunk" id="duel" hidden></div>
+            <div class="sunk" id="relics" hidden></div>
+            <div class="scroll">
+              <div id="game" hidden>
+                <div id="head" class="sunk"><span class="led" id="mines">000</span><button id="smiley" title="New game (F2)"></button><span class="led" id="time">000</span></div>
+                <div id="board"></div>
+              </div>
+            </div>
             <div class="sunk help" id="help" hidden><b>How to play</b>
               <ul>
                 <li>Tap or click a square to open it.</li>
@@ -408,14 +422,6 @@ body.night #chatlog>div{border-color:var(--face)}
                 <li>When a number has all its flags, tap it to open the rest.</li>
                 <li>Open every safe square to win.</li>
               </ul>
-            </div>
-            <div class="sunk" id="duel" hidden></div>
-            <div class="sunk" id="relics" hidden></div>
-            <div class="scroll">
-              <div id="game" hidden>
-                <div id="head" class="sunk"><span class="led" id="mines">000</span><button id="smiley" title="New game (F2)"></button><span class="led" id="time">000</span></div>
-                <div id="board"></div>
-              </div>
             </div>
             <div class="row" style="justify-content:space-between;margin-top:8px">
               <span id="info"></span>
@@ -603,11 +609,10 @@ const GROUPS = {
   me: [["settings", "Profile & Controls"]],
   admin: [["admin", "Admin Panel"]],
 }; // a third value of 1 means: hidden in the simple menu
-const CATS = [["solo", "Solo", "Classic Minesweeper. Pick a size."], ["dungeon", "Dungeon", "Clear floor after floor and pick relics."], ["duel", "Duel", "Race another player on the same board."], ["custom", "Custom", "Choose your own board size."]];
-let drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
+let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
 const groupOf = (t) => (t === "profile" ? "social" : Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t)));
 function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
-function chatOpen() { const pref = store.get("ms_chat_open"); return pref ? pref === "1" : isFull(); }
+function chatOpen() { return store.get("ms_chat_open") === "1"; }
 function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === "1" : !isFull(); }
 
 function drawLayout() {
@@ -623,12 +628,19 @@ function drawLayout() {
   $("chat-label").textContent = unread ? "Chat (new message)" : "Chat";
   drawModes();
 }
+const MODE_NAMES = { beginner: "Beginner (9x9)", intermediate: "Intermediate (16x16)", expert: "Expert (30x16)", daily: "Daily board", dungeon: "Dungeon run", duel: "Duel a player", custom: "Custom size" };
+function currentMode() { return playCat !== "solo" ? playCat : game?.kind === "daily" ? "daily" : MODE_NAMES[game?.mode] && game.mode !== "custom" ? game.mode : lastMode === "custom" ? "beginner" : lastMode; }
 function drawModes() {
-  const full = isFull();
-  document.querySelectorAll("[data-cat]").forEach((b) => { b.classList.toggle("on", b.dataset.cat === playCat); b.hidden = !full && b.dataset.cat !== "solo" && b.dataset.cat !== playCat; });
+  const full = isFull(), now = currentMode();
+  const list = Object.keys(MODE_NAMES).filter((k) => full || !["dungeon", "duel", "custom"].includes(k) || k === now);
+  $("mode").innerHTML = list.map((k) => `<option value="${k}" ${k === now ? "selected" : ""}>${MODE_NAMES[k]}</option>`).join("");
   document.querySelectorAll("[data-catbox]").forEach((x) => (x.hidden = x.dataset.catbox !== playCat));
-  $("cat-hint").textContent = CATS.find((c) => c[0] === playCat)[2];
-  $("modes").hidden = !full && playCat === "solo";
+}
+function pickMode(k) {
+  if (["beginner", "intermediate", "expert"].includes(k)) { playCat = "solo"; newSolo(k); }
+  else if (k === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) { playCat = "solo"; send("daily"); } }
+  else { playCat = k; if (k === "dungeon") send("dungeon"); }
+  drawModes();
 }
 function openTab(t) {
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
@@ -669,6 +681,7 @@ function showWinPopup(p) {
       <b>Gained:</b> ${gainParts.length ? gainParts.join(", ") : "None (custom)"}<br>
       ${p.runLoot !== undefined ? `<b>Run Gold Total:</b> ${amount("gold", p.runLoot)}<br>` : ""}
       ${ICONS.streak} <b>Win Streak:</b> ${p.streak} (Best: ${p.bestStreak})
+      ${p.note ? `<br>${ICONS.check} ${esc(p.note)}` : ""}
       ${p.assisted ? `<br><small>Radar used — not eligible for records.</small>` : ""}
       ${p.trophies && p.trophies.length ? `<br>${ICONS.trophy} <b>Trophy Unlocked:</b> ${esc(p.trophies.join(", "))}` : ""}
     </div>
@@ -694,7 +707,7 @@ function connect() {
 }
 
 function handle(m) {
-  if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
+  if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; playCat = "solo"; needBoard = true; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
   else if (m.t === "logout") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; }
   else if (m.t === "banned") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; toast(`Banned: ${m.reason}`); }
   else if (m.t === "announce") { $("banner-text").textContent = `ANNOUNCEMENT (${m.from}): ${m.text}`; $("banner").hidden = false; beep(660, 180, "triangle", 0.08); }
@@ -728,8 +741,8 @@ function handle(m) {
   else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000); }
   else if (m.t === "waiting") { playCat = "duel"; drawModes(); $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; decorate($("duel")); game = null; }
   else if (m.t === "left") { duel = game = null; $("duel").hidden = $("game").hidden = true; $("info").textContent = ""; }
-  else if (m.t === "count") { onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
-  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 ? " (high)" : ""}`; }
+  else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
+  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
   else if (m.t === "profile") { viewed = m.p; tab = "profile"; drawPanel(); }
   else if (m.t === "invite") {
@@ -754,8 +767,9 @@ function drawStats() {
   $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
   const full = isFull();
   const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("stats").innerHTML = `<span>${playerBadge(me, false)} | ${full ? `${stat("rank", `<b>${me.rank} ${me.elo}</b>`)} | ` : ""}${stat("level", `Lvl ${me.level}`)}${full ? ` | ${stat("xp", `${me.xp}/${me.xpNeed} XP`)}` : ""} | ${stat("streak", `Streak: <b>${me.streak}</b>${full ? ` (Best ${me.bestStreak})` : ""}`)}</span>
-    <span>${(full ? ["gold", "iron", "gems", "tokens"] : ["gold", "gems"]).map((k) => amount(k, me[k])).join(" | ")}</span>`;
+  $("stats").innerHTML = `<span>${playerBadge(me, false)}</span><button id="more" class="${moreOpen ? "on" : ""}">${ICONS.list}Stats</button>`;
+  $("stats-more").hidden = !moreOpen;
+  $("stats-more").innerHTML = [stat("level", `Lvl ${me.level}`), stat("xp", `${me.xp}/${me.xpNeed} XP`), stat("rank", `${me.rank} ${me.elo}`), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`), ...["gold", "gems", "iron", "tokens"].map((k) => amount(k, me[k]))].join("");
   $("radar").innerHTML = `${ICONS.radar}Radar (${me.radar})`;
 }
 function updateNavActive() {
@@ -850,7 +864,7 @@ function drawPanel() {
     const stats = { "Games won": `${me.won} of ${me.played}`, "Win rate": me.played ? Math.min(100, Math.round((me.won / me.played) * 100)) + "%" : "-", Streak: `${me.streak} (best ${me.bestStreak})`, "Duel rating": `${me.rank} ${me.elo}`, Duels: `${me.duelsWon} won, ${me.duelsLost} lost`, "Best Beginner": time("beginner"), "Best Intermediate": time("intermediate"), "Best Expert": time("expert"), "Best 3BV/s": me.bestBvs || "-", "Deepest floor": me.deepest, "Squares opened": me.cellsTotal, Achievements: me.ach.length, Trophies: me.trophies.length };
     h = `<div class="sunk"><div class="me-card">${renderPfp(me.avatar, true)} ${playerBadge(me, false)} <span>Level <b>${me.level}</b> (${me.xp}/${me.xpNeed} XP)</span></div><div class="bar"><i style="width:${(me.xp / me.xpNeed) * 100}%"></i></div><div class="stat-grid">${Object.entries(stats).map(([k, v]) => `<div class="wp-stat"><small>${ICONS[STAT_ICONS[k]]}${k}</small><b>${v}</b></div>`).join("")}</div></div>` +
       `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
-      (!me.isAdmin ? `<div class="sunk"><b>Admin key:</b> <input id="adm-secret" type="password" placeholder="Admin secret"> <button id="adm-claim" class="btn-danger">Activate</button></div>` : "") +
+      (!me.isAdmin && new URLSearchParams(location.search).has("admin") ? `<div class="sunk"><b>Admin key:</b> <input id="adm-secret" type="password" placeholder="Admin secret"> <button id="adm-claim" class="btn-danger">Activate</button></div>` : "") +
       table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr><tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr><tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr><tr><td>Fast click (open on pointer down)</td><td>${sel("fast", ["on", "off"])}</td></tr><tr><td>Sounds</td><td>${sel("sound", ["on", "off"])}</td></tr>`) +
       `<div class="row" style="margin-top:8px"><button data-logout class="btn-danger">Log out</button></div>`;
   }
@@ -861,17 +875,15 @@ function drawPanel() {
   if (focus && $(focus.id)) { $(focus.id).focus(); try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
 }
 
-$("modes").innerHTML = CATS.map(([id, label]) => `<button data-cat="${id}">${label}</button>`).join("");
-$("controls").innerHTML = `<div class="hint" id="cat-hint" style="margin-bottom:6px"></div>
-  <div class="row" data-catbox="solo"><button data-solo="beginner" class="btn-go">Beginner</button><button data-solo="intermediate" class="btn-go">Intermediate</button><button data-solo="expert" class="btn-go">Expert</button><button data-daily class="btn-royal">Daily board</button></div>
-  <div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-info">Go</button></div>
-  <div class="row" data-catbox="dungeon"><button data-dungeon class="btn-royal">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
-  <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-warn">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room class="btn-info">Join room</button></div>`;
+$("modes").innerHTML = `<b>Mode:</b><select id="mode" aria-label="Game mode"></select>`;
+$("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-go">Start</button></div>
+  <div class="row" data-catbox="dungeon"><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
+  <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
 function newSolo(mode) { lastMode = mode; drawn = ""; $("winpop").hidden = true; send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
-const RELIC_ICONS = { heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
+const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
 function drawGame(changed) {
   $("game").hidden = false; applyCosmetics();
   const key = `${game.kind}:${game.w}x${game.h}`, board = $("board");
@@ -890,9 +902,20 @@ function drawGame(changed) {
   const run = game.run;
   const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
   $("info").innerHTML = run ? `${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
-  const choosing = run && run.choices && run.choices.length; $("relics").hidden = !choosing;
-  if (choosing) $("relics").innerHTML = `<b>Floor cleared! Pick one relic to go deeper:</b><div class="row" style="margin:6px 0 0">${run.choices.map((c) => `<button data-relic="${c.id}" class="btn-go">${ICONS[RELIC_ICONS[c.id]] || ""}${decorateText(esc(c.text))}</button>`).join("")}</div>`;
-  decorate($("relics"));
+  for (const [i, type] of game.found || []) cells[i].classList.add("loot", `l-${type}`);
+  drawDungeon(run);
+}
+const ROOM_ICONS = { cavern: "door", vault: "gold", den: "swords", camp: "heart", merchant: "cart", golem: "shield", clock: "clock", frost: "winter" };
+function drawDungeon(run) {
+  const box = $("relics"); box.hidden = !run;
+  if (!run) return;
+  const title = (icon, text) => `<b class="amt">${ICONS[icon]}${text}</b>`;
+  const option = (attr, id, icon, name, text) => `<button ${attr}="${id}" style="text-align:left">${ICONS[icon]}<span><b>${esc(name)}</b>${text ? `<br><small>${text}</small>` : ""}</span></button>`;
+  if (game.status === "lost") box.innerHTML = `${title("heart", "Your run is over.")} You reached floor ${run.floor}. Tap the face to try again.`;
+  else if (run.choices.length) box.innerHTML = `${title("gems", "Floor cleared! Step 1: pick a relic")}<div class="row" style="margin:6px 0 0">${run.choices.map((c) => { const [name, ...text] = c.text.split(": "); return option("data-relic", c.id, RELIC_ICONS[c.id] || "gems", name, decorateText(esc(text.join(": ")))); }).join("")}</div>`;
+  else if (run.doors.length) box.innerHTML = `${title("door", `Step 2: choose the door to floor ${run.floor}`)}<div class="row" style="margin:6px 0 0">${run.doors.map((d) => option("data-door", d.id, ROOM_ICONS[d.id], d.name, esc(d.text))).join("")}</div>`;
+  else if (run.shop) box.innerHTML = `${title("cart", "Merchant")} You have ${amount("gold", me.gold)}<div class="row" style="margin:6px 0 0">${run.shop.map((w) => option("data-ware", w.id, w.id === "heart" ? "heart" : w.id === "radar" ? "radar" : "shield", w.name, amount("gold", w.price))).join("")}<button data-ware="leave" class="btn-go">${ICONS.door}Continue</button></div>`;
+  else box.innerHTML = `${title(ROOM_ICONS[run.room.id], `Floor ${run.floor}: ${esc(run.room.name)}`)} <small>${esc(run.room.text)}</small>${run.goal ? `<br>${title("check", "Bonus goal:")} ${esc(run.goal.text)}` : ""}<br><small>Hidden loot: <span class="key l-chest"></span> gold <span class="key l-potion"></span> heart <span class="key l-gem"></span> gem <span class="key l-scroll"></span> radar</small>`;
 }
 function drawDuel() {
   const r = duel.result; $("duel").hidden = false;
@@ -913,6 +936,7 @@ function act(i, button) {
 function flag(i) {
   if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
   const cell = $("board").children[i]; if (cell.classList.contains("open") || game.run?.choices?.length) return;
+  if (game.run?.room?.noFlags) return toast("The Frost Witch froze your flags!");
   const on = cell.classList.toggle("flag"); game.flags = on ? game.flags.concat(i) : game.flags.filter((x) => x !== i);
   counter(); beep(on ? 300 : 220, 35); send("flag", { i });
 }
@@ -943,9 +967,9 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
   else if (d.tab) openTab(d.tab);
-  else if (d.cat) { playCat = d.cat; drawModes(); }
   else if (d.sec) { styleSec = d.sec; drawPanel(); }
   else if (b.id === "menu-mode") { store.set("ms_menu", isFull() ? "simple" : "full"); if (!isFull() && (tab !== "play" && (groupOf(tab) === "style" || (GROUPS[groupOf(tab)] || []).some((x) => x[0] === tab && x[2])))) tab = "play"; drawLayout(); if (data) drawStats(); drawPanel(); }
+  else if (b.id === "more") { moreOpen = !moreOpen; drawStats(); }
   else if (b.id === "helpbtn") { store.set("ms_help", helpOpen() ? "0" : "1"); drawLayout(); }
   else if (b.id === "chat-toggle") { store.set("ms_chat_open", chatOpen() ? "0" : "1"); drawLayout(); drawChat(); }
   else if (d.friendAdd) send("friendAdd", { id: d.friendAdd });
@@ -968,6 +992,7 @@ document.addEventListener("click", (e) => {
   else if ("quick" in d) send("queue", { mode: $("dmode").value });
   else if ("room" in d) $("room").value.trim() ? send("room", { name: $("room").value, mode: $("dmode").value }) : toast("Type a room name first.");
   else if ("leave" in d) send("leave"); else if ("rematch" in d) send("rematch"); else if (d.relic) send("relic", { id: d.relic });
+  else if (d.door) send("door", { id: d.door }); else if (d.ware) send("merchant", { id: d.ware });
   else if (d.act) send(d.act, { id: d.id }); else if (d.board) send("board", { type: d.board });
   else if ("logout" in d) { store.set("ms_token", ""); location.reload(); }
   else if (d.ch) { chatCh = d.ch; store.set("ms_ch", chatCh); document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b)); drawChat(); }
@@ -1001,6 +1026,7 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.dataset.bind) { binds[e.target.dataset.bind] = e.target.value; store.set("ms_binds", JSON.stringify(binds)); }
+  if (e.target.id === "mode") pickMode(e.target.value);
   if (e.target.id === "board-sel") send("board", { type: e.target.value });
   if (e.target.id === "country-sel") send("setProfile", { country: e.target.value });
 });
@@ -1021,13 +1047,14 @@ function drawChat() {
   log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => {
     const del = (me?.isAdmin && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
     return `<div><span>${when(m.ts)}${renderPfp(m.avatar)}${renderFlag(m.country)} <b class="tf-${esc(m.textFont || "default")}">${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
-  }).join("");
+  }).join("") || `<div><small>No messages yet.</small></div>`;
   log.scrollTop = log.scrollHeight;
 }
 
 document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x.dataset.ch === chatCh));
 updateNavActive();
 decorate();
+drawChat();
 connect();
 </script>
 
