@@ -21,8 +21,8 @@ const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
 
 /* ---------------- storage ---------------- */
-const db = { users: {}, clubs: {}, modLog: [] };
-const dirty = { users: new Set(), clubs: new Set() };
+const db = { users: {}, clubs: {}, modLog: [], games: {}, nextGameId: 1 };
+const dirty = { users: new Set(), clubs: new Set(), games: new Set() };
 let flushTimer = null, modDirty = false;
 const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
 const touchClub = (c) => { dirty.clubs.add(c.id); scheduleFlush(); };
@@ -62,16 +62,15 @@ async function loadDB() {
 
 let saving = false;
 async function flush() {
-  if (saving || (!dirty.users.size && !dirty.clubs.size && !modDirty)) return;
+  if (saving || (!dirty.users.size && !dirty.clubs.size && !dirty.games.size && !modDirty)) return;
   saving = true;
-  const batch = { users: [...dirty.users], clubs: [...dirty.clubs] };
-  dirty.users.clear();
-  dirty.clubs.clear();
+  const batch = { users: [...dirty.users], clubs: [...dirty.clubs], games: [...dirty.games] };
+  dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear();
   const saveLog = modDirty;
   modDirty = false;
   try {
     if (REDIS_URL) {
-      for (const table of ["users", "clubs"]) {
+      for (const table of ["users", "clubs", "games"]) {
         const set = [], del = [];
         for (const id of batch[table]) {
           if (db[table][id]) set.push(id, JSON.stringify(db[table][id]));
@@ -87,7 +86,7 @@ async function flush() {
     }
   } catch (e) {
     console.error("save failed, will retry:", e.message);
-    for (const t of ["users", "clubs"]) batch[t].forEach((id) => dirty[t].add(id));
+    for (const t of ["users", "clubs", "games"]) batch[t].forEach((id) => dirty[t].add(id));
     modDirty ||= saveLog;
   }
   saving = false;
@@ -839,11 +838,26 @@ function floorCleared(u, run) {
 /* ---------------- moves ---------------- */
 function streak(u, won) { u.streak = won ? u.streak + 1 : 0; u.bestStreak = Math.max(u.bestStreak, u.streak); }
 
+async function publishReplay(u, replay) {
+  try {
+    let id;
+    if (REDIS_URL) id = await redis(["INCR", "ms:game_seq"]);
+    else id = db.nextGameId++;
+    replay.gameId = Number(id);
+    const record = { ...replay, ownerId: u.id, player: u.name };
+    if (REDIS_URL) {
+      await redis(["HSET", "ms:games", String(id), JSON.stringify(record)]);
+      await redis(["ZADD", "ms:game_index", String(record.created), String(id)]);
+    } else { db.games[String(id)] = record; dirty.games.add(String(id)); scheduleFlush(); }
+    touch(u);
+  } catch (e) { console.error("public replay save failed:", e.message); }
+}
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
     const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
     u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 10);
+    publishReplay(u, replay);
   }
   const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
   if (mode && !g.assisted) streak(u, won);
@@ -1124,6 +1138,13 @@ const handlers = {
       .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.hideCountry ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, online: true, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
   },
+  async game_get(u, msg) {
+    const id = String(msg.id || ""); if (!/^\\d{1,12}$/.test(id)) return toast(u.id, "Invalid game link.");
+    let replay = db.games[id];
+    if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
+    if (!replay) return toast(u.id, "Game not found.");
+    send(u.id, { t: "replay", replay, gameId: Number(id) });
+  },
   replay_get(u, msg) {
     const replay = (u.replays || []).find((r) => r.id === String(msg.id || ""));
     if (!replay) return toast(u.id, "Replay not found.");
@@ -1133,7 +1154,7 @@ const handlers = {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id) } });
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1395,7 +1416,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
-  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") { res.writeHead(404); return res.end("Not found"); }
+  if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !/^\\/(users\\/[a-f0-9]+|game\\/\\d+)$/.test(new URL(req.url, "http://localhost").pathname)) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
 });
