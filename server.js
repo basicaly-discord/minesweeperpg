@@ -693,7 +693,7 @@ function profile(u) {
     })),
     me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
-    econ: { gemsBag: u.gemsBag, crates: u.crates, tools: u.tools, equippedToolId: u.equippedToolId, gemDefs: GEM_DEFS, seasonalTools: SEASONAL_TOOLS, cratesMeta: CRATES, effects: STRANGE_EFFECTS, gemEst: Object.fromEntries(Object.keys(GEM_DEFS).map((k) => [k, estimateGemPrice(k)])), toolEst: Object.fromEntries(u.tools.map((t) => [t.uid, estimateToolPrice(t)])) },
+    econ: { gemsBag: u.gemsBag, tools: u.tools, equippedToolId: u.equippedToolId, tradeOffers: u.tradeOffers || [], gemDefs: GEM_DEFS, seasonalTools: SEASONAL_TOOLS, effects: STRANGE_EFFECTS, gemEst: Object.fromEntries(Object.keys(GEM_DEFS).map((k) => [k, estimateGemPrice(k)])), toolEst: Object.fromEntries(u.tools.map((t) => [t.uid, estimateToolPrice(t)])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -1126,38 +1126,6 @@ const SEASONAL_TOOLS = {
   forge_hammer: { name: "BV Forge Hammer",   slot: "helmet",  seasonKey: null,     basePrice: 1100, recipe: { gems: { opal: 2, topaz: 2 },     iron: 15, gold: 700 } },
 };
 
-const CRATES = {
-  supply_crate: {
-    name: "Forge Supply Crate",
-    keyCost: { gold: 180, iron: 2 },
-    basePrice: 220,
-    desc: "CS2-style case: Gems, Strange Tools, or Seasonal blueprints.",
-    odds: [
-      { kind: "gem", gem: "ruby",     weight: 24 },
-      { kind: "gem", gem: "sapphire", weight: 22 },
-      { kind: "gem", gem: "topaz",    weight: 18 },
-      { kind: "gem", gem: "amethyst", weight: 12 },
-      { kind: "gem", gem: "opal",     weight: 6 },
-      { kind: "tool", template: "forge_hammer", strangeProb: 0.55, weight: 10 },
-      { kind: "tool", template: "winter_pick",  strangeProb: 0.75, weight: 8 },
-    ],
-  },
-  strange_case: {
-    name: "Strange Case #01",
-    keyCost: { gems: 3, gold: 250 },
-    basePrice: 680,
-    desc: "High chance for Strange/Unusual tools with serial numbers & effects.",
-    odds: [
-      { kind: "gem", gem: "amethyst", weight: 22 },
-      { kind: "gem", gem: "opal",     weight: 18 },
-      { kind: "tool", template: "winter_pick",  strangeProb: 0.85, weight: 16 },
-      { kind: "tool", template: "spring_matt",  strangeProb: 0.85, weight: 16 },
-      { kind: "tool", template: "summer_铲",    strangeProb: 0.90, weight: 14 },
-      { kind: "tool", template: "autumn_scy",   strangeProb: 0.90, weight: 14 },
-    ],
-  },
-};
-
 if (!db.market) db.market = { listings: [], sales: [] };
 let marketDirty = false;
 const touchMarket = () => { marketDirty = true; scheduleFlush(); };
@@ -1198,12 +1166,10 @@ function ensureEcon(u) {
     u.gemsBag = { ruby: 1, sapphire: 1, topaz: 0, amethyst: 0, opal: 0 };
   }
   for (const k of Object.keys(GEM_DEFS)) if (typeof u.gemsBag[k] !== "number") u.gemsBag[k] = 0;
-  if (!u.crates || typeof u.crates !== "object") {
-    u.crates = { supply_crate: 2, strange_case: 0 };
-  }
   if (!Array.isArray(u.tools)) u.tools = [];
   if (!u.equippedToolId) u.equippedToolId = null;
   if (!Array.isArray(u.tradeOffers)) u.tradeOffers = [];
+  if (!Array.isArray(u.sentTrades)) u.sentTrades = [];
 }
 
 function estimateGemPrice(gemId) {
@@ -1236,24 +1202,6 @@ function getEquippedToolBonus(u) {
   return eff ? { goldPct: eff.goldPct, xpPct: eff.xpPct, ironBonus: eff.ironBonus } : { goldPct: 0, xpPct: 0, ironBonus: 0 };
 }
 
-function rollCrate(u, crateId) {
-  const crate = CRATES[crateId];
-  const totalW = crate.odds.reduce((a, b) => a + b.weight, 0);
-  let r = crypto.randomInt(totalW);
-  let picked = crate.odds[0];
-  for (const o of crate.odds) {
-    if (r < o.weight) { picked = o; break; }
-    r -= o.weight;
-  }
-  if (picked.kind === "gem") {
-    u.gemsBag[picked.gem] = (u.gemsBag[picked.gem] || 0) + 1;
-    return { kind: "gem", gemId: picked.gem, name: GEM_DEFS[picked.gem].name, estPrice: estimateGemPrice(picked.gem) };
-  }
-  const tool = makeToolInstance(u.id, picked.template, Math.random() < picked.strangeProb);
-  u.tools.push(tool);
-  return { kind: "tool", tool, estPrice: estimateToolPrice(tool) };
-}
-
 function sendMarket(uid) {
   const prices = {};
   for (const k of Object.keys(GEM_DEFS)) prices[k] = { base: GEM_DEFS[k].basePrice, est: estimateGemPrice(k) };
@@ -1271,7 +1219,6 @@ function sendMarket(uid) {
     t: "market_state",
     gemDefs: GEM_DEFS,
     seasonalTools: SEASONAL_TOOLS,
-    crates: CRATES,
     effects: STRANGE_EFFECTS,
     gemPrices: prices,
     toolPrices,
@@ -1637,25 +1584,6 @@ const handlers = {
     touch(u); sendMe(u);
     toast(u.id, `Equipped ${t.customName || t.name} [${t.serial}].`);
   },
-  buy_crate(u, msg) {
-    ensureEcon(u);
-    const cId = clean(msg.id, 24), c = CRATES[cId];
-    if (!c) return toast(u.id, "Unknown crate.");
-    const cost = c.keyCost;
-    if ((u.gold || 0) < (cost.gold || 0) || (u.iron || 0) < (cost.iron || 0) || (u.gems || 0) < (cost.gems || 0)) return toast(u.id, "Not enough resources.");
-    u.gold -= cost.gold || 0; u.iron -= cost.iron || 0; u.gems -= cost.gems || 0;
-    u.crates[cId] = (u.crates[cId] || 0) + 1;
-    touch(u); sendMe(u); toast(u.id, `Purchased ${c.name}.`);
-  },
-  open_crate(u, msg) {
-    ensureEcon(u);
-    const cId = clean(msg.id, 24);
-    if ((u.crates[cId] || 0) < 1) return toast(u.id, "You do not own that crate.");
-    u.crates[cId]--;
-    const res = rollCrate(u, cId);
-    touch(u); sendMe(u);
-    send(u.id, { t: "crate_opened", crateId: cId, result: res });
-  },
   market_list_gem(u, msg) {
     ensureEcon(u);
     const gemId = clean(msg.gemId, 20), qty = int(msg.qty, 1, 50), price = int(msg.price, 10, 500000);
@@ -1711,8 +1639,30 @@ const handlers = {
     const tool = u.tools.find((x) => x.uid === msg.toolUid);
     if (!tool) return toast(u.id, "Select a tool.");
     const goldOffer = Math.max(0, int(msg.goldOffer, 0, u.gold));
-    target.tradeOffers.push({ id: "tr_" + crypto.randomBytes(6).toString("hex"), fromId: u.id, fromName: u.name, toId: target.id, toName: target.name, toolUid: tool.uid, toolSnap: { ...tool }, goldOffer, createdAt: Date.now() });
-    touch(target); sendMe(target); toast(u.id, `Trade sent to ${target.name}.`);
+    const gemId = Object.hasOwn(GEM_DEFS, msg.gemId) ? msg.gemId : "";
+    const gemQty = gemId ? Math.max(0, int(msg.gemQty, 0, u.gemsBag[gemId] || 0)) : 0;
+    const offer = {
+      id: "tr_" + crypto.randomBytes(6).toString("hex"),
+      fromId: u.id, fromName: u.name, toId: target.id, toName: target.name,
+      toolUid: tool.uid, toolSnap: { ...tool }, goldOffer, gemId, gemQty, createdAt: Date.now(),
+    };
+    target.tradeOffers.push(offer);
+    u.sentTrades = [...(u.sentTrades || []).filter((x) => x.id !== offer.id), offer];
+    touch(target); touch(u); sendMe(target); sendMe(u);
+    toast(u.id, `Trade sent to ${target.name}.`);
+  },
+  trade_cancel(u, msg) {
+    ensureEcon(u);
+    const id = String(msg.id || "");
+    const offer = (u.sentTrades || []).find((x) => x.id === id);
+    u.sentTrades = (u.sentTrades || []).filter((x) => x.id !== id);
+    if (offer && db.users[offer.toId]) {
+      const target = db.users[offer.toId];
+      ensureEcon(target);
+      target.tradeOffers = (target.tradeOffers || []).filter((x) => x.id !== id);
+      touch(target); sendMe(target);
+    }
+    touch(u); sendMe(u); toast(u.id, "Trade offer cancelled.");
   },
   trade_accept(u, msg) {
     ensureEcon(u);
@@ -1725,15 +1675,32 @@ const handlers = {
     if (sIdx < 0 || (sender.gold || 0) < offer.goldOffer) { u.tradeOffers.splice(idx, 1); touch(u); sendMe(u); return toast(u.id, "Trade invalid."); }
     const [tool] = sender.tools.splice(sIdx, 1);
     if (sender.equippedToolId === tool.uid) sender.equippedToolId = null;
+    const gemId = offer.gemId && Object.hasOwn(GEM_DEFS, offer.gemId) ? offer.gemId : "";
+    const gemQty = gemId ? Math.max(0, Number(offer.gemQty) || 0) : 0;
+    if (gemQty > 0 && (sender.gemsBag[gemId] || 0) < gemQty) {
+      u.tradeOffers.splice(idx, 1); touch(u); sendMe(u);
+      return toast(u.id, "Sender no longer has the offered gems.");
+    }
     sender.gold -= offer.goldOffer; u.gold += offer.goldOffer;
+    if (gemQty > 0) {
+      sender.gemsBag[gemId] -= gemQty;
+      u.gemsBag[gemId] = (u.gemsBag[gemId] || 0) + gemQty;
+    }
     tool.ownerId = u.id; u.tools.push(tool);
     u.tradeOffers.splice(idx, 1);
+    sender.sentTrades = (sender.sentTrades || []).filter((x) => x.id !== offer.id);
     touch(sender); touch(u); sendMe(sender); sendMe(u);
     toast(u.id, `Received ${tool.name} [${tool.serial}]!`);
   },
   trade_decline(u, msg) {
     ensureEcon(u);
+    const offer = (u.tradeOffers || []).find((o) => o.id === msg.id);
     u.tradeOffers = (u.tradeOffers || []).filter((o) => o.id !== msg.id);
+    if (offer && db.users[offer.fromId]) {
+      const sender = db.users[offer.fromId];
+      sender.sentTrades = (sender.sentTrades || []).filter((x) => x.id !== msg.id);
+      touch(sender); sendMe(sender);
+    }
     touch(u); sendMe(u);
   },
 
