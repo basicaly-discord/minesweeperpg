@@ -287,6 +287,9 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 .pick-btn.on{outline:2px solid #0a246a}
 a.who{color:#000000;text-decoration:none;cursor:pointer}
 a.who:hover{text-decoration:underline;color:#0a246a}
+a.who{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+.chat-who{margin-right:3px}
+.chat-clan-tag{display:inline-block;font-size:10px;font-weight:700;padding:0 3px;border:1px solid #888;background:#e6e2da;color:#333;vertical-align:middle}
 .bar{height:8px;background:#ccc;border:1px solid #666;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#0a246a}
 #chatlog{max-height:140px;min-height:30px;overflow:auto;background:#ffffff;color:#000000;text-align:left;padding:0}
 #chatlog>div{padding:4px 6px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#000000}
@@ -683,7 +686,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.7</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.8</span></footer>
   </div>
 </div>
 
@@ -843,7 +846,10 @@ const renderFlag = (code) => {
   return `<img class="flag-svg" src="https://flagcdn.com/24x18/${country.toLowerCase()}.png" srcset="https://flagcdn.com/48x36/${country.toLowerCase()}.png 2x" width="18" height="12" alt="${esc(country)} flag" title="${esc(country)}" loading="lazy" decoding="async">`;
 };
 const renderTitleBadge = (title) => { if (!title) return ""; let hash = 0; for (const ch of String(title)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="player-title tone-${hash % 8}">${esc(title)}</span>`; };
-const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${p.online === true ? '<span class="dot" title="Online"></span>' : p.online === false ? '<span class="dot off" title="Offline"></span>' : ""}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}">${renderTitleBadge(p.title)}<span class="tf-${esc(p.textFont || "default")}">${esc(p.name)}</span></a>` : `<span class="player-name">${renderTitleBadge(p.title)}<span class="tf-${esc(p.textFont || "default")}">${esc(p.name)}</span></span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
+const playerBadge = (p, link = false) => {
+  const identity = `${renderPfp(p.avatar)}${p.online === true ? '<span class="dot" title="Online"></span>' : p.online === false ? '<span class="dot off" title="Offline"></span>' : ""}${renderFlag(p.country)}${renderTitleBadge(p.title)}<span class="tf-${esc(p.textFont || "default")}">${esc(p.name)}</span>`;
+  return `<span class="pchip">${link && p.id ? `<a class="who" href="/users/${encodeURIComponent(p.id)}" data-who="${esc(p.id)}">${identity}</a>` : `<span class="player-name">${identity}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
+};
 
 document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
 $("smiley").innerHTML = ICONS.smile;
@@ -865,6 +871,7 @@ let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = stor
 let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, adminFilter = "", onlineFilter = "";
 let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
+let profileRequestId = null, profileRequestActive = false, profileRequestPushUrl = false;
 const chat = [];
 
 const GROUPS = {
@@ -876,7 +883,7 @@ const GROUPS = {
   admin: [["admin", "Admin Panel"]],
 }; // a third value of 1 means: hidden in the simple menu
 let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
-const groupOf = (t) => (t === "profile" ? "social" : Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t)));
+const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t));
 function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
 function chatOpen() { return store.get("ms_chat_open") === "1"; }
 function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === "1" : !isFull(); }
@@ -934,7 +941,23 @@ function showPlayerWindow(p) {
     <div class="sunk" style="margin-top:8px"><b>Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
   $("modal-title").textContent = "Player profile"; $("modal").hidden = false; $("play").hidden = true; $("subnav").hidden = true; decorate($("modal-body"));
 }
-addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && route[2]) { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; $("subnav").hidden=false; tab="profile"; viewed=null; drawPanel(); $("panel").innerHTML='<h3>Loading player profile...</h3>'; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; const t=tabForPath(location.pathname); if(t)openTab(t); } });
+addEventListener("popstate", () => {
+  if (!me) return;
+  const route = location.pathname.split("/");
+  if (route[1] === "users" && route[2]) {
+    $("modal").hidden = true; document.body.appendChild($("modal"));
+    $("play").hidden = false; $("subnav").hidden = false; tab = "profile"; viewed = null;
+    profileRequestId = route[2]; profileRequestActive = true; profileRequestPushUrl = false;
+    updateNavActive(); $("panel").innerHTML = '<div class="sunk">Loading player profile...</div>';
+    send("profile", { id: route[2] });
+  } else if (route[1] === "game" && /^[0-9]+$/.test(route[2] || "")) {
+    profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; send("game_get", { id: route[2] });
+  } else {
+    profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false;
+    $("modal").hidden = true; document.body.appendChild($("modal")); $("play").hidden = false;
+    const t = tabForPath(location.pathname); if (t) openTab(t);
+  }
+});
 const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/profile", profile:"/my-profile", admin:"/admin" };
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k]));
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
@@ -943,12 +966,25 @@ function openTab(t) {
   $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; $("subnav").hidden=false;
   const nextPath=routeForTab(t); if(location.pathname!==nextPath) history.pushState({}, "", nextPath);
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
-  if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state"); if (t === "profile") send("profile", { id: me.id });
+  if (t !== "profile") { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; }
+  if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
+  if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
   if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
   drawPanel();
 }
 
 const send = (t, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t, ...extra }));
+function requestPlayerProfile(id) {
+  const target = String(id || "").trim();
+  if (!target) return toast("This player profile is unavailable.");
+  profileRequestId = target; profileRequestActive = true; profileRequestPushUrl = true;
+  viewed = null; tab = "profile";
+  $("modal").hidden = true; document.body.appendChild($("modal"));
+  $("play").hidden = false; $("panel").hidden = false; $("subnav").hidden = false;
+  updateNavActive();
+  $("panel").innerHTML = '<div class="sunk">Loading player profile...</div>';
+  send("profile", { id: target });
+}
 
 let audio;
 function beep(freq, ms = 60, type = "square", vol = 0.04, delay = 0) {
@@ -1047,7 +1083,7 @@ function handle(m) {
     drawLayout();
     $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !me.isAdmin;
     applyCosmetics(); drawStats(); drawPanel();
-    if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && route[2]) { tab="profile"; viewed=null; drawPanel(); $("panel").innerHTML='<h3>Loading player profile...</h3>'; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
+    if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && route[2]) { profileRequestId=route[2]; profileRequestActive=true; profileRequestPushUrl=false; tab="profile"; viewed=null; $("play").hidden=false; $("panel").hidden=false; $("subnav").hidden=false; updateNavActive(); $("panel").innerHTML='<div class="sunk">Loading player profile...</div>'; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
   } else if (m.t === "game") {
     const was = game?.status, boomsBefore = game?.boom.length || 0; let changed = null;
     if (m.partial && game) {
@@ -1070,11 +1106,23 @@ function handle(m) {
   else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
   else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; $("footer-ping").textContent = `ping ${ms} ms`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
-  else if (m.t === "profile") { viewed = m.p; tab = "profile"; const profilePath = "/users/" + encodeURIComponent(m.p.publicId || m.p.id); if (location.pathname !== profilePath) history.pushState({ profile: true }, "", profilePath); drawPanel(); }
+  else if (m.t === "profile") {
+    const p = m.p;
+    if (!p) return;
+    if (profileRequestActive && profileRequestId && String(p.id) !== profileRequestId && String(p.publicId) !== profileRequestId) return;
+    const shouldPushProfileUrl = profileRequestPushUrl;
+    profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false;
+    viewed = p; tab = "profile";
+    if (shouldPushProfileUrl) { const profilePath = "/users/" + encodeURIComponent(p.publicId || p.id); if (location.pathname !== profilePath) history.pushState({ profile: true }, "", profilePath); }
+    drawPanel();
+  }
   else if (m.t === "invite") {
     const d = document.createElement("div"); d.innerHTML = `${esc(m.name)} challenges you (${esc(m.mode)})! <button data-send="accept">Accept</button>`; decorate(d);
     d.addEventListener("click", () => setTimeout(() => d.remove())); $("toasts").append(d); setTimeout(() => d.remove(), 30000); beep(880, 200);
-  } else if (m.t === "toast") toast(m.text);
+  } else if (m.t === "toast") {
+    if (profileRequestActive) { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; $("panel").innerHTML = '<div class="sunk">This profile could not be opened.</div>'; }
+    toast(m.text);
+  }
   else if (m.t === "clubs") { clubList = m.list; drawPanel(); }
   else if (m.t === "board") { boardType = m.type; rows = m.rows; drawPanel(); }
   else if (m.t === "chat") { chat.push(m); if (chat.length > 80) chat.shift(); drawChat(); if (!chatOpen()) { unread = true; $("chat-label").textContent = "Chat (new message)"; } }
@@ -1404,7 +1452,7 @@ document.addEventListener("pointermove", (e) => {
 document.addEventListener("pointerup", () => { pfpDrag = null; });
 
 document.addEventListener("click", (e) => {
-  const who = e.target.closest("[data-who]"); if (who) { e.preventDefault(); e.stopPropagation(); tab="profile"; viewed=null; drawPanel(); $("panel").innerHTML='<h3>Loading player profile...</h3>'; send("profile", { id: who.dataset.who }); return; }
+  const who = e.target.closest("a[data-who]"); if (who) { e.preventDefault(); e.stopPropagation(); requestPlayerProfile(who.dataset.who); return; }
   const gameLink = e.target.closest("[data-game]"); if (gameLink) { const id=gameLink.dataset.game; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
@@ -1507,8 +1555,12 @@ function when(ts) {
 function drawChat() {
   const log = $("chatlog");
   log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => {
+    const id = m.fromId ? String(m.fromId) : "";
+    const who = id
+      ? `<a class="who chat-who" href="/users/${encodeURIComponent(id)}" data-who="${esc(id)}">${renderPfp(m.avatar)}${renderFlag(m.country)}${m.clubTag ? `<span class="chat-clan-tag">[${esc(m.clubTag)}]</span>` : ""}${renderTitleBadge(m.title)}<span class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</span></a>`
+      : `${renderPfp(m.avatar)}${renderFlag(m.country)}${m.clubTag ? `<span class="chat-clan-tag">[${esc(m.clubTag)}]</span>` : ""}${renderTitleBadge(m.title)}<b class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</b>`;
     const del = (me?.isAdmin && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
-    return `<div><span>${when(m.ts)}${renderPfp(m.avatar)}${renderFlag(m.country)} <b class="tf-${esc(m.textFont || "default")}">${renderTitleBadge(m.title)}<span class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</span>:</b> ${esc(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
+    return `<div><span>${when(m.ts)}${who}: ${esc(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
   }).join("") || `<div><small>No messages yet.</small></div>`;
   log.scrollTop = log.scrollHeight;
 }
