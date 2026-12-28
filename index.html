@@ -716,7 +716,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.19</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.20</span></footer>
   </div>
 </div>
 
@@ -887,7 +887,7 @@ $("wp-close").onclick = closeWinPopup;
 addEventListener("resize", positionWinPopup);
 addEventListener("scroll", positionWinPopup, true);
 
-$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", profileReturnPath||"/play"); $("play").hidden=false; document.body.appendChild($("modal")); };
+$("modal-close").onclick = () => { if(replayTimer){clearInterval(replayTimer);replayTimer=null;} $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", profileReturnPath||"/play"); $("play").hidden=false; document.body.appendChild($("modal")); };
 let profileDrag = null;
 const profileTitle = $("modal").querySelector(".title");
 profileTitle.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=$("modal").querySelector(".modal").getBoundingClientRect();profileDrag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};profileTitle.setPointerCapture(e.pointerId);});
@@ -1420,7 +1420,7 @@ function drawGame(changed) {
   counter(); $("smiley").innerHTML = game.status === "won" ? ICONS.win : game.status === "lost" ? ICONS.lose : ICONS.smile; tick();
   const run = game.run;
   const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("info").innerHTML = run ? `${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
+  $("info").innerHTML = run ? `${stat("mine", `Run #${game.gameId || run.gameId || "—"}`)} | ${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `Run #${game.gameId || "—"} · ${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
   for (const [i, type] of game.found || []) cells[i].classList.add("loot", `l-${type}`);
   drawDungeon(run);
   renderRunTutorial();
@@ -1485,7 +1485,7 @@ if(e.key==="Enter"||e.key===" "){e.preventDefault();const cell=$("board").childr
 else if(e.key.toLowerCase()==="f"){e.preventDefault();flag(keyboardCell);}else if(e.key.toLowerCase()==="c"){e.preventDefault();send("chord",{i:keyboardCell});}
 });
 document.addEventListener("keydown", (e) => {
-if (e.key === "Escape") { closeWinPopup(); if(!$("modal").hidden){$("modal").hidden=true;$("modal").querySelector(".modal").style.cssText="";document.body.appendChild($("modal"));if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");} return; }
+if (e.key === "Escape") { closeWinPopup(); if(replayTimer){clearInterval(replayTimer);replayTimer=null;} if(!$("modal").hidden){$("modal").hidden=true;$("modal").querySelector(".modal").style.cssText="";document.body.appendChild($("modal"));if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");} return; }
 if (e.target.matches("input,select") || e.target.closest("#board")) return;
 if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
 if (e.key.toLowerCase()==="g" && tab==="play" && game){e.preventDefault();flagMode=!flagMode;$("flagmode").classList.toggle("on",flagMode);}
