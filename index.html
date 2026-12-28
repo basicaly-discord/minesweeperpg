@@ -59,7 +59,7 @@ button{
   gap:5px;
   border-radius:0;
 }
-button:hover:not(:disabled){background:#f2efe9}
+@media(hover:hover){button:hover:not(:disabled):not([class*=btn-]){background:#f2efe9}button[class*=btn-]:hover:not(:disabled){filter:brightness(1.12)}}
 button:active:not(:disabled),button.on{
   border-color:var(--lo) var(--hi) var(--hi) var(--lo);
   background:#dcd7ce;
@@ -306,6 +306,19 @@ a.who:hover{text-decoration:underline;color:#0a246a}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:10px}
 .modal{width:100%;max-width:430px;background:var(--win);color:#000000;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi)}
 .modal-body{padding:10px;color:#000000}
+.subnav{gap:4px}
+.hint{font-size:12px;opacity:.8}
+.help{position:relative}
+.help ul{margin:6px 0 0;padding-left:18px}
+#chat-toggle{width:100%;justify-content:space-between}
+#chat-body{margin-top:8px}
+@media(max-width:860px){
+  .layout{gap:8px}
+  .sidebar{flex-direction:row;flex-wrap:wrap;gap:6px}
+  .packet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+  .packet-title{display:none}
+  .sidebar .packet button{width:auto;margin:0;min-height:34px}
+}
 [hidden]{display:none!important}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
@@ -316,7 +329,7 @@ a.who:hover{text-decoration:underline;color:#0a246a}
 <div class="win">
   <div class="title">
     <span class="title-left"><span id="logo-ico"></span> BV Forge</span>
-    <span id="season"></span>
+    <span><span id="season"></span> <small>| <span id="conn-state">online</span> · <span id="ping">ping -- ms</span></small></span>
   </div>
   <div class="body">
     <div id="auth" class="sunk">
@@ -333,46 +346,38 @@ a.who:hover{text-decoration:underline;color:#0a246a}
       <div class="layout">
         <aside class="sidebar">
           <div class="packet">
-            <div class="packet-title">Play</div>
-            <button data-tab="play" class="on btn-info">Play Board</button>
-            <button id="online" data-tab="online"><span class="dot"></span> Online Players</button>
+            <div class="packet-title">Menu</div>
+            <button data-group="play" class="on">Play</button>
+            <button data-group="progress">Progress</button>
+            <button data-group="social" id="social-btn">Social</button>
+            <button data-group="style" id="style-btn">Shop &amp; Style</button>
+            <button data-group="me">Profile</button>
             <button id="gift" data-send="login_reward" class="btn-go" hidden>Claim Daily Reward</button>
-          </div>
-          <div class="packet p-prog">
-            <div class="packet-title">Progression</div>
-            <button data-tab="quests">Quests</button>
-            <button data-tab="gear">Gear &amp; Upgrades</button>
-            <button data-tab="craft">Crafting</button>
-            <button data-tab="awards">Achievements</button>
-            <button data-tab="trophies">Trophies</button>
-          </div>
-          <div class="packet p-social">
-            <div class="packet-title">Social &amp; Ranks</div>
-            <button data-tab="friends">Friends</button>
-            <button data-tab="ranks">Leaderboards</button>
-            <button data-tab="club">Clubs</button>
-          </div>
-          <div class="packet p-cust">
-            <div class="packet-title">Customization</div>
-            <button data-tab="styles">Themes &amp; Styles</button>
-            <button data-tab="shop">Shop &amp; Titles</button>
-            <button data-tab="settings">Profile &amp; Controls</button>
           </div>
           <div class="packet p-admin" id="admin-packet" hidden>
             <div class="packet-title">Admin &amp; Mod</div>
-            <button data-tab="admin" class="btn-danger">Admin Panel</button>
+            <button data-group="admin">Admin Panel</button>
           </div>
-          <div class="packet" style="font-size:11.5px;opacity:.85">
-            <div class="packet-title">Connection</div>
-            <span id="conn-state">online</span> · <span id="ping">ping -- ms</span>
+          <div class="packet">
+            <button id="menu-mode">Show all features</button>
           </div>
         </aside>
 
         <section class="content">
+          <div class="row subnav" id="subnav" hidden></div>
           <div id="panel"></div>
           <div id="play">
             <div class="row" id="modes"></div>
-            <div class="row" id="controls"></div>
+            <div id="controls"></div>
+            <div class="sunk help" id="help" hidden><b>How to play</b>
+              <ul>
+                <li>Tap or click a square to open it.</li>
+                <li>A number shows how many mines touch that square.</li>
+                <li>Hold, right-click or use Flag mode to flag a mine.</li>
+                <li>When a number has all its flags, tap it to open the rest.</li>
+                <li>Open every safe square to win.</li>
+              </ul>
+            </div>
             <div class="sunk" id="duel" hidden></div>
             <div class="sunk" id="relics" hidden></div>
             <div class="scroll">
@@ -383,13 +388,16 @@ a.who:hover{text-decoration:underline;color:#0a246a}
             </div>
             <div class="row" style="justify-content:space-between;margin-top:8px">
               <span id="info"></span>
-              <span><button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> Zoom <input id="zoom" type="range" min="18" max="44" value="26"></span>
+              <span><button id="helpbtn">? Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> Zoom <input id="zoom" type="range" min="18" max="44" value="26"></span>
             </div>
           </div>
           <div class="sunk" style="margin-top:8px">
-            <div class="row"><b>Chat</b><button data-ch="global" class="on btn-info">Global</button><button data-ch="club">Club</button></div>
-            <div id="chatlog" class="sunk"></div>
-            <form class="row" id="chatform" style="margin:0"><input id="chattext" maxlength="200" style="flex:1" placeholder="Message"><button class="btn-go">Send</button></form>
+            <button id="chat-toggle"><b id="chat-label">Chat</b><span id="chat-arrow">Show</span></button>
+            <div id="chat-body" hidden>
+              <div class="row"><button data-ch="global" class="on">Global</button><button data-ch="club" id="ch-club">Club</button></div>
+              <div id="chatlog" class="sunk"></div>
+              <form class="row" id="chatform" style="margin:0"><input id="chattext" maxlength="200" style="flex:1;min-width:0" placeholder="Message"><button class="btn-go">Send</button></form>
+            </div>
           </div>
         </section>
       </div>
@@ -471,6 +479,48 @@ let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 const chat = [];
 
+const GROUPS = {
+  play: [["play", "Play"]],
+  progress: [["quests", "Quests"], ["awards", "Achievements"], ["trophies", "Trophies", 1], ["gear", "Gear", 1], ["craft", "Crafting", 1]],
+  social: [["online", "Online"], ["friends", "Friends"], ["ranks", "Leaderboards"], ["club", "Clubs", 1]],
+  style: [["styles", "Themes & Styles"], ["shop", "Shop & Titles"]],
+  me: [["settings", "Profile & Controls"]],
+  admin: [["admin", "Admin Panel"]],
+}; // a third value of 1 means: hidden in the simple menu
+const CATS = [["solo", "Solo", "Classic Minesweeper. Pick a size."], ["dungeon", "Dungeon", "Clear floor after floor and pick relics."], ["duel", "Duel", "Race another player on the same board."], ["custom", "Custom", "Choose your own board size."]];
+let playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
+const groupOf = (t) => (t === "profile" ? "social" : Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t)));
+function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
+function chatOpen() { const pref = store.get("ms_chat_open"); return pref ? pref === "1" : isFull(); }
+function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === "1" : !isFull(); }
+
+function drawLayout() {
+  const full = isFull();
+  $("menu-mode").textContent = full ? "Use simple menu" : "Show all features";
+  $("style-btn").hidden = !full;
+  $("helpbtn").classList.toggle("on", helpOpen()); $("help").hidden = !helpOpen();
+  $("radar").hidden = !full;
+  $("ch-club").hidden = !full && !me?.club;
+  $("social-btn").textContent = onlineCount ? `Social (${onlineCount})` : "Social";
+  const open = chatOpen(); $("chat-body").hidden = !open; $("chat-arrow").textContent = open ? "Hide" : "Show";
+  if (open) unread = false;
+  $("chat-label").textContent = unread ? "Chat (new message)" : "Chat";
+  drawModes();
+}
+function drawModes() {
+  const full = isFull();
+  document.querySelectorAll("[data-cat]").forEach((b) => { b.classList.toggle("on", b.dataset.cat === playCat); b.hidden = !full && b.dataset.cat !== "solo" && b.dataset.cat !== playCat; });
+  document.querySelectorAll("[data-catbox]").forEach((x) => (x.hidden = x.dataset.catbox !== playCat));
+  $("cat-hint").textContent = CATS.find((c) => c[0] === playCat)[2];
+  $("modes").hidden = !full && playCat === "solo";
+}
+function openTab(t) {
+  tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
+  if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
+  if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
+  drawPanel();
+}
+
 const send = (t, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t, ...extra }));
 
 let audio;
@@ -540,6 +590,7 @@ function handle(m) {
     ["bg", "win", "face", "hi", "lo", "ink", "field"].forEach((k, i) => document.body.style.setProperty("--" + k, m.colors[i]));
     document.body.style.setProperty("--bar", `linear-gradient(90deg,${m.colors[7]},${m.colors[8]})`);
     document.body.classList.toggle("night", m.night);
+    drawLayout();
     $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !me.isAdmin;
     applyCosmetics(); drawStats(); drawPanel();
   } else if (m.t === "game") {
@@ -550,6 +601,7 @@ function handle(m) {
       if (m.status === "playing" && !m.boom.length) changed = fresh;
       if (fresh.length) beep(fresh.length > 8 ? 520 : 700, 35);
     } else game = m;
+    if (!m.partial) { playCat = game.kind === "dungeon" || game.kind === "duel" ? game.kind : game.mode === "custom" ? "custom" : "solo"; drawModes(); }
     if (game.kind !== "duel") { duel = null; $("duel").hidden = true; }
     started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
     if (game.boom.length > boomsBefore && m.partial) beep(70, 350, "sawtooth", 0.14);
@@ -557,9 +609,9 @@ function handle(m) {
   } else if (m.t === "win_popup") showWinPopup(m);
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
   else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000); }
-  else if (m.t === "waiting") { $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; game = null; }
+  else if (m.t === "waiting") { playCat = "duel"; drawModes(); $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; game = null; }
   else if (m.t === "left") { duel = game = null; $("duel").hidden = $("game").hidden = true; $("info").textContent = ""; }
-  else if (m.t === "count") $("online").innerHTML = `<span class="dot"></span> Online (${m.n})`;
+  else if (m.t === "count") { onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
   else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 ? " (high)" : ""}`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
   else if (m.t === "profile") { viewed = m.p; tab = "profile"; drawPanel(); }
@@ -569,7 +621,7 @@ function handle(m) {
   } else if (m.t === "toast") toast(m.text);
   else if (m.t === "clubs") { clubList = m.list; drawPanel(); }
   else if (m.t === "board") { boardType = m.type; rows = m.rows; drawPanel(); }
-  else if (m.t === "chat") { chat.push(m); if (chat.length > 80) chat.shift(); drawChat(); }
+  else if (m.t === "chat") { chat.push(m); if (chat.length > 80) chat.shift(); drawChat(); if (!chatOpen()) { unread = true; $("chat-label").textContent = "Chat (new message)"; } }
   else if (m.t === "dm_history") { dmThreads.set(m.withId, m.lines || []); if (tab === "friends") drawPanel(); }
   else if (m.t === "dm") {
     const otherId = m.line.fromId === me.id ? m.line.toId : m.line.fromId;
@@ -583,11 +635,19 @@ function handle(m) {
 function drawStats() {
   const s = data.season, days = Math.max(0, Math.ceil((s.ends - Date.now()) / 86400000));
   $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
-  $("stats").innerHTML = `<span>${playerBadge(me, false)} | <b>${me.rank} ${me.elo}</b> | Lvl ${me.level} (${me.xp}/${me.xpNeed} XP) | Streak: <b>${me.streak}</b> (Best ${me.bestStreak})</span>
-    <span>${me.gold} gold | ${me.iron} iron | ${me.gems} gems | ${me.tokens} ${s.token}</span>`;
+  const full = isFull();
+  $("stats").innerHTML = `<span>${playerBadge(me, false)} | ${full ? `<b>${me.rank} ${me.elo}</b> | Lvl ${me.level} (${me.xp}/${me.xpNeed} XP)` : `Lvl ${me.level}`} | Streak: <b>${me.streak}</b>${full ? ` (Best ${me.bestStreak})` : ""}</span>
+    <span>${me.gold} gold${full ? ` | ${me.iron} iron | ${me.gems} gems | ${me.tokens} ${s.token}` : ` | ${me.gems} gems`}</span>`;
   $("radar").textContent = `Radar (${me.radar})`;
 }
-function updateNavActive() { document.querySelectorAll(".sidebar button[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab)); $("play").hidden = tab !== "play"; $("panel").hidden = tab === "play"; }
+function updateNavActive() {
+  const g = groupOf(tab), full = isFull();
+  document.querySelectorAll(".sidebar button[data-group]").forEach((b) => b.classList.toggle("on", b.dataset.group === g));
+  const items = (GROUPS[g] || []).filter(([id, , adv]) => full || !adv || id === tab);
+  $("subnav").hidden = items.length < 2;
+  $("subnav").innerHTML = items.map(([id, label]) => `<button data-tab="${id}" class="${id === tab ? "on" : ""}">${esc(label)}${id === "online" && onlineCount ? ` (${onlineCount})` : ""}</button>`).join("");
+  $("play").hidden = tab !== "play"; $("panel").hidden = tab === "play";
+}
 const costText = (cost) => Object.entries(cost).map(([k, v]) => `${v} ${k === "tokens" ? data.season.token : k}`).join(", ");
 const table = (head, body) => `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body}</table></div>`;
 
@@ -624,7 +684,13 @@ function drawPanel() {
       const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
       return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small><br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
     };
-    h = `<h4>Free Normal Themes</h4><div class="cards">${data.freeThemes.map((t) => `<div class="card ${me.theme === t.id ? "done" : ""}"><b>${esc(t.name)}</b><div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>${me.theme === t.id ? "<b>Equipped</b>" : `<button data-equip="theme" data-id="${t.id}" class="btn-info">Apply</button>`}</div>`).join("")}</div>` + cosmeticSection("boardStyle", "Board Styles") + cosmeticSection("numFont", "Board Number Fonts") + cosmeticSection("numColor", "Number Color Palettes") + cosmeticSection("textFont", "Special Player Name Fonts");
+    const swatches = (t) => `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>`;
+    const secs = { themes: "Themes", board: "Board", numbers: "Numbers", names: "Name font" };
+    const body = styleSec === "board" ? cosmeticSection("boardStyle", "Board Styles")
+      : styleSec === "numbers" ? cosmeticSection("numFont", "Board Number Fonts") + cosmeticSection("numColor", "Number Color Palettes")
+      : styleSec === "names" ? cosmeticSection("textFont", "Special Player Name Fonts")
+      : `<h4>Free Normal Themes</h4><div class="cards">${data.freeThemes.map((t) => `<div class="card ${me.theme === t.id ? "done" : ""}"><b>${esc(t.name)}</b>${swatches(t)}${me.theme === t.id ? "<b>Equipped</b>" : `<button data-equip="theme" data-id="${t.id}" class="btn-info">Apply</button>`}</div>`).join("")}</div>`;
+    h = `<div class="row">${Object.entries(secs).map(([k, v]) => `<button data-sec="${k}" class="${k === styleSec ? "on" : ""}">${v}</button>`).join("")}</div>` + body;
   } else if (tab === "online") {
     const list = onlineList.filter((p) => !onlineFilter || p.name.toLowerCase().includes(onlineFilter.toLowerCase()));
     h = `<div class="row"><input id="online-filter" value="${esc(onlineFilter)}" placeholder="Filter players" style="width:200px"><button data-send="online" class="btn-info">Refresh</button></div>` +
@@ -649,8 +715,13 @@ function drawPanel() {
     const c = data.club;
     h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (500 gold)</button></form>` + table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join(""));
   } else if (tab === "ranks") {
-    const types = { "alltime:beginner": "Beginner Times", "alltime:intermediate": "Intermediate Times", "alltime:expert": "Expert Times", "season:beginner": "Season Beg.", "season:intermediate": "Season Int.", "season:expert": "Season Exp.", daily: "Today's Board", speed: "Best 3BV/s", streak: "Win Streak", trophies: "Trophies", rating: "Duel Rating", duels: "Duel Wins", wins: "Most Wins", level: "Level", achievements: "Achievements", deepest: "All-time Depth", dungeon: "Season Depth", gold: "Richest", gems: "Gems", cells: "Squares Opened", gear: "Gear", clubs: "Clubs" };
-    h = `<div class="row">${Object.entries(types).map(([k, v]) => `<button data-board="${k}" class="${k === boardType ? "on btn-info" : ""}">${v}</button>`).join("")}</div>` + table(["#", "Player", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.value}</td></tr>`).join(""));
+    const types = {
+      "Best times": { "alltime:beginner": "Beginner", "alltime:intermediate": "Intermediate", "alltime:expert": "Expert", daily: "Today's Board" },
+      "This season": { "season:beginner": "Season Beginner", "season:intermediate": "Season Intermediate", "season:expert": "Season Expert", dungeon: "Season Dungeon Depth" },
+      "Skill": { speed: "Best 3BV/s", streak: "Win Streak", rating: "Duel Rating", duels: "Duel Wins" },
+      "Totals": { wins: "Most Wins", level: "Level", trophies: "Trophies", achievements: "Achievements", deepest: "All-time Depth", cells: "Squares Opened", gold: "Richest", gems: "Gems", gear: "Gear", clubs: "Clubs" },
+    };
+    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select></div>` + table(["#", "Player", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.value}</td></tr>`).join(""));
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
     h = `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
@@ -658,12 +729,18 @@ function drawPanel() {
       table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr><tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr><tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr><tr><td>Fast click (open on pointer down)</td><td>${sel("fast", ["on", "off"])}</td></tr><tr><td>Sounds</td><td>${sel("sound", ["on", "off"])}</td></tr>`) +
       `<div class="row" style="margin-top:8px"><button data-logout class="btn-danger">Log out</button></div>`;
   }
+  const f = document.activeElement, keep = f && f.id && $("panel").contains(f) ? { id: f.id, value: f.value, pos: f.selectionStart } : null;
   $("panel").innerHTML = h;
+  if (keep && $(keep.id)) { const el = $(keep.id); if (el.tagName === "INPUT") { el.value = keep.value; el.focus(); try { el.setSelectionRange(keep.pos, keep.pos); } catch {} } }
 }
 
-$("modes").innerHTML = `<b>Solo:</b><button data-solo="beginner" class="btn-go">Beginner</button><button data-solo="intermediate" class="btn-go">Intermediate</button><button data-solo="expert" class="btn-go">Expert</button><button data-daily class="btn-royal">Daily board</button><b>Custom:</b><input type="number" id="cw" value="20" min="5" max="50"><input type="number" id="ch" value="20" min="5" max="40"><input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-info">Go</button>`;
-$("controls").innerHTML = `<button data-dungeon class="btn-royal">Dungeon run</button><button data-restart class="btn-danger">Abandon run</button> | <b>Duel:</b><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-warn">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room class="btn-info">Join room</button>`;
-
+$("modes").innerHTML = CATS.map(([id, label]) => `<button data-cat="${id}">${label}</button>`).join("");
+$("controls").innerHTML = `<div class="hint" id="cat-hint" style="margin-bottom:6px"></div>
+  <div class="row" data-catbox="solo"><button data-solo="beginner" class="btn-go">Beginner</button><button data-solo="intermediate" class="btn-go">Intermediate</button><button data-solo="expert" class="btn-go">Expert</button><button data-daily class="btn-royal">Daily board</button></div>
+  <div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-info">Go</button></div>
+  <div class="row" data-catbox="dungeon"><button data-dungeon class="btn-royal">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
+  <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-warn">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room class="btn-info">Join room</button></div>`;
+drawModes();
 function newSolo(mode) { lastMode = mode; drawn = ""; $("winpop").hidden = true; send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
@@ -732,7 +809,13 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   const who = e.target.closest("[data-who]"); if (who) return send("profile", { id: who.dataset.who });
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.tab) { tab = d.tab; if (tab === "club") send("clubs"); if (tab === "online") send("online"); if (tab === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); } if (tab === "ranks") send("board", { type: boardType }); if (tab === "admin") send("admin_state"); drawPanel(); }
+  if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
+  else if (d.tab) openTab(d.tab);
+  else if (d.cat) { playCat = d.cat; drawModes(); }
+  else if (d.sec) { styleSec = d.sec; drawPanel(); }
+  else if (b.id === "menu-mode") { store.set("ms_menu", isFull() ? "simple" : "full"); if (!isFull() && (tab !== "play" && (groupOf(tab) === "style" || (GROUPS[groupOf(tab)] || []).some((x) => x[0] === tab && x[2])))) tab = "play"; drawLayout(); if (data) drawStats(); drawPanel(); }
+  else if (b.id === "helpbtn") { store.set("ms_help", helpOpen() ? "0" : "1"); drawLayout(); }
+  else if (b.id === "chat-toggle") { store.set("ms_chat_open", chatOpen() ? "0" : "1"); drawLayout(); drawChat(); }
   else if (d.friendAdd) send("friendAdd", { id: d.friendAdd });
   else if (d.friendRm) send("friendRemove", { id: d.friendRm });
   else if (d.dmOpen) { dmTarget = d.dmOpen; tab = "friends"; send("dmHistory", { withId: dmTarget }); drawPanel(); }
@@ -769,6 +852,7 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.dataset.bind) { binds[e.target.dataset.bind] = e.target.value; store.set("ms_binds", JSON.stringify(binds)); }
+  if (e.target.id === "board-sel") send("board", { type: e.target.value });
   if (e.target.id === "country-sel") send("setProfile", { country: e.target.value });
 });
 document.addEventListener("submit", (e) => {
