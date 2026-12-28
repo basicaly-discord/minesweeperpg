@@ -21,7 +21,7 @@ const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
 
 /* ---------------- storage ---------------- */
-const db = { users: {}, clubs: {}, modLog: [], games: {}, nextGameId: 1 };
+const db = { users: {}, clubs: {}, modLog: [], games: {}, nextGameId: 1, nextPublicUserId: 1 };
 const dirty = { users: new Set(), clubs: new Set(), games: new Set() };
 let flushTimer = null, modDirty = false;
 const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
@@ -364,6 +364,8 @@ function award(u) {
 }
 
 function migrate(u) {
+  if (!u.publicId) { u.publicId = db.nextPublicUserId++; dirty.users.add(u.id); }
+  else db.nextPublicUserId = Math.max(db.nextPublicUserId, Number(u.publicId) + 1);
   u.gear = { pickaxe: u.pickaxe ? 5 : 0, gloves: 0, amulet: 0, helmet: 0, lantern: 0, vest: 0, ...u.gear };
   delete u.pickaxe;
   const extra = {
@@ -1151,10 +1153,10 @@ const handlers = {
     send(u.id, { t: "replay", replay });
   },
   profile(u, msg) {
-    const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
+    const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
+    send(u.id, { t: "profile", p: { id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
