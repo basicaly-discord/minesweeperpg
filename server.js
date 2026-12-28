@@ -373,6 +373,7 @@ function migrate(u) {
     avatar: "shield", country: "", bio: "", friends: [],
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
     grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
+    privateProfile: false, hideOnline: false, hideStats: false, hideCountry: false, allowDMs: true, allowFriendRequests: true, blockedUsers: [],
   };
   for (const [k, v] of Object.entries(extra)) if (u[k] === undefined) u[k] = v;
   if (ADMIN_USERS.has(String(u.name || "").toLowerCase())) u.isAdmin = true;
@@ -1066,6 +1067,46 @@ const handlers = {
     if (msg.bio !== undefined) u.bio = clean(msg.bio, 80);
     touch(u); sendMe(u);
   },
+  accountPrefs(u, msg) {
+    for (const key of ["privateProfile","hideOnline","hideStats","hideCountry","allowDMs","allowFriendRequests"]) if (typeof msg[key] === "boolean") u[key] = msg[key];
+    touch(u); sendMe(u); toast(u.id, "Account settings saved.");
+  },
+  accountBlock(u, msg) {
+    const name = clean(msg.name, 16).toLowerCase();
+    const target = Object.values(db.users).find(p => p.name.toLowerCase() === name);
+    if (!target || target.id === u.id) return toast(u.id, "Player not found.");
+    u.blockedUsers = [...new Set([...(u.blockedUsers || []), target.id])];
+    u.friends = (u.friends || []).filter(id => id !== target.id);
+    touch(u); sendMe(u); toast(u.id, target.name + " blocked.");
+  },
+  accountUnblock(u, msg) {
+    u.blockedUsers = (u.blockedUsers || []).filter(id => id !== String(msg.id || ""));
+    touch(u); sendMe(u); toast(u.id, "Player unblocked.");
+  },
+  accountPassword(u, msg) {
+    const oldPass = String(msg.oldPass || "").slice(0,100), newPass = String(msg.newPass || "").slice(0,100);
+    const oldHash = Buffer.from(hashPass(oldPass, u.salt), "hex"), savedHash = Buffer.from(u.hash, "hex");
+    if (oldHash.length !== savedHash.length || !crypto.timingSafeEqual(oldHash, savedHash)) return toast(u.id, "Current password is incorrect.");
+    if (newPass.length < 8) return toast(u.id, "Use at least 8 characters for the new password.");
+    u.salt = crypto.randomBytes(16).toString("hex"); u.hash = hashPass(newPass, u.salt);
+    const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret);
+    touch(u); sendMe(u); toast(u.id, "Password changed. Other sessions have been signed out.");
+    const ws = sockets.get(u.id); if (ws) { ws._newToken = u.id + "." + secret; }
+  },
+  accountLogoutAll(u) {
+    const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); touch(u);
+    send(u.id, { t: "account_reauth", token: u.id + "." + secret });
+  },
+  accountDelete(u, msg) {
+    const pass = String(msg.pass || "").slice(0,100), got = Buffer.from(hashPass(pass, u.salt), "hex"), saved = Buffer.from(u.hash, "hex");
+    if (got.length !== saved.length || !crypto.timingSafeEqual(got, saved)) return toast(u.id, "Password is incorrect. Account was not deleted.");
+    const id = u.id;
+    for (const p of Object.values(db.users)) { p.friends = (p.friends || []).filter(x => x !== id); p.blockedUsers = (p.blockedUsers || []).filter(x => x !== id); }
+    for (const c of Object.values(db.clubs)) { c.members = c.members.filter(x => x !== id); if (c.owner === id) c.owner = c.members[0] || ""; if (!c.members.length) delete db.clubs[c.id]; }
+    db.users[id] && delete db.users[id]; games.delete(id); runs.delete(id); sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
+    for (const [key] of dmLog) if (key.split(":").includes(id)) dmLog.delete(key);
+    touchDB(); flush();
+  },
   equip(u, msg) {
     const { kind, id } = msg;
     if (kind === "theme") { if (Object.hasOwn(THEMES, id) && (!THEMES[id][10] || u.owned.includes(id) || u.isAdmin)) { u.theme = id; touch(u); sendMe(u); } return; }
@@ -1090,7 +1131,8 @@ const handlers = {
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: sockets.has(p.id) } });
+    if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && p.id !== u.id ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: rankName(p.elo), level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: sockets.has(p.id) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1193,6 +1235,7 @@ const handlers = {
   friendAdd(u, msg) {
     const target = db.users[msg.id];
     if (!target || target.id === u.id) return toast(u.id, "Player not found.");
+    if (u.allowFriendRequests === false || (target.blockedUsers || []).includes(u.id) || (u.blockedUsers || []).includes(target.id)) return toast(u.id, "Friend request unavailable.");
     u.friends = Array.from(new Set([...(u.friends || []), target.id]));
     touch(u); sendMe(u); toast(u.id, `Added ${target.name} to friends.`);
   },
@@ -1208,6 +1251,7 @@ const handlers = {
   dm(u, msg) {
     if (u.mutedUntil && u.mutedUntil > Date.now()) return toast(u.id, "You are muted.");
     const target = db.users[msg.toId]; if (!target) return toast(u.id, "Player not found.");
+    if (target.allowDMs === false || (target.blockedUsers || []).includes(u.id) || (u.blockedUsers || []).includes(target.id)) return toast(u.id, "You cannot message this player.");
     const text = clean(msg.text, 240); if (!text) return;
     const key = [u.id, target.id].sort().join(":");
     const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
