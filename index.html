@@ -625,6 +625,7 @@ button{min-height:28px}
 #game-status-live,.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @media(prefers-contrast:more){button,input,select,.sunk,.card{border-width:2px}a.who{text-decoration:underline}}
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,#winpop,#win-dim,footer{display:none!important}body{background:#fff;padding:0}.win{border:0;max-width:none}}
+ .run-tutorial{margin-top:8px;max-width:100%;line-height:1.5}.run-tutorial p{margin:6px 0}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -715,7 +716,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.17</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.18</span></footer>
   </div>
 </div>
 
@@ -901,7 +902,7 @@ let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, ad
 let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 let profileRequestId = null, profileRequestActive = false, profileRequestPushUrl = false;
-let replayReturnPath = "/play", profileReturnPath = "/play", keyboardCell = 0, reconnectTimer = null, reconnectAttempts = 0;
+let replayReturnPath = "/play", profileReturnPath = "/play", keyboardCell = 0, reconnectTimer = null, reconnectAttempts = 0, tutorialStep = 0;
 const chat = [];
 
 const GROUPS = {
@@ -1383,6 +1384,20 @@ function openReplay(r) {
  modal.hidden=false;
  if(frames.length)seek(0);else body.querySelector("#replay-progress").textContent="No moves were saved for this game.";
 }
+const RUN_TUTORIAL_STEPS = [
+  ["Reveal", "Click a covered square to reveal it. Your first square is safe."],
+  ["Read numbers", "A number tells you how many mines touch that square, including diagonals."],
+  ["Mark mines", "Right-click a square, hold it on touch, or press F to place or remove a flag."],
+  ["Chord and win", "When the flags around a number match it, click the number to open the remaining neighbours. Reveal every safe square to win."]
+];
+function renderRunTutorial(){
+  if(!game||game.kind!=="solo"||store.get("ms_tutorial_done")==="1"){const old=$("run-tutorial");if(old)old.remove();return;}
+  let box=$("run-tutorial");if(!box){box=document.createElement("section");box.id="run-tutorial";box.className="sunk run-tutorial";box.setAttribute("aria-live","polite");$("game").appendChild(box);}
+  const step=RUN_TUTORIAL_STEPS[tutorialStep];
+  box.innerHTML="<div class=\"row\" style=\"justify-content:space-between;margin:0\"><b>Quick tutorial · "+step[0]+"</b><small>Step "+(tutorialStep+1)+"/"+RUN_TUTORIAL_STEPS.length+"</small></div><p>"+step[1]+"</p><div class=\"row\" style=\"margin:0\"><button id=\"tutorial-next\" class=\"btn-go\">"+(tutorialStep===RUN_TUTORIAL_STEPS.length-1?"Finish":"Next tip")+"</button><button id=\"tutorial-skip\">Skip tutorial</button></div>";
+  box.querySelector("#tutorial-next").onclick=()=>{if(tutorialStep>=RUN_TUTORIAL_STEPS.length-1){store.set("ms_tutorial_done","1");box.remove();}else{tutorialStep++;renderRunTutorial();}};
+  box.querySelector("#tutorial-skip").onclick=()=>{store.set("ms_tutorial_done","1");box.remove();};
+}
 function drawGame(changed) {
   $("game").hidden = false; applyCosmetics();
   const key = `${game.kind}:${game.w}x${game.h}`, board = $("board");
@@ -1398,7 +1413,7 @@ function drawGame(changed) {
   }
   for(let i=0;i<cells.length;i++){const c=cells[i],open=c.classList.contains("open"),flagged=c.classList.contains("flag"),mine=c.classList.contains("mine")||c.classList.contains("boom"),n=Number(c.textContent)||0;c.setAttribute("role","gridcell");c.tabIndex=i===keyboardCell?0:-1;c.setAttribute("aria-label","Row "+(Math.floor(i/game.w)+1)+", column "+(i%game.w+1)+": "+(mine?"mine":flagged?"flagged":open?(n?n+" adjacent mines":"empty, safe"):"covered"));}
   board.setAttribute("aria-activedescendant","mine-cell-"+keyboardCell);
-  let live=$("game-status-live");if(!live){live=document.createElement("span");live.id="game-status-live";live.className="visually-hidden";live.setAttribute("aria-live","polite");$("game").appendChild(live);}live.textContent=game.mode+" game "+game.status+".";
+  let live=$("game-status-live");if(!live){live=document.createElement("span");live.id="game-status-live";live.className="visually-hidden";live.setAttribute("aria-live","polite");$("game").appendChild(live);}live.textContent=game.mode+" game "+game.status+". "+(game.cells?.length||0)+" revealed squares.";
   if (!changed) fitBoard();
   counter(); $("smiley").innerHTML = game.status === "won" ? ICONS.win : game.status === "lost" ? ICONS.lose : ICONS.smile; tick();
   const run = game.run;
@@ -1406,6 +1421,7 @@ function drawGame(changed) {
   $("info").innerHTML = run ? `${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
   for (const [i, type] of game.found || []) cells[i].classList.add("loot", `l-${type}`);
   drawDungeon(run);
+  renderRunTutorial();
 }
 const ROOM_ICONS = { cavern: "door", vault: "gold", den: "swords", camp: "heart", merchant: "cart", golem: "shield", clock: "clock", frost: "winter" };
 function drawDungeon(run) {
@@ -1515,7 +1531,7 @@ document.addEventListener("pointerup", () => { pfpDrag = null; });
 
 document.addEventListener("click", (e) => {
   const who = e.target.closest("a[data-who]"); if (who) { e.preventDefault(); e.stopPropagation(); requestPlayerProfile(who.dataset.who); return; }
-  const gameLink = e.target.closest("[data-game]"); if (gameLink) { const id=gameLink.dataset.game; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
+  const gameLink = e.target.closest("[data-game]"); if (gameLink) { const id=gameLink.dataset.game; replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
   else if (d.tab) openTab(d.tab);
