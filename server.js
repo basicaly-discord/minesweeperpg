@@ -608,7 +608,8 @@ function logMod(admin, action, targetName, detail) {
 function adminUsersList() {
   return Object.values(db.users).map((u) => ({
     id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin,
-    level: u.level, elo: u.elo, streak: u.streak, gold: u.gold, gems: u.gems, iron: u.iron, tokens: u.tokens,
+    level: u.level, elo: u.elo, peak: u.peak || u.elo, won: u.won || 0, played: u.played || 0, created: u.created || 0,
+    streak: u.streak, gold: u.gold, gems: u.gems, iron: u.iron, tokens: u.tokens,
     mutedUntil: u.mutedUntil || 0, bannedUntil: u.bannedUntil || 0, banReason: u.banReason || "",
     online: sockets.has(u.id),
   })).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
@@ -1209,9 +1210,24 @@ const handlers = {
     else if (act === "ban") { target.bannedUntil = Date.now() + 100 * 365 * 86400000; target.banReason = clean(msg.reason, 120) || "Banned by admin"; logMod(u, "BAN", target.name, target.banReason); const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "banned", reason: target.banReason })); ws.close(4003, "Banned"); } }
     else if (act === "unban") { target.bannedUntil = 0; target.banReason = ""; logMod(u, "UNBAN", target.name, ""); }
     else if (act === "kick") { logMod(u, "KICK", target.name, ""); const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "toast", text: `Kicked by ${u.name}.` })); ws.close(4002, "Kicked"); } }
-    else if (act === "toggle_admin") { target.isAdmin = !target.isAdmin; logMod(u, "ADMIN_ROLE", target.name, target.isAdmin ? "Promoted" : "Demoted"); if (sockets.has(target.id)) { sendMe(target); sendAdminState(target); } }
+    else if (act === "toggle_admin") {
+      if (target.id === u.id) return toast(u.id, "You cannot change your own admin role.");
+      if (ADMIN_USERS.has(target.name.toLowerCase())) return toast(u.id, "Configured administrators cannot be changed here.");
+      target.isAdmin = !target.isAdmin; logMod(u, "ADMIN_ROLE", target.name, target.isAdmin ? "Promoted" : "Demoted");
+      if (sockets.has(target.id)) { sendMe(target); sendAdminState(target); }
+    }
     else if (act === "reset_streak") { target.streak = 0; logMod(u, "RESET_STREAK", target.name, ""); }
-    else if (act === "reset_elo") { target.elo = 1000; target.peak = 1000; logMod(u, "RESET_ELO", target.name, "1000"); }
+    else if (act === "reset_elo") { target.elo = 1000; target.peak = Math.max(target.peak || 1000, 1000); logMod(u, "RESET_ELO", target.name, "Current ELO set to 1000; peak retained"); }
+    else if (act === "adjust_elo") {
+      const delta = int(msg.eloDelta, -1000, 1000);
+      if (!delta) return toast(u.id, "Enter an ELO adjustment between -1000 and 1000.");
+      const before = target.elo; target.elo = Math.max(0, Math.min(3000, target.elo + delta)); target.peak = Math.max(target.peak || 0, target.elo);
+      logMod(u, "ADJUST_ELO", target.name, `${before} -> ${target.elo} (${target.elo - before >= 0 ? "+" : ""}${target.elo - before})`);
+    }
+    else if (act === "force_logout") {
+      target.tokenHash = ""; logMod(u, "REVOKE_SESSION", target.name, "Persistent login token revoked");
+      const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "logout" })); ws.uid = null; sockets.delete(target.id); ws.close(4001, "Session revoked"); }
+    }
     else if (act === "grant_all_trophies") { target.trophies = TROPHIES.map((t) => t.id); target.ach = ACH.map((a) => a.id); logMod(u, "GRANT_AWARDS", target.name, "All trophies & achievements"); }
     touch(target); if (sockets.has(target.id)) sendMe(target); sendAdminState(u); toast(u.id, `Applied ${act} to ${target.name}.`);
   },
@@ -1247,7 +1263,14 @@ function move(u, type, msg) { const g = games.get(u.id); if (g && Number.isInteg
 
 /* ---------------- auth and server ---------------- */
 const attempts = new Map();
-function limited(ip) { const now = Date.now(); let a = attempts.get(ip); if (!a || a.reset < now) attempts.set(ip, (a = { n: 0, reset: now + 600000 })); return ++a.n > 30; }
+function limited(ip) {
+  const now = Date.now();
+  let a = attempts.get(ip);
+  if (!a || a.reset < now) attempts.set(ip, (a = { n: 0, reset: now + 600000 }));
+  a.n++;
+  if (attempts.size > 5000) for (const [key, value] of attempts) if (value.reset < now) attempts.delete(key);
+  return a.n > 30;
+}
 
 function authenticate(ws, msg, ip) {
   let u, token = String(msg.token || "");
@@ -1288,6 +1311,11 @@ function authenticate(ws, msg, ip) {
 }
 
 const server = http.createServer((req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   if (req.url === "/health") return res.end("ok");
   if (req.url === "/manifest.json") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
@@ -1300,19 +1328,32 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, maxPayload: 256 * 1024 });
 wss.on("connection", (ws, req) => {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (origin) {
+    let originHost = "";
+    try { originHost = new URL(origin).host; } catch {}
+    if (!host || originHost !== host) { ws.close(1008, "Origin not allowed"); return; }
+  }
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim();
-  let tokens = 160, last = Date.now();
+  let tokens = 160, last = Date.now(), badMessages = 0;
   ws.alive = true; ws.on("pong", () => (ws.alive = true)); ws.on("error", () => {});
   ws.on("message", (raw) => {
-    const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now; if (--tokens < 0) return;
+    const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now;
+    if (--tokens < 0) { if (tokens < -40) ws.close(1008, "Rate limit exceeded"); return; }
     try {
       const msg = JSON.parse(raw);
+      if (!msg || typeof msg !== "object" || Array.isArray(msg) || typeof msg.t !== "string") {
+        if (++badMessages >= 5) ws.close(1008, "Invalid messages"); return;
+      }
       if (["register", "login", "resume"].includes(msg.t)) return authenticate(ws, msg, ip);
       const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
       handlers[msg.t](u, msg);
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      if (++badMessages >= 5) ws.close(1008, "Invalid messages");
+    }
   });
   ws.on("close", () => {
     const uid = ws.uid; if (!uid || sockets.get(uid) !== ws) return;
