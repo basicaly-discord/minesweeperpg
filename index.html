@@ -1,1263 +1,1635 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#3a6ea5">
+<link rel="manifest" href="/manifest.json">
 <title>BV Forge</title>
 <style>
-:root{
-  --bg:#c0c0c0;
-  --win:#d4d0c8;
-  --face:#e6e2da;
-  --hi:#ffffff;
-  --lo:#808080;
-  --ink:#000000;
-  --field:#ffffff;
-  --bar:#0a246a;
-  --accent:#0a246a;
-  --cell:28px;
-}
-*{box-sizing:border-box}
-body{
-  font:13px/1.35 Tahoma,"MS Sans Serif",Arial,sans-serif;
-  background:var(--bg);
-  color:#000000;
-  margin:0;
-  padding:10px;
-  min-height:100vh;
-  background-image:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,0) 45%,rgba(0,0,0,.38));
-}
-.win{
-  max-width:1360px;
-  margin:0 auto 10px;
-  background:var(--win);
-  border:2px solid;
-  border-color:var(--hi) #404040 #404040 var(--hi);
-  color:#000000;
-}
-.title{
-  background:linear-gradient(90deg,#06164a,#1c4a8c 55%,#5a93c9);
-  color:#ffffff;
-  font-weight:700;
-  padding:5px 8px;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:8px;
-  flex-wrap:wrap;
-}
-.title-left{display:flex;align-items:center;gap:6px}
-.body{padding:10px;color:#000000}
-button,input,select{font:inherit;color:#000000}
+  :root {
+    --bg: #3a6ea5; --panel: #ece9d8; --face: #c0c0c0;
+    --hi: #fff; --lo: #808080; --ink: #111; --field: #fff;
+    --head1: #0a246a; --head2: #3a6ea5;
+    --num1: #0000ff; --num2: #008000; --num3: #ff0000; --num4: #000080;
+    --num5: #800000; --num6: #008080; --num7: #000000; --num8: #808080;
+    --num-font: "Courier New", monospace;
+    --cell-radius: 0px; --cell-gap: 0px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font: 13px/1.35 Tahoma, Verdana, Arial, sans-serif; color: var(--ink);
+    background: var(--bg); min-height: 100vh; padding: 12px;
+  }
+  .hidden { display: none !important; }
+  .app { max-width: 1120px; margin: 0 auto; }
 
-button{
-  background:var(--face);
-  border:2px solid;
-  border-color:var(--hi) var(--lo) var(--lo) var(--hi);
-  padding:4px 9px;
-  cursor:pointer;
-  display:inline-flex;
-  align-items:center;
-  gap:5px;
-  border-radius:0;
-}
-@media(hover:hover){button:hover:not(:disabled):not(.on):not(.btn-go){background:#f2efe9}button.on:hover,button.btn-go:hover:not(:disabled){filter:brightness(1.12)}}
-button:active:not(:disabled),button.on{
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-  background:#dcd7ce;
-  font-weight:700;
-}
-button:disabled{opacity:.65;cursor:default}
+  .win {
+    background: var(--panel); border: 2px solid var(--lo);
+    box-shadow: inset 1px 1px 0 var(--hi), 3px 3px 0 rgba(0,0,0,.22);
+    margin-bottom: 10px;
+  }
+  .titlebar {
+    background: linear-gradient(90deg, var(--head1), var(--head2)); color: #fff;
+    font-weight: bold; padding: 4px 8px; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; font-size: 13px; letter-spacing: 0.2px;
+  }
+  .winbody { padding: 10px; }
+  .sub { font-size: 11px; opacity: .8; font-weight: normal; }
 
-button.btn-go,button.on,.packet button.on,.packet button.btn-go{background:#1b4f8c;color:#ffffff}
-button.btn-danger{color:#a61c1c}
-button.btn-warn{background:#fff3cd;color:#5c3c00}
-button.btn-info{background:#e3eef8;color:#0a246a}
+  button, input, select, textarea {
+    font: inherit; color: var(--ink);
+    border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+    background: var(--face); padding: 4px 10px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.05); }
+  button:active:not(:disabled) { border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.btn-go { background: #2c6e3b; color: #fff; border-color: #5ca86c #163d1f #163d1f #5ca86c; font-weight: bold; }
+  button.btn-danger { background: #962828; color: #fff; border-color: #d05858 #581212 #581212 #d05858; font-weight: bold; }
+  button.btn-admin { background: #5b287a; color: #fff; border-color: #a45ed4 #2f1042 #2f1042 #a45ed4; font-weight: bold; }
+  input, select, textarea {
+    background: var(--field); cursor: text;
+    border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+  }
+  select { cursor: pointer; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
-input,select{
-  background:#ffffff;
-  color:#000000;
-  border:2px solid;
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-  padding:3px 6px;
-  border-radius:0;
-}
-input[type=number]{width:68px}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.sunk{
-  background:#ffffff;
-  color:#000000;
-  border:2px solid;
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-  padding:8px;
-  margin-bottom:8px;
-}
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: -2px; position: relative; z-index: 2; }
+  .tabs button {
+    border-bottom: none; padding: 6px 12px; font-weight: bold; font-size: 12px;
+    background: var(--face); opacity: .88;
+  }
+  .tabs button.on { background: var(--panel); opacity: 1; padding-bottom: 8px; }
+  .tabs button.admin-tab { background: #5b287a; color: #fff; }
 
-.layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;align-items:start}
-@media(max-width:860px){.layout{grid-template-columns:1fr}}
-.sidebar{display:flex;flex-direction:column;gap:8px}
-.packet{
-  background:var(--win);
-  color:#000000;
-  border:2px solid;
-  border-color:var(--hi) var(--lo) var(--lo) var(--hi);
-  padding:6px;
-}
-.packet-title{
-  font-size:11px;
-  font-weight:700;
-  text-transform:uppercase;
-  color:#000000;
-  padding:2px 4px;
-  margin:0 0 4px;
-  background:#c8c4bc;
-}
+  /* Custom Player Name Fonts */
+  .name-default { font-family: inherit; }
+  .name-serif { font-family: Georgia, "Times New Roman", serif; letter-spacing: .2px; }
+  .name-mono { font-family: "Courier New", monospace; font-weight: bold; }
+  .name-slab { font-family: Rockwell, "Courier Bold", Georgia, serif; font-weight: 900; letter-spacing: .4px; }
+  .name-condensed { font-family: "Arial Narrow", Impact, sans-serif; letter-spacing: .6px; text-transform: uppercase; font-size: .95em; }
+  .name-smallcaps { font-variant: small-caps; letter-spacing: .7px; font-weight: bold; }
+  .name-neon { color: #1ed760 !important; text-shadow: 0 0 6px rgba(30,215,96,.7), 0 0 2px #000; font-weight: bold; letter-spacing: .3px; }
+  .name-gothic { font-family: "Old English Text MT", "Times New Roman", serif; font-weight: bold; letter-spacing: .4px; }
+  .name-script { font-family: "Brush Script MT", "Lucida Handwriting", cursive; font-size: 1.15em; }
+  .admin-badge {
+    display: inline-block; font-size: 9px; font-weight: bold; padding: 1px 4px;
+    background: #5b287a; color: #fff; border: 1px solid #d79eff; letter-spacing: .4px; vertical-align: middle; margin-left: 3px;
+  }
+  .guest-badge {
+    display: inline-block; font-size: 9px; font-weight: bold; padding: 1px 4px;
+    background: #666; color: #fff; border: 1px solid #999; letter-spacing: .4px; vertical-align: middle; margin-left: 3px;
+  }
 
-.packet button{
-  width:100%;
-  justify-content:flex-start;
-  margin-bottom:2px;
-  padding:4px 6px;
-  background:var(--face);
-  color:#000000;
-}
-.packet button .ico{margin-right:2px}
-.packet button:last-child{margin-bottom:0}
-.content{min-width:0}
+  /* Avatar SVG icon box */
+  .av { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--lo); background: var(--field); flex-shrink: 0; vertical-align: middle; }
+  .av.lg { width: 42px; height: 42px; border-width: 2px; }
+  .av svg { width: 78%; height: 78%; display: block; }
+  .ctry { font-size: 10px; font-weight: bold; padding: 1px 4px; background: rgba(0,0,0,.1); border: 1px solid var(--lo); color: var(--ink); font-family: "Courier New", monospace; }
 
-table{
-  width:100%;
-  border-collapse:collapse;
-  background:#ffffff;
-  color:#000000;
-  border:2px solid;
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-}
-td,th{border:1px solid #9e9e9e;padding:5px 7px;text-align:left;vertical-align:middle;color:#000000}
-th{background:#d4d0c8;font-weight:700;color:#000000}
-.scroll{overflow:auto;text-align:center}
+  /* Header Bar */
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .stat-pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+    background: var(--field); border: 1px solid var(--lo); font-size: 12px; font-weight: bold;
+  }
+  .xpbar { width: 100px; height: 8px; background: #222; border: 1px solid var(--lo); overflow: hidden; display: inline-block; vertical-align: middle; }
+  .xpbar i { display: block; height: 100%; background: #3b9c52; }
 
-#game{
-  display:inline-block;
-  background:var(--win);
-  color:#000000;
-  border:3px solid;
-  border-color:var(--hi) var(--lo) var(--lo) var(--hi);
-  padding:8px;
-  text-align:left;
-}
-#head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.led{
-  font:700 22px/1 "Courier New",monospace;
-  background:#000000;
-  color:#ff2222;
-  padding:4px 7px;
-  min-width:64px;
-  text-align:right;
-  border:2px solid;
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-}
-#smiley{padding:3px 7px;line-height:0}
-#board,.tut-board{
-  display:grid;
-  border:3px solid;
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-  user-select:none;
-  -webkit-user-select:none;
-  -webkit-touch-callout:none;
-  touch-action:manipulation;
-  width:max-content;
-  margin:auto;
-  background:#bdbdbd;
-  cursor:pointer;
-}
-.cell{
-  width:var(--cell);
-  height:var(--cell);
-  background:#c4c0b8 center/70% no-repeat;
-  border:2px solid;
-  border-color:#ffffff #707070 #707070 #ffffff;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-weight:700;
-  font-size:calc(var(--cell)*.62);
-  line-height:1;
-  color:#000000;
-}
-.cell.open,.cell.down{border:1px solid #808080;background:#eceae4;box-shadow:inset 1px 1px 2px rgba(0,0,0,.18)}
-.cell.boom{background-color:#f66}
-.cell.wait{filter:brightness(.92)}
-.cell.defuse-hover{outline:2px solid #b26a00;z-index:2}
-#board.defuse-cursor{cursor:crosshair}
+  /* Cards & Grids */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+  .card {
+    background: var(--field); border: 1px solid var(--lo); padding: 8px;
+    box-shadow: inset 1px 1px 0 rgba(255,255,255,.35);
+  }
+  .card h4 { margin: 0 0 4px; font-size: 13px; }
+  .muted { opacity: .75; font-size: 11px; }
+  .sunken {
+    border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+    background: var(--field); padding: 6px;
+  }
 
-#board.bs-flat .cell{border:1px solid #8a8a8a;background:#c8c4bc}
-#board.bs-flat .cell.open,#board.bs-flat .cell.down{background:#f3f1ec;border-color:#9e9e9e;box-shadow:inset 1px 1px 2px rgba(0,0,0,.2)}
-#board.bs-checker .cell:nth-child(odd){background:#b8b4ac}
-#board.bs-checker .cell.open,#board.bs-checker .cell.down{background:#f1efe9;border-color:#808080;box-shadow:inset 1px 1px 2px rgba(0,0,0,.2)}
-#board.bs-checker .cell.open:nth-child(odd){background:#e5e2da}
-#board.bs-rounded{gap:2px;padding:4px}
-#board.bs-rounded .cell{border-radius:6px}
-#board.bs-rounded .cell.open,#board.bs-rounded .cell.down{background:#f1efe9;border-color:#808080;box-shadow:inset 1px 1px 2px rgba(0,0,0,.2)}
-#board.bs-slate .cell{background:#94a3b8;border-color:#cbd5e1 #475569 #475569 #cbd5e1;color:#000000}
-#board.bs-slate .cell.open,#board.bs-slate .cell.down{background:#e2e8f0;border-color:#64748b;box-shadow:inset 1px 1px 2px rgba(0,0,0,.22)}
-#board.bs-blueprint{background:#1d4ed8}
-#board.bs-blueprint .cell{background:#2563eb;border-color:#93c5fd #1e3a8a #1e3a8a #93c5fd;color:#ffffff}
-#board.bs-blueprint .cell.open,#board.bs-blueprint .cell.down{background:#0f172a;border-color:#3b82f6;box-shadow:inset 1px 1px 3px rgba(0,0,0,.45)}
-#board .cell.open,#board .cell.down,.tut-board .cell.open{
-  border:1px solid #8a8a8a;
-  background-color:#f2f0ea;
-  background-image:none;
-  box-shadow:inset 1px 1px 2px rgba(0,0,0,.22);
-}
-#board .cell.flag,.tut-board .cell.flag{
-  background-color:#c4c0b8 !important;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9 2v8L3 6z' fill='%23d00'/%3E%3Cpath d='M9 2h1v10h2v1h2v2H4v-2h2v-1h3z' fill='%23111'/%3E%3C/svg%3E") !important;
-  background-position:center !important;
-  background-size:70% !important;
-  background-repeat:no-repeat !important;
-}
-#board .cell.mine,.tut-board .cell.mine{
-  background-color:#d8d5ce !important;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1v14M1 8h14M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='4.6' fill='%23000'/%3E%3Crect x='5.5' y='5.5' width='1.8' height='1.8' fill='%23fff'/%3E%3C/svg%3E") !important;
-  background-position:center !important;
-  background-size:72% !important;
-  background-repeat:no-repeat !important;
-}
-#board .cell.boom,.tut-board .cell.boom{
-  background-color:#ff4d4d !important;
-  border-color:#990000 !important;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1v14M1 8h14M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='4.6' fill='%23000'/%3E%3Crect x='5.5' y='5.5' width='1.8' height='1.8' fill='%23fff'/%3E%3C/svg%3E") !important;
-  background-position:center !important;
-  background-size:72% !important;
-  background-repeat:no-repeat !important;
-}
-#board.nf-courier .cell{font-family:"Courier New",monospace}
-#board.nf-sans .cell{font-family:Arial,Helvetica,sans-serif;font-weight:900}
-#board.nf-serif .cell{font-family:Georgia,"Times New Roman",serif}
-#board.nf-condensed .cell{font-family:"Arial Narrow",Impact,sans-serif;letter-spacing:-.5px}
-#board.nf-terminal .cell{font-family:Consolas,"Lucida Console",monospace}
-#board.nf-rounded .cell{font-family:Trebuchet MS,Verdana,sans-serif}
+  /* Board */
+  .board-wrap { overflow: auto; max-width: 100%; padding: 8px; text-align: center; background: var(--face); border: 3px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+  .hud {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--face); border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+    padding: 4px 8px; margin-bottom: 6px;
+  }
+  .led {
+    font: bold 20px/1 "Courier New", monospace; background: #141414; color: #ff3030;
+    padding: 3px 6px; border: 1px solid var(--lo); min-width: 58px; text-align: right; letter-spacing: 1px;
+  }
+  #board {
+    display: inline-grid; gap: var(--cell-gap); user-select: none; -webkit-user-select: none;
+    background: var(--lo); padding: 2px; border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+    touch-action: manipulation;
+  }
+  .cell {
+    width: var(--cell, 26px); height: var(--cell, 26px); display: flex; align-items: center; justify-content: center;
+    font: bold calc(var(--cell, 26px) * 0.62)/1 var(--num-font);
+    background: var(--face); border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+    border-radius: var(--cell-radius); cursor: pointer; position: relative;
+  }
+  .cell.open {
+    border: 1px solid rgba(128,128,128,.35); background: var(--field); cursor: default;
+  }
+  .cell.flag::before { content: ""; width: 42%; height: 42%; background: #c02020; clip-path: polygon(0 0, 100% 30%, 0 65%, 0 100%, 15% 100%, 15% 0); }
+  .cell.mine::before { content: ""; width: 52%; height: 52%; background: #111; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  .cell.boom { background: #c82828 !important; }
+  .cell.boom::before { background: #111; }
+  .cell.defuse-target:hover:not(.open) { outline: 2px dashed #e68a00; z-index: 3; background: #ffe5b4 !important; }
+  .cell.n1 { color: var(--num1); } .cell.n2 { color: var(--num2); } .cell.n3 { color: var(--num3); } .cell.n4 { color: var(--num4); }
+  .cell.n5 { color: var(--num5); } .cell.n6 { color: var(--num6); } .cell.n7 { color: var(--num7); } .cell.n8 { color: var(--num8); }
 
-.nc-classic .n1,.n1{color:#0000ff}.nc-classic .n2,.n2{color:#008000}.nc-classic .n3,.n3{color:#ff0000}.nc-classic .n4,.n4{color:#000080}.nc-classic .n5,.n5{color:#800000}.nc-classic .n6,.n6{color:#008080}.nc-classic .n7,.n7{color:#000000}.nc-classic .n8,.n8{color:#555555}
-.nc-contrast .n1{color:#0033cc}.nc-contrast .n2{color:#006600}.nc-contrast .n3{color:#cc0000}.nc-contrast .n4{color:#660099}.nc-contrast .n5{color:#b34700}.nc-contrast .n6{color:#006677}.nc-contrast .n7{color:#000000}.nc-contrast .n8{color:#333333}
-.nc-muted .n1{color:#4b6b84}.nc-muted .n2{color:#4f735a}.nc-muted .n3{color:#945252}.nc-muted .n4{color:#5e5478}.nc-muted .n5{color:#856347}.nc-muted .n6{color:#467070}.nc-muted .n7{color:#2d3748}.nc-muted .n8{color:#666666}
-.nc-ocean .n1{color:#0077b6}.nc-ocean .n2{color:#0096c7}.nc-ocean .n3{color:#023e8a}.nc-ocean .n4{color:#1d3557}.nc-ocean .n5{color:#005f73}.nc-ocean .n6{color:#0a9396}.nc-ocean .n7{color:#001219}.nc-ocean .n8{color:#4a5568}
-.nc-mono .n1,.nc-mono .n2,.nc-mono .n3,.nc-mono .n4,.nc-mono .n5,.nc-mono .n6,.nc-mono .n7,.nc-mono .n8{color:#000000}
-.nc-warm .n1{color:#9a3412}.nc-warm .n2{color:#65a30d}.nc-warm .n3{color:#b91c1c}.nc-warm .n4{color:#7c2d12}.nc-warm .n5{color:#991b1b}.nc-warm .n6{color:#b45309}.nc-warm .n7{color:#292524}.nc-warm .n8{color:#57534e}
+  /* Board Styles */
+  .bs-flat .cell { border: 1px solid rgba(0,0,0,.22); box-shadow: none; }
+  .bs-flat .cell.open { border: 1px solid rgba(0,0,0,.1); }
+  .bs-checker .cell:nth-child(odd) { filter: brightness(0.95); }
+  .bs-checker .cell.open:nth-child(odd) { filter: brightness(0.97); }
+  .bs-rounded { --cell-radius: 4px; --cell-gap: 2px; background: transparent !important; }
+  .bs-rounded .cell { border-width: 1px; box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .bs-slate .cell { border: 2px solid; border-color: rgba(255,255,255,.35) rgba(0,0,0,.45) rgba(0,0,0,.45) rgba(255,255,255,.35); }
+  .bs-blueprint .cell.open { background-image: linear-gradient(rgba(30,90,180,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(30,90,180,.08) 1px, transparent 1px); background-size: 6px 6px; }
 
-.tf-default{font-family:inherit}
-.tf-serif{font-family:Georgia,"Times New Roman",serif;font-weight:700}
-.tf-mono{font-family:"Courier New",monospace;font-weight:700}
-.tf-slab{font-family:Rockwell,"Courier New",Georgia,serif;font-weight:700}
-.tf-condensed{font-family:"Arial Narrow",Impact,sans-serif;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:.95em}
-.tf-smallcaps{font-variant:small-caps;font-weight:700;letter-spacing:.06em}
-.tf-neon{font-family:Consolas,monospace;font-weight:700;color:#000000;background:#7dd3fc;padding:0 4px;border:1px solid #0284c7}
-.tf-gothic{font-family:Palatino,"Book Antiqua",Georgia,serif;font-weight:800;text-decoration:underline}
-.tf-script{font-family:"Brush Script MT","Segoe Script",Georgia,serif;font-style:italic;font-weight:700;font-size:1.12em}
+  /* Dungeon Bar */
+  .dungeon-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; padding: 6px; background: var(--field); border: 1px solid var(--lo); }
+  .skill-btn.active { background: #e68a00; color: #fff; font-weight: bold; }
+  .mod-tag { padding: 2px 6px; font-size: 11px; font-weight: bold; background: #262626; color: #ffd479; border: 1px solid #997a00; }
 
-.pchip{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
-.pfp{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid #666;background:#fff;color:#000;flex-shrink:0;overflow:hidden}
-.pfp.lg{width:44px;height:44px}
-.flag-badge{display:inline-block;font:700 9px/1 sans-serif;padding:1px 3px;border:1px solid #666;background:#eee;color:#000}
-.guest-tag{display:inline-block;font:700 9px/1 sans-serif;padding:1px 4px;border:1px solid #555;background:#e6e2da;color:#222;letter-spacing:.03em}
-.flag-svg{width:18px;height:12px;border:1px solid #444;display:inline-block;vertical-align:middle;flex-shrink:0}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e7d32;vertical-align:middle}
-.dot.off{background:#888}
-.ico{width:14px;height:14px;vertical-align:middle;display:inline-block;flex-shrink:0}
-.admin-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 4px;background:#a61c1c;color:#fff;border:1px solid #500;letter-spacing:.03em}
-.mod-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 5px;background:#1b4f8c;color:#fff;border:1px solid #06164a;margin-left:4px}
+  /* Progress / Duel Bar */
+  .duel-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+  .pbar { flex: 1; min-width: 160px; background: var(--field); border: 1px solid var(--lo); padding: 4px 6px; }
+  .pbar-track { height: 8px; background: #222; margin-top: 3px; }
+  .pbar-fill { height: 100%; background: #2c6e3b; }
 
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:8px}
-.card{
-  background:#ffffff;
-  color:#000000;
-  border:2px solid;
-  border-color:var(--lo) var(--hi) var(--hi) var(--lo);
-  padding:8px;
-  text-align:left;
-}
-.card.done{border-color:#b26a00;background:#fff9db;color:#000000}
-.card.locked{opacity:.85;color:#000000}
-.tier-bronze{border-left:4px solid #b45309}.tier-silver{border-left:4px solid #64748b}.tier-gold{border-left:4px solid #d97706}.tier-platinum{border-left:4px solid #2563eb}
-.badge-pill{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border:1px solid #666;background:#e6e2da;color:#000000;margin-top:4px}
-.swatch{display:flex;height:14px;margin:4px 0;border:1px solid #444}.swatch i{flex:1}
-.grid-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin:4px 0}
-.pick-btn{padding:5px;justify-content:center;flex-direction:column;gap:2px}
-.pick-btn.on{outline:2px solid #0a246a}
-a.who{color:#000000;text-decoration:none;cursor:pointer}
-a.who:hover{text-decoration:underline;color:#0a246a}
-.bar{height:8px;background:#ccc;border:1px solid #666;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:#0a246a}
-#chatlog{max-height:140px;min-height:30px;overflow:auto;background:#ffffff;color:#000000;text-align:left;padding:0}
-#chatlog>div{padding:4px 6px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#000000}
-.banner{background:#fff3cd;color:#000000;border:2px solid #b26a00;padding:6px 8px;margin-bottom:8px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  /* Trophy & Achievement Badges */
+  .trophy { display: flex; gap: 8px; align-items: center; padding: 6px; border: 1px solid var(--lo); background: var(--field); }
+  .trophy.locked { opacity: .5; filter: grayscale(1); }
+  .t-medal { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 11px; border: 2px solid rgba(0,0,0,.3); flex-shrink: 0; }
+  .t-bronze { background: #b87333; color: #fff; }
+  .t-silver { background: #c0c0c0; color: #111; }
+  .t-gold { background: #e6b800; color: #111; }
+  .t-platinum { background: #4fa3d1; color: #fff; box-shadow: 0 0 6px rgba(79,163,209,.6); }
 
-#winpop{position:fixed;right:14px;top:64px;width:280px;background:var(--win);color:#000000;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi);z-index:25}
-#winpop .wp-body{padding:8px;background:var(--win);color:#000000}
-.wp-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0}
-.wp-stat{border:1px solid #808080;background:#ffffff;color:#000000;padding:4px 6px}
-.wp-stat small{display:block;font-size:10px;color:#333333;text-transform:uppercase}
-.wp-stat b{font-size:13px;color:#000000}
+  /* Modals & Toasts */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex;
+    align-items: center; justify-content: center; z-index: 50; padding: 12px;
+  }
+  .modal { max-width: 560px; width: 100%; max-height: 90vh; overflow: auto; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .stat-box { background: var(--field); border: 1px solid var(--lo); padding: 6px; text-align: center; }
+  .stat-box b { display: block; font-size: 16px; }
+  #toasts { position: fixed; bottom: 14px; right: 14px; z-index: 80; display: flex; flex-direction: column; gap: 6px; max-width: 340px; }
+  .toast {
+    background: #1d1f24; color: #fff; padding: 8px 12px; border: 2px solid #808080;
+    font-size: 12px; box-shadow: 2px 2px 0 rgba(0,0,0,.4);
+  }
+  .banner {
+    background: #5b287a; color: #fff; padding: 8px 12px; border: 2px solid #d79eff;
+    margin-bottom: 10px; font-weight: bold; display: flex; justify-content: space-between; align-items: center;
+  }
 
-#toasts{position:fixed;right:14px;bottom:14px;max-width:320px;z-index:20}
-#toasts div{background:#000000;color:#ffffff;border:2px solid #ffffff;padding:6px 10px;margin-top:6px}
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--field); }
+  th, td { border: 1px solid var(--lo); padding: 4px 6px; text-align: left; }
+  th { background: var(--face); font-weight: bold; }
+  .chat-log { height: 210px; overflow-y: auto; background: var(--field); border: 2px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); padding: 6px; margin-bottom: 6px; font-size: 12px; }
+  .chat-line { margin-bottom: 3px; word-break: break-word; }
+  .chat-line.admin { background: rgba(91,40,122,.12); padding: 2px 4px; border-left: 3px solid #5b287a; }
+  .flag-toggle.on { background: #c02020; color: #fff; }
+  .style-preview { display: grid; grid-template-columns: repeat(4, 18px); gap: 1px; margin: 4px 0; }
+  .style-preview span { width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font: bold 11px/1 var(--num-font); border: 1px solid var(--lo); background: var(--field); }
 
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:10px}
-.modal{width:100%;max-width:430px;background:var(--win);color:#000000;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi)}
-.modal-body{padding:10px;color:#000000}
-.subnav{gap:4px}
-.hint{font-size:12px;opacity:.8}
-.help{position:relative}
-.help ul{margin:6px 0 0;padding-left:18px}
-.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:6px}
-.help-box{border:1px solid #999;padding:6px 8px;background:#f8f7f4}
-.tut-step{border-left:4px solid #0a246a;padding:6px 10px;background:#f4f6fa;margin-bottom:8px}
-#chat-toggle{width:100%;justify-content:space-between}
-#chat-body{margin-top:8px}
-@media(max-width:860px){
-  .layout{gap:8px}
-  .sidebar{flex-direction:row;flex-wrap:wrap;gap:6px}
-  .packet{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
-  .packet-title{display:none}
-  .sidebar .packet button{width:auto;margin:0;min-height:34px}
-}
-.win{background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(0,0,0,.07))}
-button{transition:transform .08s,filter .12s,box-shadow .12s;touch-action:manipulation}
-@media(hover:hover){button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 2px 3px rgba(0,0,0,.25)}}
-button:active:not(:disabled){transform:translateY(1px) scale(.97);box-shadow:none}
-@media(prefers-reduced-motion:reduce){button{transition:none}button:hover,button:active{transform:none!important}}
-.when{font-size:10px;opacity:.65;margin-right:4px;white-space:nowrap}
-#chatlog>div{justify-content:flex-start}
-#chatlog>div>span{min-width:0;overflow-wrap:anywhere;flex:1}
-#dmlog{color:#000000}
-.me-card{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px}
-#game{padding:6px}
-body.night{background-image:linear-gradient(160deg,rgba(255,255,255,.07),rgba(0,0,0,.4))}
-body.night .win{background-image:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.14))}
-body.night,body.night .win,body.night .body,body.night button,body.night input,body.night select,body.night .packet,body.night .packet-title,body.night #game,body.night #winpop,body.night #winpop .wp-body,body.night .modal{color:var(--ink)}
-body.night button,body.night .packet button{background:var(--face)}
-body.night button:active:not(:disabled){background:var(--win)}
-body.night button.on,body.night .packet button.on,body.night button.btn-go,body.night .packet button.btn-go{background:#1b4f8c;color:#fff}
-body.night button.btn-danger{color:#ff9a91}
-body.night .packet-title,body.night th{background:var(--face);color:var(--ink)}
-body.night input,body.night select,body.night .sunk,body.night table,body.night td,body.night .card,body.night .wp-stat,body.night .wp-stat b,body.night .wp-stat small,body.night #chatlog,body.night #chatlog>div,body.night #dmlog,body.night .help-box,body.night .tut-step{background:var(--field);color:var(--ink)}
-body.night #head.sunk{background:var(--win)}
-body.night .card.done{background:var(--face)}
-body.night .badge-pill,body.night .guest-tag{background:var(--face);color:var(--ink)}
-body.night a.who,body.night a.who:hover{color:var(--ink)}
-body.night #chatlog>div{border-color:var(--face)}
-.amt{white-space:nowrap;display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
-.wp-stat small .ico{width:12px;height:12px;margin-right:3px}
-#info .amt,#toasts .amt{margin:0 1px}
-.cell.loot{position:relative}
-.cell.loot::after{content:"";position:absolute;right:0;bottom:0;width:48%;height:48%;background:center/contain no-repeat}
-.cell.loot:empty::after{inset:12%;width:auto;height:auto}
-.cell.l-chest::after,.key.l-chest{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M1%207c0-6%2014-6%2014%200v7H1z%27%20fill%3D%27%23a0621f%27%20stroke%3D%27%233d2200%27/%3E%3Cpath%20d%3D%27M1%207h14%27%20stroke%3D%27%233d2200%27/%3E%3Crect%20x%3D%276.5%27%20y%3D%276%27%20width%3D%273%27%20height%3D%274%27%20fill%3D%27%23f2c230%27%20stroke%3D%27%233d2200%27/%3E%3C/svg%3E")}
-.cell.l-potion::after,.key.l-potion{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M6%201h4v4l3%205c1%203-1%205-5%205s-6-2-5-5l3-5z%27%20fill%3D%27%23e53935%27%20stroke%3D%27%235c0000%27/%3E%3Cpath%20d%3D%27M6%202h4%27%20stroke%3D%27%23fff%27/%3E%3C/svg%3E")}
-.cell.l-gem::after,.key.l-gem{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M4%202h8l3%204-7%208-7-8z%27%20fill%3D%27%2335c3d6%27%20stroke%3D%27%230b4f5c%27/%3E%3C/svg%3E")}
-.cell.l-scroll::after,.key.l-scroll{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Cpath%20d%3D%27M3%202h10v12H3z%27%20fill%3D%27%23f4e3b2%27%20stroke%3D%27%236b4e00%27/%3E%3Cpath%20d%3D%27M5%205h6M5%208h6M5%2011h4%27%20stroke%3D%27%236b4e00%27/%3E%3C/svg%3E")}
-.key{display:inline-block;width:14px;height:14px;background:center/contain no-repeat;vertical-align:middle}
-[hidden]{display:none!important}
+
+  .gem-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border: 1px solid var(--lo); background: var(--field); font-size: 12px; font-weight: bold; }
+  .gem-svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .serial-tag { font-family: "Courier New", monospace; font-size: 11px; padding: 1px 5px; background: #1e2228; color: #9be89b; border: 1px solid #444; }
+  .strange-tag { font-size: 10px; font-weight: bold; padding: 1px 5px; background: #d97706; color: #fff; border: 1px solid #f59e0b; }
+  .case-reel { display: flex; gap: 6px; overflow: hidden; padding: 8px; background: #14171c; border: 2px solid var(--lo); margin: 8px 0; }
+  .case-item { min-width: 110px; padding: 8px; background: #232830; color: #fff; border: 1px solid #555; text-align: center; font-size: 11px; }
+  .case-item.win { border-color: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,.6); }
+
+  /* Interactive Guide Styling */
+  .guide-grid { display: inline-grid; grid-template-columns: repeat(3, 28px); gap: 2px; background: var(--lo); padding: 2px; border: 2px solid var(--hi); margin: 4px 0; }
+  .g-cell { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font: bold 14px/1 "Courier New", monospace; background: var(--face); border: 2px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); }
+  .g-cell.open { background: var(--field); border: 1px solid var(--lo); }
+  .g-cell.flag { background: #ffe5e5; color: #c02020; }
+  .g-cell.safe { background: #e6f4ea; color: #1e7e34; font-weight: bold; }
+  .guide-step { border-left: 3px solid var(--head2); padding-left: 8px; margin-bottom: 10px; }
+  .guide-step h5 { margin: 0 0 3px; font-size: 13px; }
+  .guide-done { background: #2c6e3b; color: #fff; font-size: 10px; padding: 1px 5px; font-weight: bold; margin-left: 4px; }
 </style>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#3a6ea5">
 </head>
 <body>
-<div class="win">
-  <div class="title">
-    <span class="title-left"><span id="logo-ico"></span> BV Forge</span>
-    <span><span id="season"></span> <small>| <span id="conn-state">online</span> · <span id="ping">ping -- ms</span></small></span>
-  </div>
-  <div class="body">
-    <div id="auth" class="sunk">
+<div class="app">
+  <div id="banner" class="banner hidden"><span id="banner-text"></span><button id="banner-close">Dismiss</button></div>
+
+  <!-- AUTH SCREEN -->
+  <div id="auth" class="win">
+    <div class="titlebar"><span>BV Forge</span><span class="sub">No-Guess Minesweeper</span></div>
+    <div class="winbody">
+      <p style="margin-top:0">Play no-guess Minesweeper boards, descend the Dungeon, race in live Elo Duels, and climb seasonal leaderboards.</p>
       <form class="row" id="authform">
         <input id="name" placeholder="Username" maxlength="16" autocomplete="username" required>
+        <input id="email" type="email" placeholder="Gmail (for Register)" autocomplete="email">
         <input id="pass" type="password" placeholder="Password (6+)" autocomplete="current-password" required>
         <button name="login" class="btn-go">Log in</button>
         <button name="register">Register</button>
         <button type="button" id="guest-btn">Play as guest</button>
       </form>
-      <small>Guest accounts appear in the Online list right away and can be claimed later in Profile &amp; Controls without losing progress.</small><br>
-      <span id="connecting">Connecting...</span>
+      <p class="muted" id="auth-note" style="margin-bottom:0">Registration requires a valid @gmail.com address and verification link. Limit: 2 accounts per IP. Guests can play right away and claim their progress later.</p>
     </div>
-    <div id="main" hidden>
-      <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
-      <div class="row" id="stats" style="justify-content:space-between"></div>
-      <div class="sunk row" id="stats-more" hidden style="gap:14px"></div>
-      <div class="layout">
-        <aside class="sidebar">
-          <div class="packet">
-            <div class="packet-title">Menu</div>
-            <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
-            <button data-group="progress" data-icon="trophy"><span>Progress</span></button>
-            <button data-group="social" data-icon="people"><span id="social-btn">Social</span></button>
-            <button data-group="style" id="style-btn" data-icon="cart"><span>Shop &amp; Style</span></button>
-            <button data-group="me" data-icon="user"><span>Profile</span></button>
-            <button id="gift" data-send="login_reward" class="btn-go" data-icon="gift" hidden><span>Daily Reward</span></button>
-          </div>
-          <div class="packet p-admin" id="admin-packet" hidden>
-            <div class="packet-title">Admin &amp; Mod</div>
-            <button data-group="admin" data-icon="lock"><span>Admin Panel</span></button>
-          </div>
-          <div class="packet">
-            <button id="menu-mode" data-icon="grid"><span id="menu-label">Show all features</span></button>
-          </div>
-        </aside>
+  </div>
 
-        <section class="content">
-          <div class="row subnav" id="subnav" hidden></div>
-          <div id="panel"></div>
-          <div id="play">
-            <div class="row" id="modes"></div>
-            <div id="controls"></div>
-            <div class="sunk" id="duel" hidden></div>
-            <div class="sunk" id="relics" hidden></div>
-            <div class="scroll">
-              <div id="game" hidden>
-                <div id="head" class="sunk"><span class="led" id="mines">000</span><button id="smiley" title="New game (F2)"></button><span class="led" id="time">000</span></div>
-                <div id="board"></div>
-              </div>
+  <!-- MAIN APP -->
+  <div id="main" class="hidden">
+    <!-- Guest Conversion Banner -->
+    <div id="guest-banner" class="win hidden" style="border-color:#d49a00">
+      <div class="titlebar" style="background:linear-gradient(90deg,#8a6200,#b8860b)">
+        <span>Guest Account</span>
+        <span class="sub">Save your progress</span>
+      </div>
+      <div class="winbody row" style="justify-content:space-between;align-items:center">
+        <span>You are playing as a guest. Progress is kept in this browser session — register a username, Gmail, and password to keep it permanently.</span>
+        <button id="open-claim-btn" class="btn-go">Register &amp; Save</button>
+      </div>
+    </div>
+
+    <!-- TOP BAR -->
+    <div class="win">
+      <div class="titlebar">
+        <div class="row">
+          <span id="hdr-av"></span>
+          <span id="hdr-ctry"></span>
+          <span id="hdr-name" style="font-size:14px"></span>
+          <span id="hdr-title" class="sub"></span>
+          <span id="hdr-rank" class="sub"></span>
+        </div>
+        <div class="row">
+          <span class="sub" id="hdr-online">0 online</span>
+          <button id="daily-claim-btn" class="hidden btn-go" style="padding:2px 8px;font-size:11px">Claim Daily</button>
+          <button id="logout-btn" style="padding:2px 8px;font-size:11px">Log out</button>
+        </div>
+      </div>
+      <div class="winbody topbar" style="padding:6px 10px">
+        <div class="row">
+          <span class="stat-pill">LVL <span id="st-lvl">1</span> <span class="xpbar"><i id="st-xp"></i></span></span>
+          <span class="stat-pill">Gold <span id="st-gold">0</span></span>
+          <span class="stat-pill">Iron <span id="st-iron">0</span></span>
+          <span class="stat-pill">Gems <span id="st-gems">0</span></span>
+          <span class="stat-pill"><span id="st-tok-name">Tokens</span> <span id="st-tok">0</span></span>
+          <span class="stat-pill">ELO <span id="st-elo">1000</span></span>
+          <span class="stat-pill">Streak <span id="st-streak">0</span></span>
+        </div>
+        <div class="row">
+          <button id="quick-tutorial-btn" style="font-size:11px;padding:3px 7px">Guide</button>
+          <span class="muted" id="st-season"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs" id="tabs">
+      <button data-tab="play" class="on">Play</button>
+      <button data-tab="dungeon">Dungeon</button>
+      <button data-tab="duel">Duel</button>
+      <button data-tab="guide">Guide</button>
+      <button data-tab="profile">Profile</button>
+      <button data-tab="styles">Styles</button>
+      <button data-tab="awards">Awards</button>
+      <button data-tab="shop">Shop</button>
+      <button data-tab="market">Market &amp; Crates</button>
+      <button data-tab="social">Social</button>
+      <button data-tab="boards">Ranks</button>
+      <button data-tab="admin" id="admin-tab-btn" class="admin-tab hidden">Admin</button>
+    </div>
+
+    <!-- TAB: PLAY -->
+    <section id="tab-play" class="win">
+      <div class="winbody">
+        <div class="row" style="margin-bottom:8px;justify-content:space-between">
+          <div class="row">
+            <button data-solo="beginner">Beginner (9x9)</button>
+            <button data-solo="intermediate">Intermediate (16x16)</button>
+            <button data-solo="expert">Expert (30x16)</button>
+            <button id="daily-btn">Daily Board</button>
+            <button id="custom-btn">Custom</button>
+          </div>
+          <div class="row">
+            <button id="radar-btn">Radar (<span id="radar-cnt">0</span>)</button>
+            <button id="flag-toggle" class="flag-toggle">Flag mode: OFF</button>
+          </div>
+        </div>
+        <div id="custom-form" class="sunken row hidden" style="margin-bottom:8px">
+          <label>W <input id="cw" type="number" min="5" max="50" value="16" style="width:52px"></label>
+          <label>H <input id="ch" type="number" min="5" max="40" value="16" style="width:52px"></label>
+          <label>Mines <input id="cm" type="number" min="1" max="500" value="40" style="width:62px"></label>
+          <button id="custom-go" class="btn-go">Start Custom</button>
+        </div>
+
+        <div id="game-area" class="hidden">
+          <div id="duel-hud" class="duel-bar hidden"></div>
+          <div id="dungeon-hud" class="dungeon-bar hidden"></div>
+          <div id="dungeon-overlay" class="sunken hidden" style="margin-bottom:8px"></div>
+          <div class="hud">
+            <span class="led" id="hud-mines">010</span>
+            <div class="row">
+              <button id="face-btn" style="font-weight:bold;min-width:86px">New Board</button>
+              <span class="muted" id="hud-mode"></span>
+              <span class="muted" id="hud-ng"></span>
             </div>
-            <div class="sunk help" id="help" hidden>
-              <b>Quick Guide &amp; Reference</b>
-              <div class="help-grid">
-                <div class="help-box">
-                  <b>Controls</b>
-                  <ul>
-                    <li>Tap or click a hidden square to open it.</li>
-                    <li>Right-click, long-press, or toggle Flag mode to mark a mine.</li>
-                    <li>When a number touches all its flags, click it (chord) to open the rest.</li>
-                    <li>Press Space over a square to flag (hidden) or chord (open). F2 starts a new game.</li>
-                  </ul>
-                </div>
-                <div class="help-box">
-                  <b>Board Metrics</b>
-                  <ul>
-                    <li><b>3BV:</b> Minimum clicks needed to solve without flags.</li>
-                    <li><b>3BV/s:</b> Sustained board speed (3BV divided by seconds).</li>
-                    <li><b>Perf. ZiNi:</b> Estimated optimal chord-assisted click count.</li>
-                    <li><b>Eff:</b> Click efficiency (`3BV / clicks`). Higher is cleaner.</li>
-                  </ul>
-                </div>
-                <div class="help-box">
-                  <b>Dungeon &amp; Guests</b>
-                  <ul>
-                    <li><b>Scan / Defuse / Guard:</b> Active skills for dungeon floors.</li>
-                    <li><b>Extract:</b> Available after clearing a floor; banks +50% bonus gold.</li>
-                    <li><b>Guest accounts:</b> Show up in Online with a GUEST tag. Claim them in Profile &amp; Controls to keep progress permanently.</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-            <div class="row" style="justify-content:space-between;margin-top:8px">
-              <span id="info"></span>
-              <span><button id="tut-open-btn">Tutorial</button> <button id="helpbtn">Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> <button id="fit">Fit</button> <span class="amt" data-icon="zoom">Zoom</span> <input id="zoom" type="range" min="18" max="48" value="26"></span>
+            <span class="led" id="hud-time">000</span>
+          </div>
+          <div class="board-wrap">
+            <div id="board"></div>
+          </div>
+          <div class="row" style="margin-top:6px;justify-content:space-between">
+            <span class="muted">Left click: open / chord. Right click: flag. On touch: toggle Flag mode.</span>
+            <button id="leave-btn" class="hidden">Leave</button>
+          </div>
+        </div>
+        <div id="play-empty" class="sunken" style="text-align:center;padding:30px">
+          Choose a mode above or open the <b>Guide</b> tab to learn patterns and mechanics.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: DUNGEON -->
+    <section id="tab-dungeon" class="win hidden">
+      <div class="winbody">
+        <div class="grid2">
+          <div class="card">
+            <h4>Dungeon Run</h4>
+            <p>Descend floor by floor with hearts, relics, floor modifiers, and active skills (<b>Scan</b>, <b>Defuse</b>, <b>Guard</b>). Every 5th floor is a Boss room.</p>
+            <div class="row">
+              <button id="dun-start" class="btn-go">Enter / Continue Dungeon</button>
+              <button id="dun-restart" class="btn-danger">Restart Run</button>
             </div>
           </div>
-          <div class="sunk" style="margin-top:8px">
-            <button id="chat-toggle"><span class="amt" data-icon="chat"><b id="chat-label">Chat</b></span><span id="chat-arrow">Show</span></button>
-            <div id="chat-body" hidden>
-              <div class="row"><button data-ch="global" class="on">Global</button><button data-ch="club" id="ch-club">Club</button></div>
-              <div id="chatlog" class="sunk"></div>
-              <form class="row" id="chatform" style="margin:0"><input id="chattext" maxlength="200" style="flex:1;min-width:0" placeholder="Message"><button class="btn-go">Send</button></form>
+          <div class="card">
+            <h4>Room Types &amp; Skills</h4>
+            <div class="muted">
+              <b>Vault:</b> Extra chests. <b>Den:</b> Harder mines, double gold + gems.<br>
+              <b>Forge:</b> Spend iron on skills/shields. <b>Shrine:</b> Trade 1 heart for gold + gems.<br>
+              <b>Scan:</b> Safe reveal. <b>Defuse:</b> Disarm a mine for gold. <b>Guard:</b> Absorb next hit.
             </div>
           </div>
-        </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: DUEL -->
+    <section id="tab-duel" class="win hidden">
+      <div class="winbody">
+        <div class="grid2">
+          <div class="card">
+            <h4>Quick Match (Elo Rated)</h4>
+            <div class="row">
+              <button data-q="beginner">Beginner</button>
+              <button data-q="intermediate">Intermediate</button>
+              <button data-q="expert">Expert</button>
+            </div>
+          </div>
+          <div class="card">
+            <h4>Private Room</h4>
+            <div class="row">
+              <input id="room-name" placeholder="Room code" maxlength="20" style="width:130px">
+              <select id="room-mode">
+                <option value="beginner">Beginner</option>
+                <option value="intermediate" selected>Intermediate</option>
+                <option value="expert">Expert</option>
+              </select>
+              <button id="room-go" class="btn-go">Join / Create</button>
+            </div>
+          </div>
+        </div>
+        <div id="duel-wait" class="sunken hidden" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
+          <span id="duel-wait-text"></span>
+          <button id="duel-cancel">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: GUIDE / TUTORIAL -->
+    <section id="tab-guide" class="win hidden">
+      <div class="winbody">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h4 style="margin:0">BV Forge Guide &amp; Mechanics</h4>
+          <span class="muted">Complete modules to track progress</span>
+        </div>
+
+        <div class="grid2">
+          <!-- Module 1: Core Basics -->
+          <div class="card">
+            <h4>1. Core Controls &amp; Rules <span id="tut-badge-basics" class="guide-done hidden">Done</span></h4>
+            <div class="guide-step">
+              <h5>Numbers &amp; Adjacency</h5>
+              <p class="muted" style="margin:2px 0">Each opened number tells you how many mines touch that square (including diagonals). If a <b>1</b> touches only one unopened square, that square is a mine.</p>
+              <div class="guide-grid">
+                <div class="g-cell open">1</div><div class="g-cell flag">F</div><div class="g-cell open">1</div>
+                <div class="g-cell open">1</div><div class="g-cell open">1</div><div class="g-cell open">1</div>
+                <div class="g-cell open"></div><div class="g-cell open"></div><div class="g-cell open"></div>
+              </div>
+            </div>
+            <div class="guide-step">
+              <h5>Chording (Fast Sweeping)</h5>
+              <p class="muted" style="margin:2px 0">Once you place the exact number of flags around a number, left-click that number to instantly open all remaining adjacent squares.</p>
+            </div>
+            <div class="guide-step">
+              <h5>Zero-Guess Generator</h5>
+              <p class="muted" style="margin:2px 0">Every standard board is solver-verified to be solvable purely by logic — no 50/50 guessing required.</p>
+            </div>
+            <button data-tut="basics" class="btn-go">Mark Basics Complete</button>
+          </div>
+
+          <!-- Module 2: Classic Patterns -->
+          <div class="card">
+            <h4>2. Essential Patterns <span id="tut-badge-patterns" class="guide-done hidden">Done</span></h4>
+            <div class="guide-step">
+              <h5>The 1-2-1 Pattern</h5>
+              <p class="muted" style="margin:2px 0">Against a straight wall, a <b>1-2-1</b> always places mines directly in front of the two <b>1</b>s, and keeps the middle square safe.</p>
+              <div class="guide-grid" style="grid-template-columns:repeat(3,28px)">
+                <div class="g-cell flag">F</div><div class="g-cell safe">S</div><div class="g-cell flag">F</div>
+                <div class="g-cell open">1</div><div class="g-cell open">2</div><div class="g-cell open">1</div>
+              </div>
+            </div>
+            <div class="guide-step">
+              <h5>The 1-2-2-1 Pattern</h5>
+              <p class="muted" style="margin:2px 0">Mines are always directly in front of the two <b>2</b>s, and the two outer squares in front of the <b>1</b>s are safe.</p>
+              <div class="guide-grid" style="grid-template-columns:repeat(4,28px)">
+                <div class="g-cell safe">S</div><div class="g-cell flag">F</div><div class="g-cell flag">F</div><div class="g-cell safe">S</div>
+                <div class="g-cell open">1</div><div class="g-cell open">2</div><div class="g-cell open">2</div><div class="g-cell open">1</div>
+              </div>
+            </div>
+            <div class="guide-step">
+              <h5>Understanding 3BV, 3BV/s &amp; ZiNi</h5>
+              <p class="muted" style="margin:2px 0"><b>3BV</b> is the minimum left-clicks needed to clear a board without flags. <b>3BV/s</b> measures your speed. <b>ZiNi</b> estimates minimum clicks using efficient chording.</p>
+            </div>
+            <button data-tut="patterns" class="btn-go">Mark Patterns Complete</button>
+          </div>
+
+          <!-- Module 3: Dungeon Mechanics -->
+          <div class="card">
+            <h4>3. Dungeon Mode Guide <span id="tut-badge-dungeon" class="guide-done hidden">Done</span></h4>
+            <p class="muted">Descend floor by floor with limited hearts. Each cleared floor gives you a choice of 3 relics and 3 doors.</p>
+            <ul class="muted" style="padding-left:16px;margin:4px 0">
+              <li><b>Scan:</b> Safely opens one random hidden non-mine square.</li>
+              <li><b>Defuse:</b> Toggle Defuse mode and click any closed square. If it's a mine, it is disarmed for bonus gold.</li>
+              <li><b>Guard:</b> Raises a temporary barrier that absorbs your next mine hit.</li>
+              <li><b>Extract:</b> Available after clearing a floor — ends the run safely and banks +50% bonus gold.</li>
+              <li><b>Boss Floors (5, 10, 15...):</b> Harder boards or special rules (Clockwork King = timed, Frost Witch = no flags). Boss wins grant gems and replenish skill charges.</li>
+            </ul>
+            <button data-tut="dungeon" class="btn-go">Mark Dungeon Complete</button>
+          </div>
+
+          <!-- Module 4: Accounts, Duels & Progression -->
+          <div class="card">
+            <h4>4. Accounts, Elo &amp; Progression <span id="tut-badge-accounts" class="guide-done hidden">Done</span></h4>
+            <ul class="muted" style="padding-left:16px;margin:4px 0">
+              <li><b>Guest vs Registered:</b> Guests play immediately with zero signup friction. Use <i>Register &amp; Save</i> anytime to keep your level, gold, gear, and ratings.</li>
+              <li><b>Gear Upgrades:</b> Spend gold, iron, and gems in the <b>Profile</b> tab to upgrade Pickaxe (+gold), Gloves (+iron), Amulet (+XP), Helmet (+hearts), Lantern (+free openings), and Blast Vest (dodge chance).</li>
+              <li><b>Duels &amp; Elo:</b> Both players race on the exact same board seed. First to clear wins Elo rating; hitting a mine loses instantly.</li>
+              <li><b>Clubs &amp; Seasons:</b> Earn seasonal points for your club and unlock seasonal themes before the season ends.</li>
+            </ul>
+            <button data-tut="accounts" class="btn-go">Mark Accounts Complete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: PROFILE & GEAR -->
+    <section id="tab-profile" class="win hidden">
+      <div class="winbody">
+        <div class="grid2">
+          <div class="card">
+            <h4>Identity</h4>
+            <div class="row" style="margin-bottom:8px">
+              <span id="prof-av-preview"></span>
+              <div style="flex:1">
+                <div id="prof-name-preview" style="font-size:16px;font-weight:bold"></div>
+                <div class="muted" id="prof-bio-preview"></div>
+              </div>
+            </div>
+            <div class="row" style="margin-bottom:6px">
+              <label>Country <select id="prof-country"></select></label>
+              <label style="flex:1">Bio <input id="prof-bio" maxlength="80" style="width:100%" placeholder="Short bio..."></label>
+            </div>
+            <div style="margin-bottom:6px">
+              <div class="muted" style="margin-bottom:3px">Choose Avatar:</div>
+              <div class="row" id="prof-avatars"></div>
+            </div>
+            <button id="prof-save" class="btn-go">Save Profile</button>
+          </div>
+
+          <div class="card">
+            <h4>Career Stats</h4>
+            <div class="stat-grid" id="prof-stats"></div>
+            <div class="muted" id="prof-bests"></div>
+          </div>
+        </div>
+
+        <h4 style="margin:12px 0 6px">Gear Upgrades</h4>
+        <div class="grid3" id="gear-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB: STYLES -->
+    <section id="tab-styles" class="win hidden">
+      <div class="winbody">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="muted">Unlock board styles, number fonts, color palettes, and name fonts by earning achievements.</span>
+          <button id="reset-classic">Reset to Classic</button>
+        </div>
+        <h4>Themes (Free)</h4>
+        <div class="grid3" id="free-themes" style="margin-bottom:10px"></div>
+        <h4>Board Styles</h4>
+        <div class="grid3" id="style-boards" style="margin-bottom:10px"></div>
+        <h4>Number Fonts</h4>
+        <div class="grid3" id="style-numfonts" style="margin-bottom:10px"></div>
+        <h4>Number Colors</h4>
+        <div class="grid3" id="style-numcolors" style="margin-bottom:10px"></div>
+        <h4>Username Fonts</h4>
+        <div class="grid3" id="style-textfonts"></div>
+      </div>
+    </section>
+
+    <!-- TAB: AWARDS (TROPHIES + ACHIEVEMENTS + QUESTS) -->
+    <section id="tab-awards" class="win hidden">
+      <div class="winbody">
+        <h4 style="margin:0 0 6px">Quests</h4>
+        <div class="grid3" id="quest-list" style="margin-bottom:12px"></div>
+        <h4 style="margin:0 0 6px">Trophies</h4>
+        <div class="grid3" id="trophy-list" style="margin-bottom:12px"></div>
+        <h4 style="margin:0 0 6px">Achievements</h4>
+        <div class="grid3" id="ach-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB: SHOP & CRAFT -->
+    <section id="tab-shop" class="win hidden">
+      <div class="winbody">
+        <h4 style="margin:0 0 6px">Craft Charms</h4>
+        <div class="grid2" id="craft-list" style="margin-bottom:12px"></div>
+        <h4 style="margin:0 0 6px">Shop (Themes &amp; Titles)</h4>
+        <div class="grid3" id="shop-list"></div>
+      </div>
+    </section>
+
+
+    <!-- TAB: MARKET, CRAFTING, CRATES & TRADING -->
+    <section id="tab-market" class="win hidden">
+      <div class="winbody">
+        <div class="card" style="margin-bottom:10px">
+          <h4>Gem Pouch (SVG) &amp; Live Estimated Prices</h4>
+          <div id="gem-pouch" class="row" style="margin-bottom:6px"></div>
+          <form id="list-gem-form" class="row">
+            <select id="lg-gem"></select>
+            <input id="lg-qty" type="number" min="1" max="50" value="1" style="width:65px" placeholder="Qty">
+            <input id="lg-price" type="number" min="10" max="500000" value="150" style="width:85px" placeholder="Gold">
+            <button class="btn-go">List Gem on Market</button>
+          </form>
+        </div>
+        <div class="grid2" style="margin-bottom:10px">
+          <div class="card">
+            <h4>Seasonal Tool Crafting (Gems + Iron + Gold)</h4>
+            <div id="seasonal-craft-list" class="grid2"></div>
+          </div>
+          <div class="card">
+            <h4>CS2-Style Openable Crates</h4>
+            <div id="crates-list" class="grid2"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:10px">
+          <h4>Your Tools Inventory (Rename, Equip, Trade, List)</h4>
+          <div id="tools-inv" class="grid3"></div>
+        </div>
+        <div class="grid2" style="margin-bottom:10px">
+          <div class="card">
+            <h4>Direct Player-to-Player Tool Trade</h4>
+            <form id="trade-form" class="row">
+              <select id="tr-target"></select>
+              <select id="tr-tool"></select>
+              <input id="tr-gold" type="number" min="0" value="0" style="width:80px" placeholder="Bonus Gold">
+              <button class="btn-go">Send Trade</button>
+            </form>
+            <div id="trade-offers" style="margin-top:8px"></div>
+          </div>
+          <div class="card">
+            <h4>Recent Market Sales</h4>
+            <div id="market-sales" style="max-height:170px;overflow:auto;font-size:11px"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4>Online Marketplace Listings</h4>
+          <div id="market-listings"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: SOCIAL (CHAT, FRIENDS, DMs, CLUBS, ONLINE) -->
+    <section id="tab-social" class="win hidden">
+      <div class="winbody">
+        <div class="grid2">
+          <!-- Chat -->
+          <div class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:4px">
+              <div class="row">
+                <button data-ch="global" class="btn-go" id="ch-global-btn">Global</button>
+                <button data-ch="club" id="ch-club-btn">Club</button>
+              </div>
+              <span class="muted" id="chat-ch-label">Global chat</span>
+            </div>
+            <div id="chat-log" class="chat-log"></div>
+            <form id="chat-form" class="row">
+              <input id="chat-in" maxlength="200" placeholder="Write a message..." style="flex:1">
+              <button class="btn-go">Send</button>
+            </form>
+          </div>
+
+          <!-- Friends & Club -->
+          <div class="card">
+            <h4>Friends &amp; Direct Messages</h4>
+            <div id="friends-list" style="max-height:110px;overflow:auto;margin-bottom:8px"></div>
+            <div id="dm-box" class="hidden sunken">
+              <div class="row" style="justify-content:space-between;margin-bottom:4px">
+                <b id="dm-title">DM</b>
+                <button id="dm-close" style="padding:1px 6px;font-size:11px">Close</button>
+              </div>
+              <div id="dm-log" style="height:90px;overflow:auto;font-size:11px;margin-bottom:4px"></div>
+              <form id="dm-form" class="row">
+                <input id="dm-in" maxlength="240" placeholder="Private message..." style="flex:1">
+                <button class="btn-go" style="padding:2px 8px">Send</button>
+              </form>
+            </div>
+
+            <h4 style="margin-top:10px">Club</h4>
+            <div id="club-area"></div>
+          </div>
+        </div>
+
+        <h4 style="margin:10px 0 6px">Online Players</h4>
+        <div id="online-list" class="sunken" style="max-height:200px;overflow:auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB: LEADERBOARDS -->
+    <section id="tab-boards" class="win hidden">
+      <div class="winbody">
+        <div class="row" style="margin-bottom:8px">
+          <select id="board-type">
+            <option value="rating">Duel Rating (Elo)</option>
+            <option value="season:beginner">Season Beginner</option>
+            <option value="season:intermediate">Season Intermediate</option>
+            <option value="season:expert">Season Expert</option>
+            <option value="alltime:beginner">All-Time Beginner</option>
+            <option value="alltime:intermediate">All-Time Intermediate</option>
+            <option value="alltime:expert">All-Time Expert</option>
+            <option value="daily">Today's Daily Board</option>
+            <option value="dungeon">Season Dungeon Floor</option>
+            <option value="deepest">All-Time Deepest Floor</option>
+            <option value="wins">Total Wins</option>
+            <option value="duels">Duels Won</option>
+            <option value="streak">Best Win Streak</option>
+            <option value="speed">Best 3BV/s</option>
+            <option value="trophies">Most Trophies</option>
+            <option value="achievements">Most Achievements</option>
+            <option value="level">Highest Level</option>
+            <option value="clubs">Club Points</option>
+          </select>
+          <button id="board-refresh">Refresh</button>
+        </div>
+        <div id="board-table"></div>
+      </div>
+    </section>
+
+    <!-- TAB: ADMIN PANEL -->
+    <section id="tab-admin" class="win hidden">
+      <div class="winbody">
+        <div class="grid2" style="margin-bottom:10px">
+          <div class="card">
+            <h4>Server Actions &amp; Announcements</h4>
+            <form id="admin-announce-form" class="row" style="margin-bottom:6px">
+              <input id="admin-announce-in" placeholder="Server-wide announcement..." style="flex:1">
+              <button class="btn-admin">Announce</button>
+            </form>
+            <div class="row">
+              <button id="admin-clear-chat" class="btn-danger">Clear Global Chat</button>
+              <button id="admin-toggle-duels">Lock/Unlock Duels</button>
+              <button id="admin-refresh">Refresh Data</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4>Global Gift Drop</h4>
+            <form id="admin-drop-form" class="row">
+              <input id="drop-label" placeholder="Label (e.g. Weekend Drop)" style="width:150px">
+              <input id="drop-gold" type="number" placeholder="Gold" style="width:65px">
+              <input id="drop-iron" type="number" placeholder="Iron" style="width:60px">
+              <input id="drop-gems" type="number" placeholder="Gems" style="width:60px">
+              <input id="drop-tokens" type="number" placeholder="Tok" style="width:60px">
+              <button class="btn-admin">Drop to All</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:10px">
+          <h4>Player Editor &amp; Moderation</h4>
+          <form id="admin-give-form" class="row" style="margin-bottom:8px">
+            <select id="admin-target"></select>
+            <input id="ag-gold" type="number" placeholder="+/- Gold" style="width:75px">
+            <input id="ag-iron" type="number" placeholder="+/- Iron" style="width:70px">
+            <input id="ag-gems" type="number" placeholder="+/- Gems" style="width:70px">
+            <input id="ag-tokens" type="number" placeholder="+/- Tok" style="width:65px">
+            <input id="ag-title" placeholder="Set Title" style="width:110px">
+            <select id="ag-font"></select>
+            <button class="btn-admin">Apply Rewards / Style</button>
+          </form>
+          <div class="row" id="admin-mod-btns">
+            <button data-mod="mute" data-arg="10">Mute 10m</button>
+            <button data-mod="mute" data-arg="60">Mute 1h</button>
+            <button data-mod="unmute">Unmute</button>
+            <button data-mod="kick">Kick</button>
+            <button data-mod="tempban" data-arg="24" class="btn-danger">Temp Ban 24h</button>
+            <button data-mod="ban" class="btn-danger">Perm Ban</button>
+            <button data-mod="unban">Unban</button>
+            <button data-mod="reset_streak">Reset Streak</button>
+            <button data-mod="reset_elo">Reset Elo</button>
+            <button data-mod="grant_all_trophies">Grant All Trophies</button>
+            <button data-mod="toggle_admin" class="btn-admin">Toggle Admin</button>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card" style="max-height:260px;overflow:auto">
+            <h4>Users</h4>
+            <div id="admin-users"></div>
+          </div>
+          <div class="card" style="max-height:260px;overflow:auto">
+            <h4>Moderation Log</h4>
+            <div id="admin-log"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div id="win-modal" class="modal-bg hidden">
+  <div class="win modal">
+    <div class="titlebar"><span id="wm-title">Board Cleared</span><button id="wm-close" style="padding:1px 6px">X</button></div>
+    <div class="winbody" id="wm-body"></div>
+  </div>
+</div>
+
+<div id="prof-modal" class="modal-bg hidden">
+  <div class="win modal">
+    <div class="titlebar"><span>Player Profile</span><button id="pm-close" style="padding:1px 6px">X</button></div>
+    <div class="winbody" id="pm-body"></div>
+  </div>
+</div>
+
+<div id="claim-modal" class="modal-bg hidden">
+  <div class="win modal">
+    <div class="titlebar"><span>Register &amp; Save Guest Progress</span><button id="cm-close" style="padding:1px 6px">X</button></div>
+    <div class="winbody">
+      <p style="margin-top:0">Choose a permanent username, Gmail, and password to keep all your gold, levels, trophies, and stats.</p>
+      <form id="claim-form" class="row">
+        <input id="claim-name" placeholder="New username (3-16)" maxlength="16" required>
+        <input id="claim-email" type="email" placeholder="Your @gmail.com" required>
+        <input id="claim-pass" type="password" placeholder="Password (6+)" required>
+        <button class="btn-go">Save Account</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="invite-modal" class="modal-bg hidden">
+  <div class="win modal" style="max-width:340px">
+    <div class="titlebar"><span>Duel Challenge</span></div>
+    <div class="winbody">
+      <p id="inv-text"></p>
+      <div class="row">
+        <button id="inv-accept" class="btn-go">Accept</button>
+        <button id="inv-decline">Decline</button>
       </div>
     </div>
   </div>
 </div>
 
-<div id="winpop" hidden>
-  <div class="title"><span id="wp-title">Board Cleared</span><button id="wp-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
-  <div class="wp-body" id="wp-body"></div>
-</div>
-
-<div id="modal" class="modal-bg" hidden>
-  <div class="modal">
-    <div class="title"><span id="modal-title">Info</span><button id="modal-close" class="btn-danger" style="padding:0 6px" data-icon="cross" aria-label="Close"></button></div>
-    <div class="modal-body" id="modal-body"></div>
-  </div>
-</div>
+<div id="crate-modal" class="modal-bg hidden"><div class="win modal"><div class="titlebar"><span>Crate Unboxed!</span><button id="crm-close" style="padding:1px 6px">X</button></div><div class="winbody" id="crm-body"></div></div></div>
 <div id="toasts"></div>
 
 <script>
+"use strict";
 const $ = (id) => document.getElementById(id);
-const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const ICONS = {
-  play: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>`,
-  people: `<svg class="ico" viewBox="0 0 16 16"><circle cx="5.5" cy="5" r="2.5" fill="currentColor"/><circle cx="11.5" cy="6" r="2" fill="currentColor"/><path d="M1 14c0-6 9-6 9 0zM10.5 14c0-2-.5-3.2-1.3-4.1 2.6-1.3 5.8.4 5.8 4.1z" fill="currentColor"/></svg>`,
-  cart: `<svg class="ico" viewBox="0 0 16 16"><path d="M1 2h2l2 8h8l2-6H4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="13" r="1.4" fill="currentColor"/><circle cx="12" cy="13" r="1.4" fill="currentColor"/></svg>`,
-  user: `<svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2 15c0-7 12-7 12 0z" fill="currentColor"/></svg>`,
-  gift: `<svg class="ico" viewBox="0 0 16 16"><path d="M2 7h12v7H2zM1 4h14v3H1zM8 4v10M8 4C5 4 4 1 6 1s2 3 2 3 0-3 2-3 1 3-2 3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`,
-  grid: `<svg class="ico" viewBox="0 0 16 16"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-  mine: `<svg class="ico" viewBox="0 0 16 16"><path d="M8 1v14M1 8h14M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="4.5" fill="currentColor"/><rect x="5.5" y="5.5" width="2" height="2" fill="#fff"/></svg>`,
-  smile: `<svg width="22" height="22" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><circle cx="7" cy="8" r="1.2" fill="#111"/><circle cx="13" cy="8" r="1.2" fill="#111"/><path d="M6 12.2c1 1.9 7 1.9 8 0" fill="none" stroke="#111" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-  win: `<svg width="22" height="22" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><rect x="4.8" y="6.3" width="4.4" height="2.8" fill="#111"/><rect x="10.8" y="6.3" width="4.4" height="2.8" fill="#111"/><path d="M9.2 7.2h1.6M6 12.5c1.1 1.7 6.9 1.7 8 0" fill="none" stroke="#111" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-  lose: `<svg width="22" height="22" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><path d="M6 6.5l2.5 2.5M8.5 6.5L6 9M11.5 6.5l2.5 2.5M14 6.5l-2.5 2.5" stroke="#111" stroke-width="1.4"/><path d="M6.5 14c1-1.6 6-1.6 7 0" fill="none" stroke="#111" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-  oh: `<svg width="22" height="22" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#f2d24c" stroke="#111" stroke-width="1.4"/><circle cx="7" cy="8" r="1.2" fill="#111"/><circle cx="13" cy="8" r="1.2" fill="#111"/><circle cx="10" cy="13.2" r="2" fill="none" stroke="#111" stroke-width="1.4"/></svg>`,
-  trophy: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h8v4a4 4 0 01-8 0V2zm0 1H2v2a2 2 0 002 2m8-4h2v2a2 2 0 01-2 2M8 10v3m-3 1h6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-  lock: `<svg class="ico" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 7V5a3 3 0 016 0v2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-  pick: `<svg class="ico" viewBox="0 0 16 16"><path d="M3 5c3-2 7-2 10 0M8 4v10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`,
-  gloves: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 13V6h2v4h1V4h2v6h1V5h2v8z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`,
-  amulet: `<svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="10" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 2l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-  helmet: `<svg class="ico" viewBox="0 0 16 16"><path d="M2 11a6 6 0 0112 0v2H2z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-  lantern: `<svg class="ico" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 4V2h4v2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-  vest: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2h3l1 2 1-2h3l2 4v8H2V6z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`,
-};
-const draw = (body) => `<svg class="ico" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
-const line = (d) => draw(`<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`);
-Object.assign(ICONS, {
-  gold: draw(`<circle cx="8" cy="8" r="6.5" fill="#f2c230" stroke="#6b4e00"/><circle cx="8" cy="8" r="3.5" fill="none" stroke="#a87b00"/>`),
-  iron: draw(`<path d="M4 5h8l3 7H1z" fill="#9aa3ad" stroke="#2f353c"/><path d="M5 6.5h6" stroke="#fff"/>`),
-  gems: draw(`<path d="M4 2h8l3 4-7 8-7-8z" fill="#35c3d6" stroke="#0b4f5c"/><path d="M1 6h14M6 2L5 6l3 8 3-8-1-4" fill="none" stroke="#0b4f5c" stroke-width=".7"/>`),
-  winter: draw(`<path d="M8 1v14M2 4.5l12 7M14 4.5l-12 7M6 2l2 2 2-2M6 14l2-2 2 2" fill="none" stroke="#2b8fd0" stroke-width="1.4"/>`),
-  spring: draw(`<g fill="#ee8fb8" stroke="#8a2f5a" stroke-width=".7"><circle cx="8" cy="4" r="2.7"/><circle cx="12" cy="7" r="2.7"/><circle cx="10.5" cy="12" r="2.7"/><circle cx="5.5" cy="12" r="2.7"/><circle cx="4" cy="7" r="2.7"/></g><circle cx="8" cy="8.3" r="2.2" fill="#f7d44c"/>`),
-  summer: draw(`<path d="M8 14L1.5 7C2.5 1 13.5 1 14.5 7z" fill="#f4b183" stroke="#8a4a20"/><path d="M8 14V3M8 14L4.5 4M8 14l3.5-10" fill="none" stroke="#8a4a20" stroke-width=".8"/>`),
-  autumn: draw(`<path d="M14 2C6 1 2 6 4 12c6 2 11-2 10-10z" fill="#d9772b" stroke="#6e3000"/><path d="M2 14L11 5" stroke="#6e3000" stroke-width="1.2"/>`),
-  xp: draw(`<path d="M8 1l2 4.6 5 .4-3.8 3.3 1.2 4.9L8 11.6l-4.4 2.6 1.2-4.9L1 6l5-.4z" fill="#8e6bd8" stroke="#3b2470"/>`),
-  level: draw(`<path d="M8 1l7 7h-4v7H5V8H1z" fill="#4caf50" stroke="#1b5e20"/>`),
-  streak: draw(`<path d="M8 1c1 3 5 4.5 5 9a5 5 0 01-10 0c0-2 1-3 2-4 0 1.5 1 2 2 2C6 5 7 3 8 1z" fill="#f4721f" stroke="#8a2c00"/><path d="M8 9c2 2 2 5 0 5s-2-3 0-5z" fill="#ffd54a"/>`),
-  rank: draw(`<path d="M4 1h3l2 5H6zM12 1H9L7 6h3z" fill="#3a6ea5"/><circle cx="8" cy="10.5" r="4.5" fill="#d9a520" stroke="#5c4300"/>`),
-  heart: draw(`<path d="M8 14L2 8C-1 4 5 0 8 5c3-5 9-1 6 3z" fill="#e53935" stroke="#7f0000"/>`),
-  shield: draw(`<path d="M8 1l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V3z" fill="#5c8fc7" stroke="#14395e"/>`),
-  flag: draw(`<path d="M4 2v12M2 14h5" stroke="currentColor" stroke-width="1.5"/><path d="M5 2l8 3-8 3z" fill="#d50000"/>`),
-  radar: line("M8 8l4-4M14 8a6 6 0 11-6-6M11 8a3 3 0 11-3-3"),
-  clock: line("M8 2a6 6 0 100 12 6 6 0 100-12zM8 5v3l2.5 1.5"),
-  click: draw(`<path d="M4 1l9 8H9l2 5-2.5 1-2-5-2.5 3z" fill="currentColor"/>`),
-  speed: line("M9 1L3 9h4l-1 6 7-9H9z"),
-  help: line("M5.5 5.5a2.5 2.5 0 113.5 2.3c-.8.4-1 .9-1 2.2M8 13.5v.2"),
-  fit: line("M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"),
-  zoom: line("M7 2a5 5 0 100 10A5 5 0 007 2zM11 11l4 4M5 7h4M7 5v4"),
-  bars1: draw(`<path d="M2 10h3v4H2z" fill="currentColor"/><path d="M7 7h2v7H7zM12 3h2v11h-2z" fill="currentColor" opacity=".3"/>`),
-  bars2: draw(`<path d="M2 10h3v4H2zM6.5 7h3v7h-3z" fill="currentColor"/><path d="M12 3h2v11h-2z" fill="currentColor" opacity=".3"/>`),
-  bars3: draw(`<path d="M2 10h3v4H2zM6.5 7h3v7h-3zM11 3h3v11h-3z" fill="currentColor"/>`),
-  calendar: line("M2 4h12v10H2zM2 7h12M5 2v3M11 2v3"),
-  door: line("M3 15V2h10v13M1 15h14M10 8v1"),
-  swords: line("M2 2l9 9M14 2l-9 9M3 10l3 3M13 10l-3 3M2 14l2-2M14 14l-2-2"),
-  chat: line("M2 2h12v9H8l-4 3v-3H2z"),
-  globe: line("M8 2a6 6 0 100 12A6 6 0 008 2zM2 8h12M8 2c-3 3-3 9 0 12 3-3 3-9 0-12"),
-  send: line("M2 2l13 6-13 6 3-6zM5 8h5"),
-  people: ICONS.people,
-  addUser: line("M6 2a3 3 0 100 6 3 3 0 000-6zM1 15c0-7 10-7 10 0M13 4v5M10.5 6.5h5"),
-  scroll: line("M4 2h9v10a2 2 0 01-2 2H3V3M6 5h5M6 8h5M6 11h3"),
-  hammer: line("M3 6l4-4 5 5-2 2-2-1-6 7-1-1 6-7z"),
-  list: line("M5 4h9M5 8h9M5 12h9M2 4h.1M2 8h.1M2 12h.1"),
-  palette: draw(`<path d="M8 1a7 7 0 100 14c2 0 1-2 2-3s5 1 5-4c0-4-3-7-7-7z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="5" cy="5" r="1.2" fill="#d32f2f"/><circle cx="9.5" cy="4.5" r="1.2" fill="#2e7d32"/><circle cx="4.5" cy="9.5" r="1.2" fill="#1565c0"/>`),
-  tag: line("M2 2h6l7 7-6 6-7-7zM5 5h.1"),
-  check: line("M2 9l4 4 8-10"),
-  cross: line("M3 3l10 10M13 3L3 13"),
-  reload: line("M13 5a6 6 0 10.5 5M13 1v4H9"),
-  login: line("M9 2h5v12H9M1 8h9M7 5l3 3-3 3"),
-  logout: line("M7 2H2v12h5M5 8h10M12 5l3 3-3 3"),
-  mute: line("M2 6h3l4-4v12l-4-4H2zM11 6l4 4M15 6l-4 4"),
-  megaphone: line("M2 6v4h3l8 4V2L5 6zM5 10l1 4h2"),
-});
-
-const CUR_NAMES = { gold: "gold", iron: "iron", gems: "gems", xp: "XP" };
-const curIcon = (k) => (k === "tokens" ? ICONS[data?.season?.key] || ICONS.winter : ICONS[k] || "");
-const curName = (k) => (k === "tokens" ? data.season.token : CUR_NAMES[k] || k);
-const amount = (k, v) => `<span class="amt">${curIcon(k)}${v} ${curName(k)}</span>`;
-const decorateText = (html) => html.replace(/([+-]?\d[\d,]*)(g\b| (?:gold|iron|gems?|XP|Snowflakes|Petals|Shells|Leaves)\b)/g, (all, n, unit) => {
-  const word = unit.trim(), k = word === "g" ? "gold" : word === "gem" ? "gems" : ["gold", "iron", "gems", "XP"].includes(word) ? word.toLowerCase() : "tokens";
-  return `<span class="amt">${curIcon(k)}${n}${word === "g" ? " gold" : unit}</span>`;
-});
-
-const BUTTON_ICONS = [
-  ["[data-tab=play]", "play"], ["[data-tab=tutorial]", "scroll"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
-  ["[data-tab=online]", "globe"], ["[data-tab=friends]", "people"], ["[data-tab=ranks]", "list"], ["[data-tab=club]", "shield"], ["[data-tab=styles]", "palette"], ["[data-tab=shop]", "cart"], ["[data-tab=settings]", "user"], ["[data-tab=admin]", "lock"],
-  ["#tut-open-btn", "scroll"], ["#helpbtn", "help"], ["#flagmode", "flag"], ["#fit", "fit"], ["[data-ch=global]", "globe"], ["[data-ch=club]", "shield"], ["#chatform button", "send"], ["#dmform button", "send"],
-  ["[name=login]", "login"], ["[name=register]", "addUser"], ["#guest-btn", "user"], ["[data-logout]", "logout"], ["#bio-save", "check"], ["#adm-claim", "lock"],
-  ["[data-challenge]", "swords"], ["[data-dm-open]", "chat"], ["[data-friend-add]", "addUser"], ["[data-friend-rm]", "cross"], ["[data-send=online]", "reload"], ["[data-send=accept]", "check"],
-  ["[data-equip]", "check"], ["[data-act=upgrade]", "level"], ["[data-act=craft]", "hammer"], ["[data-act=claim]", "gift"], ["[data-act=buy]", "cart"], ["[data-act=classic]", "reload"], ["[data-act=clubJoin]", "addUser"], ["[data-act=clubLeave]", "logout"], ["#clubform button", "shield"],
-  ["[data-sec=themes]", "palette"], ["[data-sec=board]", "grid"], ["[data-sec=numbers]", "list"], ["[data-sec=names]", "tag"],
-  ["#adm-ann-btn", "megaphone"], ["#adm-clear-chat", "cross"], ["#adm-lock-duels", "lock"], ["#drop-send", "gift"], ["#give-apply", "check"],
-  ["[data-adm=mute]", "mute"], ["[data-adm=unmute]", "chat"], ["[data-adm=tempban]", "clock"], ["[data-adm=ban]", "lock"], ["[data-adm=unban]", "check"], ["[data-adm=kick]", "logout"], ["[data-adm=toggle_admin]", "shield"], ["[data-adm=reset_streak]", "streak"], ["[data-adm=reset_elo]", "rank"], ["[data-adm=grant_all_trophies]", "trophy"],
-];
-function decorate(root = document) {
-  for (const [selector, icon] of BUTTON_ICONS)
-    root.querySelectorAll(selector).forEach((b) => { if (b.tagName === "BUTTON" && !b.querySelector("svg")) b.insertAdjacentHTML("afterbegin", ICONS[icon]); });
-}
-
+/* ---------------- Minimal Vector Avatar Icons ---------------- */
 const AVATAR_SVGS = {
-  shield: `<path d="M8 1.5l5.5 2v4.8c0 3.2-2.2 5.4-5.5 6.4-3.3-1-5.5-3.2-5.5-6.4V3.5z" fill="#3a6ea5" stroke="#111" stroke-width="1"/>`,
-  compass: `<circle cx="8" cy="8" r="6" fill="#ece9d8" stroke="#111" stroke-width="1"/><path d="M8 3.5L10 8l-2 4.5L6 8z" fill="#b33"/>`,
-  radar: `<circle cx="8" cy="8" r="6" fill="#1b3a2e" stroke="#111" stroke-width="1"/><circle cx="8" cy="8" r="3" fill="none" stroke="#6bd490"/><path d="M8 8l4-3" stroke="#6bd490" stroke-width="1.3"/>`,
-  flag: `<path d="M4 2v12M4 3h8l-2 3 2 3H4" fill="#c33" stroke="#111" stroke-width="1"/>`,
-  rook: `<path d="M4 3h2v2h1V3h2v2h1V3h2v4l-1.5 1.5V12h1.5v2H4v-2h1.5V8.5L4 7z" fill="#555" stroke="#111" stroke-width=".9"/>`,
-  star: `<path d="M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z" fill="#d4a017" stroke="#111" stroke-width=".8"/>`,
-  diamond: `<path d="M8 1.5l5.5 6.5-5.5 6.5L2.5 8z" fill="#2e7d9b" stroke="#111" stroke-width="1"/>`,
-  anchor: `<path d="M8 2v11m-4-3a4 4 0 008 0M6 4h4" fill="none" stroke="#1f3b5c" stroke-width="1.6"/>`,
-  mountain: `<path d="M1.5 13L6.5 4l3 5 2-3 3 7z" fill="#5c6e58" stroke="#111" stroke-width=".9"/>`,
-  wave: `<path d="M1.5 9c2-3 4-3 6 0s4 3 7 0M1.5 12c2-3 4-3 6 0s4 3 7 0" fill="none" stroke="#1d6fa5" stroke-width="1.6"/>`,
-  target: `<circle cx="8" cy="8" r="6" fill="none" stroke="#111" stroke-width="1.2"/><circle cx="8" cy="8" r="3.2" fill="none" stroke="#c33" stroke-width="1.2"/><circle cx="8" cy="8" r="1" fill="#111"/>`,
-  terminal: `<rect x="1.5" y="2.5" width="13" height="11" fill="#111"/><path d="M4 6l2.5 2L4 10m4 0h4" fill="none" stroke="#7f7" stroke-width="1.2"/>`,
-  monogram_a: `<rect x="1" y="1" width="14" height="14" fill="#2f4f66"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">A</text>`,
-  monogram_b: `<rect x="1" y="1" width="14" height="14" fill="#5c4033"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">B</text>`,
-  monogram_c: `<rect x="1" y="1" width="14" height="14" fill="#3a5a40"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">C</text>`,
-  monogram_d: `<rect x="1" y="1" width="14" height="14" fill="#4d3849"/><text x="8" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff" font-family="Georgia,serif">D</text>`,
+  shield:     '<path d="M12 2L4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z" fill="currentColor"/>',
+  compass:    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="16,8 14,14 8,16 10,10" fill="currentColor"/>',
+  radar:      '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="12" x2="18" y2="6" stroke="currentColor" stroke-width="2"/>',
+  flag:       '<path d="M6 3v18M6 4h11l-2.5 4L17 12H6" fill="currentColor" stroke="currentColor" stroke-width="1.5"/>',
+  rook:       '<path d="M6 20h12v-2l-2-2V9l2-2V4h-3v2h-2V4h-2v2H9V4H6v3l2 2v7l-2 2v2z" fill="currentColor"/>',
+  star:       '<polygon points="12,2 15,9 22,9.5 16.5,14 18.2,21 12,17.2 5.8,21 7.5,14 2,9.5 9,9" fill="currentColor"/>',
+  diamond:    '<polygon points="12,2 21,12 12,22 3,12" fill="currentColor"/>',
+  anchor:     '<circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="7" x2="12" y2="21" stroke="currentColor" stroke-width="2"/><path d="M5 14c0 4 3 7 7 7s7-3 7-7" fill="none" stroke="currentColor" stroke-width="2"/>',
+  mountain:   '<polygon points="2,20 9,7 14,15 17,11 22,20" fill="currentColor"/>',
+  wave:       '<path d="M2 14c3-5 6 5 10 0s7 5 10 0" fill="none" stroke="currentColor" stroke-width="3"/>',
+  target:     '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+  terminal:   '<rect x="3" y="4" width="18" height="16" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="7,9 10,12 7,15" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="15" x2="16" y2="15" stroke="currentColor" stroke-width="2"/>',
+  monogram_a: '<text x="12" y="17" font-size="14" font-weight="bold" text-anchor="middle" fill="currentColor">A</text>',
+  monogram_b: '<text x="12" y="17" font-size="14" font-weight="bold" text-anchor="middle" fill="currentColor">B</text>',
+  monogram_c: '<text x="12" y="17" font-size="14" font-weight="bold" text-anchor="middle" fill="currentColor">C</text>',
+  monogram_d: '<text x="12" y="17" font-size="14" font-weight="bold" text-anchor="middle" fill="currentColor">D</text>',
 };
-const FLAGS = {
-  RS: `<rect width="18" height="4" fill="#c6363c"/><rect y="4" width="18" height="4" fill="#0c4076"/><rect y="8" width="18" height="4" fill="#fff"/>`,
-  US: `<rect width="18" height="12" fill="#fff"/><path d="M0 1h18M0 3.5h18M0 6h18M0 8.5h18M0 11h18" stroke="#b22234" stroke-width="1.2"/><rect width="8" height="6.5" fill="#3c3b6e"/>`,
-  GB: `<rect width="18" height="12" fill="#012169"/><path d="M0 0l18 12M18 0L0 12" stroke="#fff" stroke-width="2"/><path d="M9 0v12M0 6h18" stroke="#fff" stroke-width="3"/><path d="M9 0v12M0 6h18" stroke="#c8102e" stroke-width="1.6"/>`,
-  DE: `<rect width="18" height="4" fill="#111"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/>`,
-  FR: `<rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/>`,
+const avSvg = (id, lg = false) => `<span class="av${lg ? " lg" : ""}"><svg viewBox="0 0 24 24">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
+const ctryTag = (c) => (c ? `<span class="ctry">${esc(c)}</span>` : "");
+const fmtName = (u) => {
+  const cls = `name-${esc(u.textFont || "default")}`;
+  const badge = u.isAdmin ? `<span class="admin-badge">ADMIN</span>` : u.isGuest ? `<span class="guest-badge">GUEST</span>` : "";
+  return `<span class="${cls}">${esc(u.name)}</span>${badge}`;
 };
-const renderPfp = (id, lg = false) => `<span class="pfp${lg ? " lg" : ""}" title="${esc(id || "shield")}"><svg viewBox="0 0 16 16" width="${lg ? 34 : 16}" height="${lg ? 34 : 16}">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
-const renderFlag = (code) => !code ? "" : FLAGS[code] ? `<svg class="flag-svg" viewBox="0 0 18 12" title="${esc(code)}">${FLAGS[code]}</svg>` : `<span class="flag-badge" title="${esc(code)}">${esc(code)}</span>`;
-const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}"><span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span></a>` : `<span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`}${p.isGuest ? ` <span class="guest-tag">GUEST</span>` : ""}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
 
-$("logo-ico").innerHTML = ICONS.mine;
-document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
-$("smiley").innerHTML = ICONS.smile;
-$("wp-close").onclick = () => ($("winpop").hidden = true);
-$("modal-close").onclick = () => ($("modal").hidden = true);
-$("banner-close").onclick = () => ($("banner").hidden = true);
+/* ---------------- Cosmetic Presets ---------------- */
+const NUM_COLORS_MAP = {
+  classic:  ["#0000ff", "#008000", "#ff0000", "#000080", "#800000", "#008080", "#000000", "#808080"],
+  contrast: ["#0033ff", "#007a00", "#e60000", "#330080", "#800020", "#006666", "#000000", "#555555"],
+  muted:    ["#3b5998", "#4e7a5b", "#a84a4a", "#3d4466", "#7a4444", "#447a7a", "#333333", "#777777"],
+  ocean:    ["#005f87", "#008787", "#d75f00", "#003366", "#5f0087", "#0087af", "#002244", "#667788"],
+  mono:     ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777", "#888888"],
+  warm:     ["#8a4b08", "#3d6e2e", "#b32400", "#4d2600", "#731700", "#665c00", "#261a0d", "#6e6259"],
+};
+const NUM_FONTS_MAP = {
+  courier:   '"Courier New", monospace',
+  sans:      'Arial, Helvetica, sans-serif',
+  serif:     'Georgia, "Times New Roman", serif',
+  condensed: '"Arial Narrow", Impact, sans-serif',
+  terminal:  'Consolas, Menlo, monospace',
+  rounded:   'Trebuchet MS, Verdana, sans-serif',
+};
 
-const binds = Object.assign({ left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" }, JSON.parse(store.get("ms_binds") || "{}"));
-let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = store.get("ms_ch") || "global", boardType = "alltime:beginner", clubList = [], rows = [];
-let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, adminFilter = "", onlineFilter = "";
-let dmTarget = null; const dmThreads = new Map();
-let flagMode = false, defuseMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
-const chat = [];
 
-// Replayable interactive tutorial state (isolated from real stats)
-const TUT_MODULES = [
-  {
-    id: "basics",
-    title: "1. Basics & Chording",
-    desc: "Numbers show how many mines touch that square. Flag known mines and chord completed numbers.",
-    steps: [
-      "Left-click or tap any hidden square on the 5x5 sandbox board below to open it.",
-      "Right-click (or use Flag toggle) to flag the mine(s) you deduce.",
-      "Once a number touches all of its flags, click the number to chord and clear its safe neighbors in one move."
-    ],
-    w: 5, h: 5, mines: [0, 6, 18], startOpen: [12, 13, 17, 11, 7, 8, 16, 21, 22, 23],
-  },
-  {
-    id: "patterns",
-    title: "2. Core Logic & 3BV",
-    desc: "Learn 1-2-1 reductions and how 3BV, 3BV/s, ZiNi, and efficiency work.",
-    steps: [
-      "3BV counts the minimum clicks needed to clear a board without flags.",
-      "Chording reduces total clicks toward Perf. ZiNi when a number already has its flags placed.",
-      "Try clearing the sandbox below without hitting a mine."
-    ],
-    w: 5, h: 5, mines: [1, 3, 14, 20], startOpen: [10, 11, 12, 15, 16, 17, 6, 7, 8],
-  },
-  {
-    id: "dungeon",
-    title: "3. Dungeon & Skills",
-    desc: "Floor modifiers, active skills (Scan, Defuse, Guard), special rooms, and extraction checkpoints.",
-    steps: [
-      "Every floor may roll a modifier (Rich Vein, Overcharge, or Iron Fog) that shifts mine density and rewards.",
-      "Use Scan to open a safe tile, Guard to absorb your next mine hit, or Defuse to disarm a hidden mine for gold.",
-      "After clearing a floor you can pick a Relic, choose your next Door (Vault, Den, Camp, Merchant, Runic Forge, Blood Shrine), or Extract to bank +50% bonus gold."
-    ],
-    w: 5, h: 5, mines: [4, 12, 24], startOpen: [0, 1, 5, 6, 10, 15, 16, 20],
-  },
-  {
-    id: "accounts",
-    title: "4. Guest Accounts & Online",
-    desc: "Play instantly as a guest, show up in the Online list, and claim your account later.",
-    steps: [
-      "Guests receive a live session (Guest_XXXX) and appear directly in Social -> Online with a GUEST badge.",
-      "Guests can chat, add friends, duel, and run Dungeon floors just like registered players.",
-      "To keep your progress forever, open Profile & Controls and claim a username + password."
-    ],
-    w: 0, h: 0, mines: [], startOpen: [],
-  },
-];
-let tutActive = "basics", tutState = null;
-
-function initTutBoard(modId) {
-  tutActive = modId;
-  const m = TUT_MODULES.find((x) => x.id === modId) || TUT_MODULES[0];
-  if (!m.w) { tutState = { modId, open: new Set(), flags: new Set(), boom: -1, status: "info" }; return; }
-  const nums = new Array(m.w * m.h).fill(0);
-  const mineSet = new Set(m.mines);
-  for (let i = 0; i < m.w * m.h; i++) {
-    const x = i % m.w, y = Math.floor(i / m.w);
-    let c = 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, ny = y + dy;
-      if ((dx || dy) && nx >= 0 && nx < m.w && ny >= 0 && ny < m.h && mineSet.has(ny * m.w + nx)) c++;
+const GEM_SVG_ICON = (color) => `<svg class="gem-svg" viewBox="0 0 24 24"><polygon points="6,3 18,3 22,9 12,21 2,9" fill="${color}" stroke="#111" stroke-width="1.6"/><polyline points="2,9 22,9" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/><polygon points="12,21 8,9 12,3 16,9" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1"/></svg>`;
+let marketState = null;
+function renderMarketTab() {
+  const d = meData; if (!d || !d.econ) return;
+  const ec = d.econ;
+  const pouch = $("gem-pouch");
+  if (pouch) pouch.innerHTML = Object.entries(ec.gemDefs || {}).map(([id, def]) => `<span class="gem-chip">${GEM_SVG_ICON(def.color)} ${esc(def.name)}: <b>${ec.gemsBag?.[id] || 0}</b> <span class="muted">(est ~${ec.gemEst?.[id] || def.basePrice}g)</span></span>`).join("");
+  const lgGem = $("lg-gem");
+  if (lgGem && !lgGem.options.length) lgGem.innerHTML = Object.entries(ec.gemDefs || {}).map(([id, def]) => `<option value="${id}">${esc(def.name)}</option>`).join("");
+  const scEl = $("seasonal-craft-list");
+  if (scEl) {
+    const curSeasonKey = d.season?.key;
+    scEl.innerHTML = Object.entries(ec.seasonalTools || {}).map(([id, tpl]) => {
+      const locked = tpl.seasonKey && tpl.seasonKey !== curSeasonKey;
+      const gReq = Object.entries(tpl.recipe.gems || {}).map(([g, n]) => `${n} ${ec.gemDefs?.[g]?.name || g}`).join(", ");
+      const est = marketState?.toolPrices?.[id]?.est || tpl.basePrice;
+      return `<div class="card"><b>${esc(tpl.name)}</b> <span class="muted">(Base ${tpl.basePrice}g | Est ~${est}g)</span><div class="muted" style="margin:3px 0">Req: ${esc(gReq)}, ${tpl.recipe.iron} iron, ${tpl.recipe.gold} gold</div>${locked ? `<span class="muted">Season locked (${esc(tpl.seasonKey)})</span>` : `<div class="row"><button data-craft-tool="${id}" class="btn-go">Craft</button><button data-craft-tool="${id}" data-craft-strange="1">Craft Strange</button></div>`}</div>`;
+    }).join("");
+  }
+  const crEl = $("crates-list");
+  if (crEl) crEl.innerHTML = Object.entries(ec.cratesMeta || {}).map(([id, c]) => {
+    const own = ec.crates?.[id] || 0, costStr = Object.entries(c.keyCost || {}).map(([k, v]) => `${v} ${k}`).join(", ");
+    return `<div class="card"><b>${esc(c.name)}</b> <span class="muted">(Own: ${own})</span><div class="muted" style="margin:3px 0">${esc(c.desc)}</div><div class="row"><button data-buy-crate="${id}">Buy (${esc(costStr)})</button><button data-open-crate="${id}" class="btn-go" ${own < 1 ? "disabled" : ""}>Open Case</button></div></div>`;
+  }).join("");
+  const tiEl = $("tools-inv");
+  if (tiEl) {
+    const tools = ec.tools || [];
+    tiEl.innerHTML = tools.length ? tools.map((t) => {
+      const eq = ec.equippedToolId === t.uid, est = ec.toolEst?.[t.uid] || t.basePrice;
+      return `<div class="card" style="${eq ? "border-color:#2c6e3b;border-width:2px" : ""}"><div class="row" style="justify-content:space-between"><b>${esc(t.customName || t.name)}</b>${t.isStrange ? `<span class="strange-tag">${esc(t.tier)}: ${esc(t.effectName)}</span>` : `<span class="muted">Standard</span>`}</div><div class="muted">${esc(t.name)} · <span class="serial-tag">${esc(t.serial)}</span></div><div class="muted" style="margin:3px 0">Est. value: ~${est}g</div><div class="row" style="margin-top:4px"><button data-equip-tool="${t.uid}" ${eq ? "disabled" : ""}>${eq ? "Equipped" : "Equip"}</button><button data-rename-tool="${t.uid}">Rename (40g)</button><button data-list-tool="${t.uid}">List Market</button></div></div>`;
+    }).join("") : `<div class="muted">No crafted tools yet.</div>`;
+    const trTool = $("tr-tool");
+    if (trTool) trTool.innerHTML = tools.map((t) => `<option value="${t.uid}">${esc(t.customName || t.name)} [${esc(t.serial)}]</option>`).join("");
+  }
+  const toEl = $("trade-offers");
+  if (toEl) {
+    const offers = d.me.tradeOffers || [];
+    toEl.innerHTML = offers.length ? offers.map((o) => `<div class="sunken row" style="justify-content:space-between;margin-top:4px"><span><b>${esc(o.fromName)}</b> offers <b>${esc(o.toolSnap?.name || "Tool")}</b> + ${o.goldOffer}g</span><div class="row"><button data-tr-acc="${o.id}" class="btn-go">Accept</button><button data-tr-dec="${o.id}">Decline</button></div></div>`).join("") : `<div class="muted">No incoming trade offers.</div>`;
+  }
+  const trTarget = $("tr-target");
+  if (trTarget) {
+    const pool = (d.friends || []).map((f) => [f.id, f.name]);
+    if (lastAdmin?.users) for (const u of lastAdmin.users) if (u.id !== d.me.id && !pool.some((x) => x[0] === u.id)) pool.push([u.id, u.name]);
+    trTarget.innerHTML = pool.length ? pool.map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join("") : `<option value="">Add friends in Social</option>`;
+  }
+  const mlEl = $("market-listings");
+  if (mlEl && marketState) {
+    const rows = marketState.listings || [];
+    mlEl.innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th>Serial / Effect</th><th>Seller</th><th>Price</th><th>Est.</th><th>Action</th></tr></thead><tbody>${rows.map((l) => {
+      const isGem = l.itemType === "gem", def = isGem ? marketState.gemDefs?.[l.gemId] : null;
+      const itemLabel = isGem ? `${GEM_SVG_ICON(def?.color || "#888")} ${l.qty}x ${esc(def?.name || l.gemId)}` : `<b>${esc(l.tool?.customName || l.tool?.name || l.templateId)}</b>`;
+      const meta = isGem ? "Gem" : `<span class="serial-tag">${esc(l.tool?.serial || "")}</span> ${l.tool?.effectName ? `<span class="strange-tag">${esc(l.tool.effectName)}</span>` : ""}`;
+      return `<tr><td>${itemLabel}</td><td>${meta}</td><td>${esc(l.sellerName)}</td><td><b>${l.price}g</b></td><td class="muted">~${l.estPrice}g</td><td>${l.sellerId === d.me.id ? `<button data-m-cancel="${l.id}">Cancel</button>` : `<button data-m-buy="${l.id}" class="btn-go">Buy</button>`}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="muted">Marketplace is empty.</div>`;
+    const msEl = $("market-sales");
+    if (msEl) {
+      const sales = marketState.sales || [];
+      msEl.innerHTML = sales.length ? sales.slice().reverse().map((s) => `<div>${s.itemType === "gem" ? `${s.qty || 1}x ${s.gemId}` : (s.templateId || "tool")} sold for <b>${s.price}g</b></div>`).join("") : `<div class="muted">No sales yet.</div>`;
     }
-    nums[i] = c;
   }
-  tutState = { modId, w: m.w, h: m.h, mines: mineSet, nums, open: new Set(m.startOpen), flags: new Set(), boom: -1, status: "playing" };
 }
-function tutNeighbors(i, w, h) {
-  const x = i % w, y = Math.floor(i / w), out = [];
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const nx = x + dx, ny = y + dy;
-    if ((dx || dy) && nx >= 0 && nx < w && ny >= 0 && ny < h) out.push(ny * w + nx);
-  }
-  return out;
-}
-function tutClick(i, right = false) {
-  if (!tutState || tutState.status !== "playing") return;
-  if (right) {
-    if (tutState.open.has(i)) return;
-    tutState.flags.has(i) ? tutState.flags.delete(i) : tutState.flags.add(i);
-    drawPanel(); return;
-  }
-  if (tutState.open.has(i)) {
-    const around = tutNeighbors(i, tutState.w, tutState.h);
-    const fl = around.filter((n) => tutState.flags.has(n)).length;
-    if (fl === tutState.nums[i]) {
-      for (const n of around) if (!tutState.open.has(n) && !tutState.flags.has(n)) {
-        if (tutState.mines.has(n)) { tutState.boom = n; tutState.status = "lost"; break; }
-        tutState.open.add(n);
-      }
-    }
-  } else if (!tutState.flags.has(i)) {
-    if (tutState.mines.has(i)) { tutState.boom = i; tutState.status = "lost"; }
-    else tutState.open.add(i);
-  }
-  if (tutState.status === "playing" && tutState.open.size >= tutState.w * tutState.h - tutState.mines.size) {
-    tutState.status = "won";
-    send("tutorial_complete", { id: tutState.modId });
-  }
-  drawPanel();
+function showCrateOpened(msg) {
+  const r = msg.result;
+  const reel = Array.from({ length: 7 }, (_, i) => {
+    const isWin = i === 4;
+    if (isWin) return r.kind === "gem" ? `<div class="case-item win"><b>${esc(r.name)}</b><br>Est ~${r.estPrice}g</div>` : `<div class="case-item win"><b>${esc(r.tool.name)}</b><br>${esc(r.tool.serial)}</div>`;
+    const gems = Object.values(marketState?.gemDefs || {});
+    return `<div class="case-item">${esc(gems[i % Math.max(1, gems.length)]?.name || "Gem")}</div>`;
+  }).join("");
+  $("crm-body").innerHTML = `<div class="case-reel">${reel}</div><p>You unboxed: <b>${esc(r.kind === "gem" ? `${r.name} (est. ~${r.estPrice}g)` : `${r.tool.name} [${r.tool.serial}]${r.tool.isStrange ? ` — ${r.tool.effectName}` : ""}`)}</b></p>`;
+  $("crate-modal").classList.remove("hidden");
 }
 
-const GROUPS = {
-  play: [["play", "Play"], ["tutorial", "Tutorial"]],
-  progress: [["quests", "Quests"], ["awards", "Achievements"], ["trophies", "Trophies", 1], ["gear", "Gear", 1], ["craft", "Crafting", 1]],
-  social: [["online", "Online"], ["friends", "Friends"], ["ranks", "Leaderboards"], ["club", "Clubs", 1]],
-  style: [["styles", "Themes & Styles"], ["shop", "Shop & Titles"]],
-  me: [["settings", "Profile & Controls"]],
-  admin: [["admin", "Admin Panel"]],
-};
-let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
-const groupOf = (t) => (t === "profile" ? "social" : Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t)));
-function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
-function chatOpen() { return store.get("ms_chat_open") === "1"; }
-function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === "1" : !isFull(); }
-
-function drawLayout() {
-  const full = isFull();
-  $("menu-label").textContent = full ? "Use simple menu" : "Show all features";
-  $("style-btn").hidden = !full;
-  $("helpbtn").classList.toggle("on", helpOpen()); $("help").hidden = !helpOpen();
-  $("radar").hidden = !full;
-  $("ch-club").hidden = !full && !me?.club;
-  $("social-btn").textContent = onlineCount ? `Social (${onlineCount})` : "Social";
-  const open = chatOpen(); $("chat-body").hidden = !open; $("chat-arrow").textContent = open ? "Hide" : "Show";
-  if (open) unread = false;
-  $("chat-label").textContent = unread ? "Chat (new message)" : "Chat";
-  drawModes();
-}
-const MODE_NAMES = { beginner: "Beginner (9x9)", intermediate: "Intermediate (16x16)", expert: "Expert (30x16)", daily: "Daily board", dungeon: "Dungeon run", duel: "Duel a player", custom: "Custom size" };
-function currentMode() { return playCat !== "solo" ? playCat : game?.kind === "daily" ? "daily" : MODE_NAMES[game?.mode] && game.mode !== "custom" ? game.mode : lastMode === "custom" ? "beginner" : lastMode; }
-function drawModes() {
-  const full = isFull(), now = currentMode();
-  const list = Object.keys(MODE_NAMES).filter((k) => full || !["dungeon", "duel", "custom"].includes(k) || k === now);
-  $("mode").innerHTML = list.map((k) => `<option value="${k}" ${k === now ? "selected" : ""}>${MODE_NAMES[k]}</option>`).join("");
-  document.querySelectorAll("[data-catbox]").forEach((x) => (x.hidden = x.dataset.catbox !== playCat));
-}
-function pickMode(k) {
-  defuseMode = false;
-  if (["beginner", "intermediate", "expert"].includes(k)) { playCat = "solo"; newSolo(k); }
-  else if (k === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) { playCat = "solo"; send("daily"); } }
-  else { playCat = k; if (k === "dungeon") send("dungeon"); }
-  drawModes();
-}
-function openTab(t) {
-  tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
-  if (t === "tutorial" && !tutState) initTutBoard(tutActive);
-  if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
-  if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
-  drawPanel();
-}
-
-const send = (t, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t, ...extra }));
-
-let audio;
-function beep(freq, ms = 60, type = "square", vol = 0.04, delay = 0) {
-  if (binds.sound !== "on" || !audio) return;
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
-  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms / 1000);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + ms / 1000);
-}
-addEventListener("pointerdown", () => { try { audio ||= new AudioContext(); audio.resume(); } catch {} });
+/* ---------------- State & Socket ---------------- */
+let ws = null, meData = null, curGame = null, curDuel = null, flagMode = false, defuseMode = false;
+let chatCh = "global", dmWith = null, tickTimer = null, countdownUntil = 0, lastAdmin = null;
+const chatHistory = { global: [], club: [] };
 
 function toast(text) {
-  const d = document.createElement("div"); d.innerHTML = decorateText(esc(text)); $("toasts").append(d); setTimeout(() => d.remove(), 7000);
+  const el = document.createElement("div");
+  el.className = "toast"; el.textContent = text;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4200);
 }
-
-function showWinPopup(p) {
-  $("wp-title").textContent = `${p.mode} Cleared${p.pb ? " (NEW PB)" : ""}`;
-  const g = p.gains || {}, gainParts = [];
-  for (const k of ["gold", "iron", "xp", "gems"]) if (g[k]) gainParts.push(amount(k, "+" + g[k]));
-  $("wp-body").innerHTML = `
-    <div class="wp-grid">
-      <div class="wp-stat"><small>${ICONS.clock}Time</small><b>${p.time.toFixed(2)}s</b></div>
-      <div class="wp-stat"><small>${ICONS.grid}3BV</small><b>${p.bv}</b></div>
-      <div class="wp-stat"><small>${ICONS.speed}3BV/s</small><b>${p.bvs}</b></div>
-      <div class="wp-stat"><small>${ICONS.check}Perf. ZiNi</small><b>${p.zini}</b></div>
-      <div class="wp-stat"><small>${ICONS.speed}CPS</small><b>${p.cps}</b></div>
-      <div class="wp-stat"><small>${ICONS.click}Clicks (Eff)</small><b>${p.clicks} (${p.eff}%)</b></div>
-    </div>
-    <div class="sunk" style="margin-bottom:6px;font-size:12px">
-      <b>Gained:</b> ${gainParts.length ? gainParts.join(", ") : "None (custom)"}<br>
-      ${p.runLoot !== undefined ? `<b>Run Gold Total:</b> ${amount("gold", p.runLoot)}<br>` : ""}
-      ${ICONS.streak} <b>Win Streak:</b> ${p.streak} (Best: ${p.bestStreak})
-      ${p.note ? `<br>${ICONS.check} ${esc(p.note)}` : ""}
-      ${p.assisted ? `<br><small>Radar or Scan used — not eligible for records.</small>` : ""}
-      ${p.trophies && p.trophies.length ? `<br>${ICONS.trophy} <b>Trophy Unlocked:</b> ${esc(p.trophies.join(", "))}` : ""}
-    </div>
-    <div class="row" style="margin:0;justify-content:flex-end"><button class="btn-info" onclick="$('winpop').hidden=true">${ICONS.check}Close</button></div>`;
-  $("winpop").hidden = false;
-}
-
-function applyCosmetics() {
-  if (!me) return;
-  $("board").className = `bs-${me.boardStyle || "classic"} nf-${me.numFont || "courier"} nc-${me.numColor || "classic"}${defuseMode ? " defuse-cursor" : ""}`;
-}
-function ping() { pingAt = Date.now(); send("ping"); }
-setInterval(ping, 10000);
 
 function connect() {
-  $("conn-state").textContent = "connecting";
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
-  ws.onopen = () => { $("connecting").hidden = true; $("conn-state").textContent = "online"; const token = store.get("ms_token"); if (token) send("resume", { token }); };
-  ws.onclose = (e) => {
-    $("connecting").hidden = false; $("conn-state").textContent = "offline";
-    if (e.code === 4000) return toast("Session opened in another tab.");
-    if (e.code === 4002) return toast("You were kicked. Refresh the page to come back.");
-    setTimeout(connect, 1800);
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}`);
+  ws.onopen = () => {
+    const token = localStorage.getItem("bv_token");
+    if (token) send("resume", { token });
   };
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  ws.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  ws.onclose = () => { setTimeout(connect, 2000); };
+}
+const send = (t, data = {}) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t, ...data })); };
+
+/* ---------------- Theme & Style Application ---------------- */
+function applyVisuals(d) {
+  const r = document.documentElement.style;
+  if (d.colors) {
+    ["--bg", "--panel", "--face", "--hi", "--lo", "--ink", "--field", "--head1", "--head2"].forEach((k, i) => r.setProperty(k, d.colors[i]));
+  }
+  const u = d.me;
+  const cols = NUM_COLORS_MAP[u.numColor] || NUM_COLORS_MAP.classic;
+  cols.forEach((c, i) => r.setProperty(`--num${i + 1}`, c));
+  r.setProperty("--num-font", NUM_FONTS_MAP[u.numFont] || NUM_FONTS_MAP.courier);
+  const b = $("board");
+  b.className = `bs-${u.boardStyle || "classic"}`;
 }
 
-function handle(m) {
-  if (m.t === "auth") { store.set("ms_token", m.token); chat.length = 0; drawChat(); dmThreads.clear(); game = duel = null; drawn = ""; running = false; defuseMode = false; $("game").hidden = $("duel").hidden = $("relics").hidden = true; $("info").textContent = ""; tab = "play"; playCat = "solo"; needBoard = true; ping(); $("auth").hidden = true; $("main").hidden = false; $("pass").value = ""; }
-  else if (m.t === "logout") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; }
-  else if (m.t === "banned") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; toast(`Banned: ${m.reason}`); }
-  else if (m.t === "announce") { $("banner-text").textContent = `ANNOUNCEMENT (${m.from}): ${m.text}`; $("banner").hidden = false; beep(660, 180, "triangle", 0.08); }
-  else if (m.t === "chat_clear") { chat.length = 0; drawChat(); }
-  else if (m.t === "chat_delete") { const idx = chat.findIndex((x) => x.id === m.id); if (idx >= 0) { chat.splice(idx, 1); drawChat(); } }
-  else if (m.t === "admin_state") { adminData = m; if (tab === "admin") drawPanel(); }
-  else if (m.t === "me") {
-    const before = me && me.won; data = m; me = m.me;
-    if (before !== undefined && before < 5 && me.won >= 5 && !store.get("ms_menu")) toast("All features unlocked! Look at the menu.");
-    ["bg", "win", "face", "hi", "lo", "ink", "field"].forEach((k, i) => document.body.style.setProperty("--" + k, m.colors[i]));
-    document.body.style.setProperty("--bar", `linear-gradient(90deg,${m.colors[7]},${m.colors[8]})`);
-    document.body.classList.toggle("night", m.night);
-    drawLayout();
-    $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !me.isAdmin;
-    applyCosmetics(); drawStats(); drawPanel();
-  } else if (m.t === "game") {
-    const was = game?.status, boomsBefore = game?.boom.length || 0; let changed = null;
-    if (m.partial && game) {
-      const known = new Set(game.cells.map((c) => c[0])), fresh = m.cells.filter((c) => !known.has(c[0]));
-      game = { ...m, cells: game.cells.concat(fresh), flags: m.flags || game.flags };
-      if (m.status === "playing" && !m.boom.length) changed = fresh;
-      if (fresh.length) beep(fresh.length > 8 ? 520 : 700, 35);
-    } else game = m;
-    if (!m.partial) { playCat = game.kind === "dungeon" || game.kind === "duel" ? game.kind : game.mode === "custom" ? "custom" : "solo"; drawModes(); }
-    if (game.kind !== "duel") { duel = null; $("duel").hidden = true; }
-    started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
-    if (game.boom.length > boomsBefore && m.partial) beep(70, 350, "sawtooth", 0.14);
-    if (game.status === "won" && was && was !== "won") [523, 659, 784, 1047].forEach((f, i) => beep(f, 130, "triangle", 0.08, i * 0.09));
-  } else if (m.t === "win_popup") showWinPopup(m);
-  else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
-  else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000); }
-  else if (m.t === "waiting") { playCat = "duel"; drawModes(); $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; decorate($("duel")); game = null; }
-  else if (m.t === "left") { duel = game = null; defuseMode = false; $("duel").hidden = $("game").hidden = $("relics").hidden = true; $("info").textContent = ""; }
-  else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
-  else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; }
-  else if (m.t === "online") { onlineList = m.list; drawPanel(); }
-  else if (m.t === "profile") { viewed = m.p; tab = "profile"; drawPanel(); }
-  else if (m.t === "invite") {
-    const d = document.createElement("div"); d.innerHTML = `${esc(m.name)} challenges you (${esc(m.mode)})! <button data-send="accept">Accept</button>`; decorate(d);
-    d.addEventListener("click", () => setTimeout(() => d.remove())); $("toasts").append(d); setTimeout(() => d.remove(), 30000); beep(880, 200);
-  } else if (m.t === "toast") toast(m.text);
-  else if (m.t === "clubs") { clubList = m.list; drawPanel(); }
-  else if (m.t === "board") { boardType = m.type; rows = m.rows; drawPanel(); }
-  else if (m.t === "chat") { chat.push(m); if (chat.length > 80) chat.shift(); drawChat(); if (!chatOpen()) { unread = true; $("chat-label").textContent = "Chat (new message)"; } }
-  else if (m.t === "dm_history") { dmThreads.set(m.withId, m.lines || []); if (tab === "friends") drawPanel(); }
-  else if (m.t === "dm") {
-    const otherId = m.line.fromId === me.id ? m.line.toId : m.line.fromId;
-    const arr = dmThreads.get(otherId) || [];
-    arr.push(m.line); dmThreads.set(otherId, arr.slice(-50));
-    if (m.line.fromId !== me.id) toast(`DM from ${m.line.from}: ${m.line.text}`);
-    if (tab === "friends") drawPanel();
+/* ---------------- Incoming Messages ---------------- */
+function handle(msg) {
+  switch (msg.t) {
+    case "auth":
+      localStorage.setItem("bv_token", msg.token);
+      $("auth").classList.add("hidden");
+      $("main").classList.remove("hidden");
+      break;
+    case "logout":
+      localStorage.removeItem("bv_token");
+      $("auth").classList.remove("hidden");
+      $("main").classList.add("hidden");
+      break;
+    case "banned":
+      localStorage.removeItem("bv_token");
+      alert("Account banned: " + (msg.reason || ""));
+      location.reload();
+      break;
+    case "toast": toast(msg.text); break;
+    case "announce":
+      $("banner-text").textContent = `[ANNOUNCEMENT] ${msg.from}: ${msg.text}`;
+      $("banner").classList.remove("hidden");
+      break;
+    case "count": $("hdr-online").textContent = `${msg.n} online`; break;
+    case "me":
+      meData = msg;
+      applyVisuals(msg);
+      renderHeader(msg);
+      renderGuestBanner(msg);
+      renderProfile(msg);
+      renderStyles(msg);
+      renderAwards(msg);
+      renderShop(msg);
+      renderClub(msg);
+      renderFriends(msg);
+      renderGuideProgress(msg);
+      renderMarketTab();
+      $("admin-tab-btn").classList.toggle("hidden", !msg.me.isAdmin);
+      break;
+    case "game":
+      curGame = msg;
+      if (msg.kind !== "duel") curDuel = null;
+      renderGame(msg);
+      break;
+    case "countdown": countdownUntil = Date.now() + msg.ms; toast(`Duel starts in ${msg.ms / 1000}s!`); break;
+    case "duel": curDuel = msg; $("duel-wait").classList.add("hidden"); renderDuelHud(msg); break;
+    case "waiting": $("duel-wait-text").textContent = msg.text; $("duel-wait").classList.remove("hidden"); break;
+    case "left":
+      curGame = null; curDuel = null; defuseMode = false;
+      $("game-area").classList.add("hidden");
+      $("play-empty").classList.remove("hidden");
+      $("duel-wait").classList.add("hidden");
+      break;
+    case "win_popup": showWinPopup(msg); break;
+    case "online": renderOnline(msg.list); break;
+    case "clubs": renderClubList(msg.list); break;
+    case "board": renderBoardTable(msg.rows); break;
+    case "profile": showPlayerProfile(msg.p); break;
+    case "invite":
+      $("inv-text").textContent = `${msg.name} challenged you to a ${msg.mode} duel!`;
+      $("invite-modal").classList.remove("hidden");
+      break;
+    case "chat":
+      chatHistory[msg.ch].push(msg);
+      if (chatHistory[msg.ch].length > 80) chatHistory[msg.ch].shift();
+      if (msg.ch === chatCh) renderChat();
+      break;
+    case "chat_clear": chatHistory.global = []; if (chatCh === "global") renderChat(); break;
+    case "chat_delete": chatHistory.global = chatHistory.global.filter((x) => x.id !== msg.id); if (chatCh === "global") renderChat(); break;
+    case "dm_history": dmWith = { id: msg.withId, name: msg.withName }; renderDmBox(msg.lines); break;
+    case "dm":
+      if (dmWith && (msg.line.fromId === dmWith.id || msg.line.toId === dmWith.id)) {
+        const el = document.createElement("div");
+        el.innerHTML = `<b>${fmtName({ name: msg.line.from, textFont: msg.line.textFont, isAdmin: msg.line.isAdmin, isGuest: msg.line.isGuest })}:</b> ${esc(msg.line.text)}`;
+        $("dm-log").appendChild(el);
+        $("dm-log").scrollTop = $("dm-log").scrollHeight;
+      } else {
+        toast(`DM from ${msg.line.from}: ${msg.line.text}`);
+      }
+      break;
+    case "admin_state": lastAdmin = msg; renderAdmin(msg); break;
+    case "market_state": marketState = msg; renderMarketTab(); break;
+    case "crate_opened": showCrateOpened(msg); break;
   }
 }
 
-function drawStats() {
-  const s = data.season, days = Math.max(0, Math.ceil((s.ends - Date.now()) / 86400000));
-  $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
-  const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("stats").innerHTML = `<span>${playerBadge(me, false)}</span><button id="more" class="${moreOpen ? "on" : ""}">${ICONS.list}Stats</button>`;
-  $("stats-more").hidden = !moreOpen;
-  $("stats-more").innerHTML = [stat("level", `Lvl ${me.level}`), stat("xp", `${me.xp}/${me.xpNeed} XP`), stat("rank", `${me.rank} ${me.elo}`), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`), ...["gold", "gems", "iron", "tokens"].map((k) => amount(k, me[k]))].join("");
-  $("radar").innerHTML = `${ICONS.radar}Radar (${me.radar})`;
+/* ---------------- Rendering ---------------- */
+function renderHeader(d) {
+  const u = d.me;
+  $("hdr-av").innerHTML = avSvg(u.avatar);
+  $("hdr-ctry").innerHTML = ctryTag(u.country);
+  $("hdr-name").innerHTML = fmtName(u);
+  $("hdr-title").textContent = u.title ? `«${u.title}»` : "";
+  $("hdr-rank").textContent = u.rank;
+  $("st-lvl").textContent = u.level;
+  $("st-xp").style.width = `${Math.min(100, Math.round((u.xp / u.xpNeed) * 100))}%`;
+  $("st-gold").textContent = u.gold;
+  $("st-iron").textContent = u.iron;
+  $("st-gems").textContent = u.gems;
+  $("st-tok-name").textContent = d.season.token;
+  $("st-tok").textContent = u.tokens;
+  $("st-elo").textContent = u.elo;
+  $("st-streak").textContent = u.streak;
+  $("st-season").textContent = `${d.season.name} Season`;
+  $("radar-cnt").textContent = u.radar;
+  $("daily-claim-btn").classList.toggle("hidden", !d.canClaimDaily);
 }
-function updateNavActive() {
-  const g = groupOf(tab), full = isFull();
-  document.querySelectorAll(".sidebar button[data-group]").forEach((b) => b.classList.toggle("on", b.dataset.group === g));
-  const items = (GROUPS[g] || []).filter(([id, , adv]) => full || !adv || id === tab);
-  $("subnav").hidden = items.length < 2;
-  $("subnav").innerHTML = items.map(([id, label]) => `<button data-tab="${id}" class="${id === tab ? "on" : ""}">${esc(label)}${id === "online" && onlineCount ? ` (${onlineCount})` : ""}</button>`).join("");
-  decorate($("subnav"));
-  $("play").hidden = tab !== "play"; $("panel").hidden = tab === "play";
-  if (tab === "play") fitBoard();
-}
-const costText = (cost) => Object.entries(cost).map(([k, v]) => amount(k, v)).join(", ");
-const table = (head, body) => `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${body}</table></div>`;
 
-function drawPanel() {
-  updateNavActive(); if (!data || tab === "play") return;
-  let h = "";
-  if (tab === "tutorial") {
-    const doneSet = new Set(me.tutorialDone || []);
-    const mod = TUT_MODULES.find((x) => x.id === tutActive) || TUT_MODULES[0];
-    if (!tutState || tutState.modId !== mod.id) initTutBoard(mod.id);
-    const boardHtml = mod.w ? `
-      <div class="sunk" style="text-align:center">
-        <div class="row" style="justify-content:space-between">
-          <b>Interactive Sandbox (${mod.w}x${mod.h}, isolated from stats)</b>
-          <span>
-            <button id="tut-reset" class="btn-info">Replay Module</button>
-            <button id="tut-mark-done" class="btn-go">${doneSet.has(mod.id) ? "Completed" : "Mark Complete"}</button>
-          </span>
-        </div>
-        <div class="tut-board" id="tut-board" style="grid-template-columns:repeat(${tutState.w}, 32px);--cell:32px;margin:8px auto">
-          ${Array.from({ length: tutState.w * tutState.h }, (_, i) => {
-            const isOpen = tutState.open.has(i), isFlag = tutState.flags.has(i), isBoom = tutState.boom === i;
-            const cls = isBoom ? "cell open boom" : isOpen ? `cell open n${tutState.nums[i]}` : isFlag ? "cell flag" : "cell";
-            const txt = isOpen && tutState.nums[i] > 0 ? tutState.nums[i] : "";
-            return `<div class="${cls}" data-ti="${i}">${txt}</div>`;
-          }).join("")}
-        </div>
-        <small>${tutState.status === "won" ? "Sandbox cleared! You can replay anytime." : tutState.status === "lost" ? "Hit a mine! Click Replay Module to try again." : "Left-click to open or chord, right-click to flag."}</small>
-      </div>` : `<div class="sunk"><button id="tut-mark-done" class="btn-go">${doneSet.has(mod.id) ? "Completed" : "Mark Complete"}</button> <button id="tut-to-play">Return to Play</button></div>`;
-    h = `<div class="row" style="justify-content:space-between">
-        <h3 style="margin:0">Tutorial (Replayable)</h3>
-        <button id="tut-to-play" class="btn-info">Back to Game</button>
-      </div>
-      <div class="cards">${TUT_MODULES.map((m) => `<div class="card ${doneSet.has(m.id) ? "done" : ""}" style="${m.id === mod.id ? "outline:2px solid #0a246a" : ""}">
-        <b>${esc(m.title)}</b>${doneSet.has(m.id) ? ` <span class="badge-pill">DONE</span>` : ""}<br>
-        <small>${esc(m.desc)}</small><br>
-        <button data-tut-mod="${m.id}" class="${m.id === mod.id ? "on" : ""}" style="margin-top:6px">${m.id === mod.id ? "Active" : doneSet.has(m.id) ? "Replay" : "Open"}</button>
-      </div>`).join("")}</div>
-      <div class="tut-step"><b>${esc(mod.title)}</b><ul>${mod.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>
-      ${boardHtml}`;
-  } else if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
-  else if (tab === "admin") {
-    const filtered = adminData.users.filter((u) => !adminFilter || u.name.toLowerCase().includes(adminFilter.toLowerCase()));
-    const uOpts = filtered.map((u) => `<option value="${u.id}">${esc(u.name)}${u.isGuest ? " [GUEST]" : ""} ${u.online ? "(online)" : ""} ${u.bannedUntil > Date.now() ? "[BANNED]" : ""}</option>`).join("");
-    const fOpts = (adminData.textFonts || Object.keys(data.cosmetics.textFont)).map((f) => `<option value="${f}">${f}</option>`).join("");
-    h = `<h3>Admin</h3>
-      <div class="sunk"><b>Server</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
-      <div class="sunk"><b>Gift drop (all players):</b><div class="row" style="margin-top:6px"><input id="drop-label" placeholder="Drop label" style="width:160px">${curIcon("gold")}<input type="number" id="drop-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="drop-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="drop-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="drop-tokens" placeholder="Tokens" style="width:75px"><button id="drop-send" class="btn-go">Send Drop to All</button></div></div>
-      <div class="sunk">
-        <b>Filter Player:</b> <input id="adm-filter" value="${esc(adminFilter)}" placeholder="Filter name" style="width:160px">
-        <b>Target:</b> <select id="adm-target">${uOpts}</select>
-        <div class="row" style="margin-top:8px"><input type="number" id="adm-mins" value="10" style="width:65px"><button data-adm="mute" class="btn-warn">Mute (m)</button><button data-adm="unmute" class="btn-go">Unmute</button><input type="number" id="adm-hrs" value="24" style="width:65px"><input id="adm-reason" placeholder="Reason..." style="width:140px"><button data-adm="tempban" class="btn-warn">Temp Ban</button><button data-adm="ban" class="btn-danger">Perm Ban</button><button data-adm="unban" class="btn-go">Unban</button><button data-adm="kick" class="btn-danger">Kick</button></div>
-        <div class="row"><button data-adm="toggle_admin" class="btn-royal">Toggle Admin</button><button data-adm="reset_streak">Reset Streak</button><button data-adm="reset_elo">Reset Elo (1000)</button><button data-adm="grant_all_trophies" class="btn-info">Grant All Trophies &amp; Ach</button></div>
-      </div>
-      <div class="sunk"><b>Adjust player:</b>
-        <div class="row" style="margin-top:6px">${curIcon("gold")}<input type="number" id="give-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="give-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="give-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="give-tokens" placeholder="Tokens" style="width:75px">${curIcon("xp")}<input type="number" id="give-xp" placeholder="XP" style="width:75px"></div>
-        <div class="row"><input id="give-title" placeholder="New title (- removes it)" style="width:200px"><select id="give-font"><option value="">Keep name font</option>${fOpts}</select><button id="give-apply" class="btn-go">Give / Apply</button></div>
-      </div>
-      <h4>Mod log</h4>` + table(["Time", "Admin", "Action", "Target", "Detail"], (adminData.modLog || []).map((l) => `<tr><td>${new Date(l.ts).toLocaleTimeString()}</td><td>${esc(l.admin)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join(""));
-  } else if (tab === "gear") {
-    h = `<p>Gear only affects solo/dungeon rewards.</p><div class="cards">${data.gear.map((g) => `<div class="card ${g.level === 5 ? "done" : ""}"><b>${ICONS[g.icon] || ""} ${g.name}</b> Lv ${g.level}/5<div class="bar"><i style="width:${g.level * 20}%"></i></div><p>${g.text}</p>${g.cost ? `<small>${costText(g.cost)}</small><br><button data-act="upgrade" data-id="${g.id}" class="btn-go">Upgrade</button>` : "<b>MAX</b>"}</div>`).join("")}</div>`;
-  } else if (tab === "awards") {
-    h = `<p>${data.achievements.filter((a) => a.done).length} of ${data.achievements.length} unlocked.</p><div class="cards">${data.achievements.map((a) => `<div class="card ${a.done ? "done" : "locked"}"><b>${a.done ? ICONS.trophy : ICONS.lock} ${esc(a.name)}</b><br><small>${esc(a.text)}</small><div class="bar"><i style="width:${(a.have / a.goal) * 100}%"></i></div><small>${amount("gems", "+" + a.gems)}</small>${a.reward ? `<br><span class="badge-pill">${esc(a.reward.label)}</span>` : ""}</div>`).join("")}</div>`;
-  } else if (tab === "trophies") {
-    const done = data.trophies.filter((t) => t.done).length;
-    h = `<p>Trophies: ${done}/${data.trophies.length}</p><div class="cards">${data.trophies.map((t) => `<div class="card tier-${t.tier} ${t.done ? "done" : "locked"}"><b>${t.done ? ICONS.trophy : ICONS.lock} ${esc(t.name)}</b><br><small>${esc(t.desc)}</small><br><span class="badge-pill">${t.tier.toUpperCase()}</span></div>`).join("")}</div>`;
-  } else if (tab === "styles") {
-    const cosmeticSection = (kind, title) => {
-      const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
-      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small><br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
-    };
-    const swatches = (t) => `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>`;
-    const secs = { themes: "Themes", board: "Board", numbers: "Numbers", names: "Name font" };
-    const body = styleSec === "board" ? cosmeticSection("boardStyle", "Board Styles")
-      : styleSec === "numbers" ? cosmeticSection("numFont", "Board Number Fonts") + cosmeticSection("numColor", "Number Color Palettes")
-      : styleSec === "names" ? cosmeticSection("textFont", "Special Player Name Fonts")
-      : `<h4>Free Normal Themes</h4><div class="cards">${data.freeThemes.map((t) => `<div class="card ${me.theme === t.id ? "done" : ""}"><b>${esc(t.name)}</b>${swatches(t)}${me.theme === t.id ? "<b>Equipped</b>" : `<button data-equip="theme" data-id="${t.id}" class="btn-info">Apply</button>`}</div>`).join("")}</div>`;
-    h = `<div class="row">${Object.entries(secs).map(([k, v]) => `<button data-sec="${k}" class="${k === styleSec ? "on" : ""}">${v}</button>`).join("")}</div>` + body;
-  } else if (tab === "online") {
-    const list = onlineList.filter((p) => !onlineFilter || p.name.toLowerCase().includes(onlineFilter.toLowerCase()));
-    h = `<div class="row"><input id="online-filter" value="${esc(onlineFilter)}" placeholder="Filter players" style="width:200px"><button data-send="online" class="btn-info">Refresh</button></div>` +
-      table(["Player", "Rank", "Level", "Doing", "Challenge"], list.map((p) => `<tr><td>${playerBadge(p, true)}</td><td>${p.rank}</td><td>${p.level}</td><td>${esc(p.doing)}</td><td>${p.id === me.id ? "you" : `<button data-challenge="${p.id}" class="btn-warn">Duel</button>`}</td></tr>`).join(""));
-  } else if (tab === "friends") {
-    const list = data.friends || [];
-    const activeId = dmTarget || list[0]?.id || "";
-    const thread = dmThreads.get(activeId) || [];
-    h = `<h3>Friends</h3>` + (list.length ? table(["Player", "Rank", "Status", "Actions"], list.map((f) => `<tr><td>${playerBadge(f, true)}</td><td>${f.rank}</td><td>${f.online ? `<span class="dot"></span> ${esc(f.doing)}` : `<span class="dot off"></span> Offline`}</td><td><button data-dm-open="${f.id}" class="btn-info">Whisper</button> <button data-challenge="${f.id}" class="btn-warn" ${f.online ? "" : "disabled"}>Duel</button> <button data-friend-rm="${f.id}" class="btn-danger">Remove</button></td></tr>`).join("")) : `<p>No friends yet. Click any player name in chat, ranks, or online players to add them.</p>`) +
-      (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div>${when(x.ts)}<b>${esc(x.from)}:</b> ${esc(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" maxlength="240" style="flex:1" placeholder="Send direct message..."><button class="btn-go">Send</button></form></div>` : "");
-  } else if (tab === "profile" && viewed) {
-    const p = viewed, best = ["beginner", "intermediate", "expert"].map((k) => `${k}: ${p.best[k] ? p.best[k] + "s" : "-"}`).join(", ");
-    const actions = p.id === me.id ? "" : `<div class="row">${p.isFriend ? `<button data-friend-rm="${p.id}" class="btn-danger">Remove Friend</button>` : `<button data-friend-add="${p.id}" class="btn-go">Add Friend</button>`} <button data-dm-open="${p.id}" class="btn-info">Whisper</button> ${p.online ? `<button data-challenge="${p.id}" class="btn-warn">Duel</button>` : ""}</div>`;
-    h = `<div class="row">${renderPfp(p.avatar, true)} ${renderFlag(p.country)} <h3 style="margin:0" class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</h3> ${p.isGuest ? `<span class="guest-tag">GUEST</span>` : ""} ${p.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</div>${p.bio ? `<p class="sunk">${esc(p.bio)}</p>` : ""}${actions}` + table(["Stat", "Value"], Object.entries({ Rank: `${p.rank} ${p.elo}`, Level: p.level, Club: esc(p.club || "-"), "Games won": `${p.won} of ${p.played}`, Duels: `${p.duelsWon} won, ${p.duelsLost} lost`, "Current streak": p.streak, "Best streak": p.bestStreak, "Best 3BV/s": p.bestBvs, "Deepest floor": p.deepest, "Best times": best, Achievements: p.achievements, Trophies: p.trophies, "Gear levels": p.gear }).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(""));
-  } else if (tab === "quests") {
-    h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${(q.have / q.goal) * 100}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));
-  } else if (tab === "craft") {
-    h = table(["Item", "Effect", "Cost", "Owned", ""], Object.entries(data.craft).map(([id, c]) => `<tr><td>${id === "radar" ? ICONS.radar : ICONS.shield} ${c.name}</td><td>${c.text}</td><td>${costText(c.cost)}</td><td>${c.once ? (me[id] ? "Yes" : "No") : me[id]}</td><td><button data-act="craft" data-id="${id}" class="btn-go" ${c.once && me[id] ? "disabled" : ""}>Craft</button></td></tr>`).join(""));
-  } else if (tab === "shop") {
-    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => { const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id); return `<tr><td>${it.colors ? ICONS.palette : ICONS.tag} ${esc(it.name)}${it.season ? " (this season only)" : ""}${it.colors ? `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${it.colors[i]}"></i>`).join("")}</div>` : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}" class="btn-royal">${owned ? "Equip" : "Buy"}</button></td></tr>`; }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset look</button></div>`;
-  } else if (tab === "club") {
-    const c = data.club;
-    h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (500 gold)</button></form>` + table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join(""));
-  } else if (tab === "ranks") {
-    const types = {
-      "Best times": { "alltime:beginner": "Beginner", "alltime:intermediate": "Intermediate", "alltime:expert": "Expert", daily: "Today's Board" },
-      "This season": { "season:beginner": "Season Beginner", "season:intermediate": "Season Intermediate", "season:expert": "Season Expert", dungeon: "Season Dungeon Depth" },
-      "Skill": { speed: "Best 3BV/s", streak: "Win Streak", rating: "Duel Rating", duels: "Duel Wins" },
-      "Totals": { wins: "Most Wins", level: "Level", trophies: "Trophies", achievements: "Achievements", deepest: "All-time Depth", cells: "Squares Opened", gold: "Richest", gems: "Gems", gear: "Gear", clubs: "Clubs" },
-    };
-    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select></div>` + table(["#", "Player", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.value}</td></tr>`).join(""));
+function renderGuestBanner(d) {
+  $("guest-banner").classList.toggle("hidden", !d.me.isGuest);
+}
+
+function renderGuideProgress(d) {
+  const done = d.me.tutorialDone || [];
+  ["basics", "patterns", "dungeon", "accounts"].forEach((id) => {
+    const el = $("tut-badge-" + id);
+    if (el) el.classList.toggle("hidden", !done.includes(id));
+  });
+}
+
+function renderGame(g) {
+  switchTab("play");
+  $("play-empty").classList.add("hidden");
+  $("game-area").classList.remove("hidden");
+  $("leave-btn").classList.toggle("hidden", g.kind !== "duel" && g.kind !== "dungeon");
+
+  const board = $("board");
+  const maxW = Math.min(window.innerWidth - 60, 1040);
+  const cellPx = Math.max(18, Math.min(30, Math.floor(maxW / g.w)));
+  board.style.setProperty("--cell", cellPx + "px");
+  board.style.gridTemplateColumns = `repeat(${g.w}, ${cellPx}px)`;
+
+  if (!g.partial || board.children.length !== g.w * g.h) {
+    board.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < g.w * g.h; i++) {
+      const c = document.createElement("div");
+      c.className = "cell";
+      c.dataset.i = i;
+      frag.appendChild(c);
+    }
+    board.appendChild(frag);
+  }
+  const kids = board.children;
+  for (const [i, n] of g.cells) {
+    const c = kids[i]; if (!c) continue;
+    c.className = `cell open${n ? " n" + n : ""}`;
+    c.textContent = n || "";
+  }
+  if (g.flags) {
+    const fset = new Set(g.flags);
+    for (let i = 0; i < kids.length; i++) {
+      if (!kids[i].classList.contains("open")) {
+        kids[i].classList.toggle("flag", fset.has(i));
+      }
+    }
+  }
+  for (const i of g.boom || []) if (kids[i]) kids[i].classList.add("mine", "boom");
+  for (const i of g.mines || []) if (kids[i] && !kids[i].classList.contains("flag")) kids[i].classList.add("mine");
+  for (let i = 0; i < kids.length; i++) kids[i].classList.toggle("defuse-target", defuseMode && g.kind === "dungeon");
+
+  const flagged = g.flags ? g.flags.length : document.querySelectorAll("#board .flag").length;
+  $("hud-mines").textContent = String(Math.max(0, g.m - flagged)).padStart(3, "0");
+  $("hud-mode").textContent = g.kind === "dungeon" ? `Floor ${g.run?.floor || 1}` : g.mode.toUpperCase();
+  $("hud-ng").textContent = g.noGuess ? "(No-Guess)" : "";
+  $("face-btn").textContent = g.status === "won" ? "Won!" : g.status === "lost" ? "Boom!" : "New Board";
+
+  if (tickTimer) clearInterval(tickTimer);
+  const startMs = Date.now() - g.elapsed;
+  const updateClock = () => {
+    const s = g.status === "ready" ? 0 : g.status === "playing" ? Math.floor((Date.now() - startMs) / 1000) : Math.floor(g.elapsed / 1000);
+    $("hud-time").textContent = String(Math.min(999, s)).padStart(3, "0");
+  };
+  updateClock();
+  if (g.status === "playing") tickTimer = setInterval(updateClock, 250);
+
+  renderDungeonHud(g);
+  if (g.kind !== "duel") $("duel-hud").classList.add("hidden");
+}
+
+function renderDungeonHud(g) {
+  const hud = $("dungeon-hud"), ov = $("dungeon-overlay");
+  if (g.kind !== "dungeon" || !g.run) { hud.classList.add("hidden"); ov.classList.add("hidden"); return; }
+  const r = g.run, sk = r.skills || { scan: 0, defuse: 0, guard: 0 };
+  hud.classList.remove("hidden");
+  hud.innerHTML = `
+    <span class="stat-pill">Floor ${r.floor}</span>
+    <span class="stat-pill">Hearts: ${r.hearts}</span>
+    <span class="stat-pill">Run Gold: ${r.loot}</span>
+    <span class="mod-tag">${esc(r.room.name)}</span>
+    ${r.mod && r.mod.id !== "none" ? `<span class="mod-tag">${esc(r.mod.name)}: ${esc(r.mod.text)}</span>` : ""}
+    ${r.goal ? `<span class="muted">Goal: <b>${esc(r.goal.text)}</b></span>` : ""}
+    <div class="row" style="margin-left:auto">
+      <button id="sk-scan" ${sk.scan < 1 ? "disabled" : ""}>Scan (${sk.scan})</button>
+      <button id="sk-defuse" class="skill-btn${defuseMode ? " active" : ""}" ${sk.defuse < 1 ? "disabled" : ""}>Defuse (${sk.defuse})</button>
+      <button id="sk-guard" ${sk.guard < 1 || r.guardActive ? "disabled" : ""}>${r.guardActive ? "Guard ON" : `Guard (${sk.guard})`}</button>
+    </div>
+  `;
+  $("sk-scan")?.addEventListener("click", () => send("skill_scan"));
+  $("sk-defuse")?.addEventListener("click", () => { defuseMode = !defuseMode; renderGame(curGame); toast(defuseMode ? "Defuse ON: click any closed square to disarm." : "Defuse OFF."); });
+  $("sk-guard")?.addEventListener("click", () => send("skill_guard"));
+
+  if (r.choices && r.choices.length) {
+    ov.classList.remove("hidden");
+    ov.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px"><b>Floor cleared! Choose a relic (or extract for +50% gold):</b><button id="extract-btn" class="btn-go">Extract (+${Math.round(r.loot * 0.5)}g)</button></div>
+      <div class="grid3">${r.choices.map((c) => `<button data-relic="${esc(c.id)}" style="text-align:left;padding:8px">${esc(c.text)}</button>`).join("")}</div>`;
+    $("extract-btn")?.addEventListener("click", () => send("skill_extract"));
+  } else if (r.doors && r.doors.length) {
+    ov.classList.remove("hidden");
+    ov.innerHTML = `<b>Choose your next room:</b><div class="grid3" style="margin-top:6px">${r.doors.map((d) => `<button data-door="${esc(d.id)}" style="text-align:left;padding:8px"><b>${esc(d.name)}</b><br><span class="muted">${esc(d.text)}</span></button>`).join("")}</div>`;
+  } else if (r.shop) {
+    ov.classList.remove("hidden");
+    ov.innerHTML = `<b>Merchant:</b><div class="row" style="margin-top:6px">${r.shop.map((w) => `<button data-merch="${esc(w.id)}">${esc(w.name)} (${w.price}g)</button>`).join("")}<button data-merch="leave" class="btn-go">Continue</button></div>`;
+  } else if (r.forge) {
+    ov.classList.remove("hidden");
+    ov.innerHTML = `<b>Runic Forge (Spend Iron):</b><div class="row" style="margin-top:6px">
+      <button data-forge="scan">+1 Scan (2 iron)</button>
+      <button data-forge="defuse">+1 Defuse (2 iron)</button>
+      <button data-forge="guard">+1 Guard (2 iron)</button>
+      <button data-forge="shield">+1 Shield Charm (3 iron)</button>
+      <button data-forge="leave" class="btn-go">Enter Floor</button>
+    </div>`;
+  } else if (r.shrine) {
+    ov.classList.remove("hidden");
+    ov.innerHTML = `<b>Blood Shrine:</b> Sacrifice 1 heart for +80 gold and +2 gems?<div class="row" style="margin-top:6px">
+      <button data-shrine="offer" class="btn-danger">Make Offering</button>
+      <button data-shrine="leave" class="btn-go">Decline &amp; Enter Floor</button>
+    </div>`;
   } else {
-    const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
-    const STAT_ICONS = { "Games won": "trophy", "Win rate": "check", Streak: "streak", "Duel rating": "rank", Duels: "swords", "Best Beginner": "clock", "Best Intermediate": "clock", "Best Expert": "clock", "Best 3BV/s": "speed", "Deepest floor": "door", "Squares opened": "grid", Achievements: "rank", Trophies: "trophy" };
-    const time = (k) => (me.best[k] ? me.best[k] + "s" : "-");
-    const stats = { "Games won": `${me.won} of ${me.played}`, "Win rate": me.played ? Math.min(100, Math.round((me.won / me.played) * 100)) + "%" : "-", Streak: `${me.streak} (best ${me.bestStreak})`, "Duel rating": `${me.rank} ${me.elo}`, Duels: `${me.duelsWon} won, ${me.duelsLost} lost`, "Best Beginner": time("beginner"), "Best Intermediate": time("intermediate"), "Best Expert": time("expert"), "Best 3BV/s": me.bestBvs || "-", "Deepest floor": me.deepest, "Squares opened": me.cellsTotal, Achievements: me.ach.length, Trophies: me.trophies.length };
-    const claimBox = me.isGuest ? `<div class="sunk" style="border-color:#0a246a"><b>Claim Guest Account</b><br><small>Set a username and password to convert this guest account without losing any progress, gold, or gear.</small><div class="row" style="margin-top:6px"><input id="claim-name" placeholder="New username" maxlength="16"><input id="claim-pass" type="password" placeholder="Password (6+)" autocomplete="new-password"><button id="claim-btn" class="btn-go">Claim Account</button></div></div>` : "";
-    h = claimBox + `<div class="sunk"><div class="me-card">${renderPfp(me.avatar, true)} ${playerBadge(me, false)} <span>Level <b>${me.level}</b> (${me.xp}/${me.xpNeed} XP)</span></div><div class="bar"><i style="width:${(me.xp / me.xpNeed) * 100}%"></i></div><div class="stat-grid">${Object.entries(stats).map(([k, v]) => `<div class="wp-stat"><small>${ICONS[STAT_ICONS[k]]}${k}</small><b>${v}</b></div>`).join("")}</div></div>` +
-      `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
-      (!me.isAdmin && new URLSearchParams(location.search).has("admin") ? `<div class="sunk"><b>Admin key:</b> <input id="adm-secret" type="password" placeholder="Admin secret"> <button id="adm-claim" class="btn-danger">Activate</button></div>` : "") +
-      table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr><tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr><tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr><tr><td>Fast click (open on pointer down)</td><td>${sel("fast", ["on", "off"])}</td></tr><tr><td>Sounds</td><td>${sel("sound", ["on", "off"])}</td></tr>`) +
-      `<div class="row" style="margin-top:8px"><button data-logout class="btn-danger">Log out</button></div>`;
+    ov.classList.add("hidden");
   }
-  const f = document.activeElement, focus = f && f.id && $("panel").contains(f) ? { id: f.id, pos: f.selectionStart } : null;
-  const typed = drawnTab === tab ? [...$("panel").querySelectorAll("input[id],select[id]")].filter((el) => el.id !== "board-sel").map((el) => [el.id, el.value]) : [];
-  $("panel").innerHTML = h; drawnTab = tab; decorate($("panel"));
-  for (const [id, value] of typed) { const el = $(id); if (el && (el.tagName === "INPUT" || [...el.options].some((o) => o.value === value))) el.value = value; }
-  if (focus && $(focus.id)) { $(focus.id).focus(); try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
 }
 
-$("modes").innerHTML = `<b>Mode:</b><select id="mode" aria-label="Game mode"></select>`;
-$("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-go">Start</button></div>
-  <div class="row" data-catbox="dungeon"><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
-  <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
-drawModes();
-function newSolo(mode) { lastMode = mode; drawn = ""; $("winpop").hidden = true; send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
-function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }
-function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
-const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems", toolkit: "hammer", compass: "radar" };
-function drawGame(changed) {
-  $("game").hidden = false; applyCosmetics();
-  const key = `${game.kind}:${game.w}x${game.h}`, board = $("board");
-  if (drawn !== key) { drawn = key; changed = null; board.style.gridTemplateColumns = `repeat(${game.w}, var(--cell))`; board.innerHTML = Array.from({ length: game.w * game.h }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join(""); }
-  const cells = board.children;
-  if (changed) { changed.forEach(paintNumber); board.querySelectorAll(".wait").forEach((c) => c.classList.remove("wait")); }
-  else {
-    for (const c of cells) { c.className = "cell"; c.textContent = ""; }
-    game.cells.forEach(paintNumber); for (const i of game.flags) cells[i].className = "cell flag";
-    if (game.status === "won") for (const i of game.mines) cells[i].className = "cell flag";
-    else for (const i of game.mines) if (!game.flags.includes(i)) cells[i].className = "cell open mine";
-    for (const i of game.boom) cells[i].className = "cell open boom";
-  }
-  if (!changed) fitBoard();
-  counter(); $("smiley").innerHTML = game.status === "won" ? ICONS.win : game.status === "lost" ? ICONS.lose : ICONS.smile; tick();
-  const run = game.run;
-  const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("info").innerHTML = run ? `${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.guardActive ? ` | <b>GUARD ON</b>` : "") + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
-  for (const [i, type] of game.found || []) cells[i].classList.add("loot", `l-${type}`);
-  drawDungeon(run);
+function renderDuelHud(d) {
+  const hud = $("duel-hud");
+  hud.classList.remove("hidden");
+  hud.innerHTML = d.players.map((p) => `
+    <div class="pbar">
+      <div class="row" style="justify-content:space-between">
+        <span>${avSvg(p.avatar)} ${ctryTag(p.country)} ${fmtName(p)} <span class="muted">(${p.elo})</span></span>
+        <b>${p.progress}%</b>
+      </div>
+      <div class="pbar-track"><div class="pbar-fill" style="width:${p.progress}%"></div></div>
+    </div>
+  `).join("") + (d.over ? `<div class="row"><b>${esc(d.result?.winner || "")} won!</b> <span class="muted">${esc(d.result?.reason || "")} ${d.result?.rated ? `(${d.result.delta} Elo)` : ""}</span> <button id="rematch-btn" class="btn-go">Rematch (${d.votes}/2)</button></div>` : "");
+  $("rematch-btn")?.addEventListener("click", () => send("rematch"));
 }
-const ROOM_ICONS = { cavern: "door", vault: "gold", den: "swords", camp: "heart", merchant: "cart", forge: "hammer", shrine: "gems", golem: "shield", clock: "clock", frost: "winter" };
-function drawDungeon(run) {
-  const box = $("relics"); box.hidden = !run;
-  if (!run) return;
-  const title = (icon, text) => `<b class="amt">${ICONS[icon]}${text}</b>`;
-  const option = (attr, id, icon, name, text) => `<button ${attr}="${id}" style="text-align:left">${ICONS[icon]}<span><b>${esc(name)}</b>${text ? `<br><small>${text}</small>` : ""}</span></button>`;
-  const skills = run.skills || { scan: 0, defuse: 0, guard: 0 };
-  const skillBar = (game.status === "playing" && !run.choices.length && !run.shop && !run.forge && !run.shrine)
-    ? `<div class="row" style="margin:6px 0 0">
-        <b>Skills:</b>
-        <button id="sk-scan" class="btn-info" ${skills.scan < 1 ? "disabled" : ""}>Scan (${skills.scan})</button>
-        <button id="sk-defuse" class="${defuseMode ? "on" : "btn-warn"}" ${skills.defuse < 1 ? "disabled" : ""}>${defuseMode ? "Defuse ON (click tile)" : `Defuse (${skills.defuse})`}</button>
-        <button id="sk-guard" class="${run.guardActive ? "on" : "btn-go"}" ${skills.guard < 1 || run.guardActive ? "disabled" : ""}>${run.guardActive ? "Guard Active" : `Guard (${skills.guard})`}</button>
-      </div>` : "";
-  if (game.status === "lost") box.innerHTML = `${title("heart", "Your run is over.")} You reached floor ${run.floor}. Tap the face to try again.`;
-  else if (run.choices.length) box.innerHTML = `${title("gems", "Floor cleared! Pick a relic or Extract")}
-    <div class="row" style="margin:6px 0 0">${run.choices.map((c) => { const [name, ...text] = c.text.split(": "); return option("data-relic", c.id, RELIC_ICONS[c.id] || "gems", name, decorateText(esc(text.join(": ")))); }).join("")}
-    <button id="sk-extract" class="btn-warn">${ICONS.gold}<span><b>Extract Now</b><br><small>Bank +${Math.round(run.loot * 0.5)} bonus gold &amp; end run</small></span></button></div>`;
-  else if (run.doors.length) box.innerHTML = `${title("door", `Choose the door to floor ${run.floor}`)}<div class="row" style="margin:6px 0 0">${run.doors.map((d) => option("data-door", d.id, ROOM_ICONS[d.id], d.name, esc(d.text))).join("")}</div>`;
-  else if (run.shop) box.innerHTML = `${title("cart", "Merchant")} You have ${amount("gold", me.gold)}<div class="row" style="margin:6px 0 0">${run.shop.map((w) => option("data-ware", w.id, w.id === "heart" ? "heart" : w.id === "radar" || w.id === "scan" ? "radar" : w.id === "defuse" ? "hammer" : "shield", w.name, amount("gold", w.price))).join("")}<button data-ware="leave" class="btn-go">${ICONS.door}Continue</button></div>`;
-  else if (run.forge) box.innerHTML = `${title("hammer", "Runic Forge")} You have ${amount("iron", me.iron)}<div class="row" style="margin:6px 0 0">
-    ${option("data-forge", "scan", "radar", "+1 Scan Charge", amount("iron", 2))}
-    ${option("data-forge", "defuse", "hammer", "+1 Defuse Charge", amount("iron", 2))}
-    ${option("data-forge", "guard", "shield", "+1 Guard Charge", amount("iron", 2))}
-    ${option("data-forge", "shield", "shield", "+1 Shield Charm", amount("iron", 3))}
-    <button data-forge="leave" class="btn-go">${ICONS.door}Enter Board</button></div>`;
-  else if (run.shrine) box.innerHTML = `${title("gems", "Blood Shrine")} Current hearts: ${run.hearts}<div class="row" style="margin:6px 0 0">
-    <button data-shrine="offer" class="btn-danger" ${run.hearts <= 1 ? "disabled" : ""}>${ICONS.heart}Sacrifice 1 Heart (+80 gold, +2 gems)</button>
-    <button data-shrine="leave" class="btn-go">${ICONS.door}Skip &amp; Enter Board</button></div>`;
-  else box.innerHTML = `${title(ROOM_ICONS[run.room.id], `Floor ${run.floor}: ${esc(run.room.name)}`)}` + (run.mod && run.mod.id !== "none" ? ` <span class="mod-tag">${esc(run.mod.name)}: ${esc(run.mod.text)}</span>` : "") + ` <small>${esc(run.room.text)}</small>${run.goal ? `<br>${title("check", "Bonus goal:")} ${esc(run.goal.text)}` : ""}${skillBar}<br><small>Hidden loot: <span class="key l-chest"></span> gold <span class="key l-potion"></span> heart <span class="key l-gem"></span> gem <span class="key l-scroll"></span> radar</small>`;
-}
-function drawDuel() {
-  const r = duel.result; $("duel").hidden = false;
-  $("duel").innerHTML = duel.players.map((p) => `<div>${playerBadge(p, false)} - ${p.rank} ${p.elo} ${p.id === duel.you ? "(you)" : ""} ${p.progress}%<div class="bar"><i style="width:${p.progress}%"></i></div></div>`).join("") + (duel.over ? `<div class="row" style="margin:6px 0 0">${r ? `<b>${r.winnerId === duel.you ? "You win!" : "You lose."}</b> ${esc(r.reason)}. ${r.rated ? `Rating ${r.winnerId === duel.you ? "+" : "-"}${r.delta}` : "Unrated"}` : ""}<button data-rematch class="btn-go">Rematch (${duel.votes}/2)</button><button data-leave class="btn-danger">Leave</button></div>` : "");
-  decorate($("duel"));
-}
-function tick() { const s = !game || game.status === "ready" ? 0 : running ? (Date.now() - started) / 1000 : game.elapsed / 1000; $("time").textContent = String(Math.min(999, Math.max(0, Math.floor(s)))).padStart(3, "0"); }
-setInterval(() => running && tick(), 150);
 
-function act(i, button) {
-  if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
-  if (defuseMode && button === "left" && game.kind === "dungeon") {
-    defuseMode = false; applyCosmetics(); send("skill_defuse", { i }); return;
-  }
-  const cell = $("board").children[i];
-  if (cell.classList.contains("open")) { if (binds.chord === button && cell.textContent) send("chord", { i }); return; }
-  let action = binds[button]; if (flagMode && button === "left") action = action === "flag" ? "reveal" : "flag";
-  if (action === "flag") return flag(i); if (cell.classList.contains("flag")) return;
-  cell.classList.add("wait"); send("reveal", { i });
+function showWinPopup(m) {
+  $("wm-title").textContent = `${m.mode} Cleared${m.pb ? " — NEW PB!" : ""}`;
+  const g = m.gains || {};
+  $("wm-body").innerHTML = `
+    ${m.note ? `<p><b>${esc(m.note)}</b></p>` : ""}
+    <div class="stat-grid">
+      <div class="stat-box"><b>${m.time}s</b><span class="muted">Time</span></div>
+      <div class="stat-box"><b>${m.bv}</b><span class="muted">3BV</span></div>
+      <div class="stat-box"><b>${m.bvs}</b><span class="muted">3BV/s</span></div>
+      <div class="stat-box"><b>${m.zini}</b><span class="muted">ZiNi (est)</span></div>
+      <div class="stat-box"><b>${m.eff}%</b><span class="muted">Efficiency</span></div>
+      <div class="stat-box"><b>${m.cps}</b><span class="muted">CPS (${m.clicks})</span></div>
+    </div>
+    <p><b>Rewards:</b> +${g.gold || 0} gold, +${g.iron || 0} iron, +${g.xp || 0} XP${g.gems ? `, +${g.gems} gems` : ""}</p>
+    <p class="muted">Streak: ${m.streak} (Best: ${m.bestStreak})${m.assisted ? " — Assisted run (unranked)" : ""}</p>
+    ${(m.trophies || []).length ? `<p><b>Trophies earned:</b> ${esc(m.trophies.join(", "))}</p>` : ""}
+  `;
+  $("win-modal").classList.remove("hidden");
 }
-function flag(i) {
-  if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
-  const cell = $("board").children[i]; if (cell.classList.contains("open") || game.run?.choices?.length) return;
-  if (game.run?.room?.noFlags) return toast("The Frost Witch froze your flags!");
-  const on = cell.classList.toggle("flag"); game.flags = on ? game.flags.concat(i) : game.flags.filter((x) => x !== i);
-  counter(); beep(on ? 300 : 220, 35); send("flag", { i });
-}
-let hover = -1, hold = null, held = false, lastTouch = 0;
-const idx = (e) => (e.target.dataset.i === undefined ? -1 : Number(e.target.dataset.i));
-$("board").addEventListener("contextmenu", (e) => e.preventDefault());
-$("board").addEventListener("pointerover", (e) => (hover = idx(e)));
-$("board").addEventListener("pointerleave", () => (hover = -1));
-$("board").addEventListener("pointerdown", (e) => {
-  const i = idx(e); if (i < 0) return;
-  if (e.pointerType === "touch") { lastTouch = Date.now(); held = false; hold = setTimeout(() => { held = true; if (!e.target.classList.contains("open")) { flag(i); navigator.vibrate?.(30); } }, 300); }
-  else if (e.button === 2) act(i, "right");
-  else if (e.button === 0) { $("smiley").innerHTML = ICONS.oh; if (binds.fast === "on") act(i, "left"); else if (!e.target.classList.contains("open")) e.target.classList.add("down"); }
-});
-$("board").addEventListener("pointerup", (e) => { clearTimeout(hold); const i = idx(e); if (i >= 0 && e.button === 0 && e.pointerType !== "touch" && binds.fast !== "on") act(i, "left"); });
-$("board").addEventListener("pointercancel", () => clearTimeout(hold));
-$("board").addEventListener("click", (e) => { const i = idx(e); if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left"); });
-document.addEventListener("pointerup", () => { document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down")); if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile; });
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { $("winpop").hidden = true; $("modal").hidden = true; defuseMode = false; applyCosmetics(); return; }
-  if (e.target.matches("input,select")) return;
-  if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
-  if (e.code === "Space" && hover >= 0 && tab === "play" && game) { e.preventDefault(); const cell = $("board").children[hover]; cell.classList.contains("open") ? send("chord", { i: hover }) : flag(hover); }
-});
 
-document.addEventListener("contextmenu", (e) => {
-  if (e.target.dataset.ti !== undefined) { e.preventDefault(); tutClick(Number(e.target.dataset.ti), true); }
-});
-document.addEventListener("click", (e) => {
-  if (e.target.dataset.ti !== undefined) { tutClick(Number(e.target.dataset.ti), false); return; }
-  const who = e.target.closest("[data-who]"); if (who) return send("profile", { id: who.dataset.who });
-  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (b.id === "guest-btn") return send("guest");
-  if (b.id === "tut-open-btn") return openTab("tutorial");
-  if (b.id === "tut-to-play") return openTab("play");
-  if (b.id === "tut-reset") { initTutBoard(tutActive); return drawPanel(); }
-  if (b.id === "tut-mark-done") { send("tutorial_complete", { id: tutActive }); return; }
-  if (d.tutMod) { initTutBoard(d.tutMod); return drawPanel(); }
-  if (b.id === "sk-scan") return send("skill_scan");
-  if (b.id === "sk-guard") return send("skill_guard");
-  if (b.id === "sk-defuse") { defuseMode = !defuseMode; applyCosmetics(); return drawDungeon(game?.run); }
-  if (b.id === "sk-extract") { if (confirm("Extract now and end this run?")) send("skill_extract"); return; }
-  if (d.forge) return send("forge", { id: d.forge });
-  if (d.shrine) return send("shrine", { id: d.shrine });
-  if (b.id === "claim-btn") return send("claim_guest", { name: $("claim-name").value, pass: $("claim-pass").value });
-  if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
-  else if (d.tab) openTab(d.tab);
-  else if (d.sec) { styleSec = d.sec; drawPanel(); }
-  else if (b.id === "menu-mode") { store.set("ms_menu", isFull() ? "simple" : "full"); if (!isFull() && (tab !== "play" && (groupOf(tab) === "style" || (GROUPS[groupOf(tab)] || []).some((x) => x[0] === tab && x[2])))) tab = "play"; drawLayout(); if (data) drawStats(); drawPanel(); }
-  else if (b.id === "more") { moreOpen = !moreOpen; drawStats(); }
-  else if (b.id === "helpbtn") { store.set("ms_help", helpOpen() ? "0" : "1"); drawLayout(); }
-  else if (b.id === "chat-toggle") { store.set("ms_chat_open", chatOpen() ? "0" : "1"); drawLayout(); drawChat(); }
-  else if (d.friendAdd) send("friendAdd", { id: d.friendAdd });
-  else if (d.friendRm) send("friendRemove", { id: d.friendRm });
-  else if (d.dmOpen) { dmTarget = d.dmOpen; tab = "friends"; send("dmHistory", { withId: dmTarget }); drawPanel(); }
-  else if (b.id === "bio-save") send("setProfile", { bio: $("bio-input").value });
-  else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
-  else if (b.id === "adm-claim") send("admin_claim", { secret: $("adm-secret").value });
-  else if (b.id === "adm-ann-btn") { send("admin_announce", { text: $("adm-ann").value }); $("adm-ann").value = ""; }
-  else if (b.id === "adm-clear-chat") send("admin_clear_chat");
-  else if (b.id === "adm-lock-duels") send("admin_toggle_duels");
-  else if (b.id === "drop-send") send("admin_gift_drop", { label: $("drop-label").value, gold: $("drop-gold").value, iron: $("drop-iron").value, gems: $("drop-gems").value, tokens: $("drop-tokens").value });
-  else if (d.adm) send("admin_mod", { targetId: $("adm-target").value, action: d.adm, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value });
-  else if (b.id === "give-apply") send("admin_give", { targetId: $("adm-target").value, gold: $("give-gold").value, iron: $("give-iron").value, gems: $("give-gems").value, tokens: $("give-tokens").value, xp: $("give-xp").value, title: $("give-title").value === "-" ? "" : $("give-title").value || undefined, textFont: $("give-font").value });
-  else if (d.equip) send("equip", { kind: d.equip, id: d.id });
-  else if (d.pfp) send("setProfile", { avatar: d.pfp });
-  else if (d.solo) newSolo(d.solo); else if (d.send) send(d.send); else if (d.challenge) send("challenge", { id: d.challenge, mode: $("dmode").value });
-  else if ("daily" in d) { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); }
-  else if ("dungeon" in d) send("dungeon"); else if ("restart" in d) { if (confirm("Abandon current run?")) send("dungeon", { restart: true }); }
-  else if ("quick" in d) send("queue", { mode: $("dmode").value });
-  else if ("room" in d) $("room").value.trim() ? send("room", { name: $("room").value, mode: $("dmode").value }) : toast("Type a room name first.");
-  else if ("leave" in d) send("leave"); else if ("rematch" in d) send("rematch"); else if (d.relic) send("relic", { id: d.relic });
-  else if (d.door) send("door", { id: d.door }); else if (d.ware) send("merchant", { id: d.ware });
-  else if (d.act) send(d.act, { id: d.id }); else if (d.board) send("board", { type: d.board });
-  else if ("logout" in d) { store.set("ms_token", ""); location.reload(); }
-  else if (d.ch) { chatCh = d.ch; store.set("ms_ch", chatCh); document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b)); drawChat(); }
-});
-$("smiley").onclick = () => { if (!game) return; if (game.kind === "solo") newSolo(game.mode === "custom" ? "custom" : game.mode); else if (game.kind === "dungeon" && game.status === "lost") send("dungeon"); };
-$("radar").onclick = () => {
-  if (!game || game.status !== "playing" || game.kind === "duel" || game.kind === "daily") return toast("Radar works in a solo or dungeon game, after your first tap.");
-  if (!me.radar) return toast("No Radar Charms left. Make one in Progress, Crafting.");
-  send("radar");
-};
-$("flagmode").onclick = () => { flagMode = !flagMode; $("flagmode").classList.toggle("on", flagMode); };
-const autoFit = () => store.get("ms_fit") !== "0";
-function setCell(px) { document.documentElement.style.setProperty("--cell", px + "px"); $("zoom").value = px; }
-function fitBoard() {
-  $("fit").classList.toggle("on", autoFit());
-  if (!autoFit() || !game || $("play").hidden || $("main").hidden) return;
-  const gaps = $("board").classList.contains("bs-rounded") ? [2, 8] : [0, 0];
-  const wide = $("game").parentElement.clientWidth - 24 - gaps[1], tall = innerHeight - $("head").offsetHeight - 60 - gaps[1];
-  const px = Math.floor(Math.min((wide - gaps[0] * (game.w - 1)) / game.w, (tall - gaps[0] * (game.h - 1)) / game.h));
-  setCell(Math.max(22, Math.min(48, px)));
+function renderProfile(d) {
+  const u = d.me;
+  $("prof-av-preview").innerHTML = avSvg(u.avatar, true);
+  $("prof-name-preview").innerHTML = `${ctryTag(u.country)} ${fmtName(u)}`;
+  $("prof-bio-preview").textContent = u.bio || "No bio set.";
+  $("prof-bio").value = u.bio || "";
+  $("prof-country").innerHTML = d.countries.map((c) => `<option value="${c}"${c === u.country ? " selected" : ""}>${c || "None"}</option>`).join("");
+  $("prof-avatars").innerHTML = d.avatars.map((a) => `<button type="button" data-av="${a}" style="padding:3px;${a === u.avatar ? "outline:2px solid #2c6e3b" : ""}">${avSvg(a)}</button>`).join("");
+  $("prof-stats").innerHTML = `
+    <div class="stat-box"><b>${u.won}</b><span class="muted">Wins / ${u.played}</span></div>
+    <div class="stat-box"><b>${u.duelsWon}-${u.duelsLost}</b><span class="muted">Duels</span></div>
+    <div class="stat-box"><b>${u.peak}</b><span class="muted">Peak Elo</span></div>
+    <div class="stat-box"><b>${u.bestStreak}</b><span class="muted">Best Streak</span></div>
+    <div class="stat-box"><b>${u.bestBvs}</b><span class="muted">Best 3BV/s</span></div>
+    <div class="stat-box"><b>${u.deepest}</b><span class="muted">Max Floor</span></div>
+  `;
+  $("prof-bests").textContent = `Best Times — Beg: ${u.best.beginner || "-"}s | Int: ${u.best.intermediate || "-"}s | Exp: ${u.best.expert || "-"}s`;
+  $("gear-list").innerHTML = d.gear.map((g) => `
+    <div class="card">
+      <h4>${esc(g.name)} (Lv.${g.level}/5)</h4>
+      <div class="muted" style="margin-bottom:6px">${esc(g.text)}</div>
+      ${g.cost ? `<button data-up="${g.id}">Upgrade (${fmtCost(g.cost)})</button>` : `<span class="muted"><b>MAX LEVEL</b></span>`}
+    </div>
+  `).join("");
 }
-addEventListener("resize", fitBoard);
-$("zoom").oninput = () => { store.set("ms_fit", "0"); store.set("ms_zoom", $("zoom").value); setCell($("zoom").value); $("fit").classList.remove("on"); };
-$("fit").onclick = () => { store.set("ms_fit", "1"); fitBoard(); };
-if (!autoFit() && store.get("ms_zoom")) setCell(store.get("ms_zoom"));
 
-document.addEventListener("input", (e) => {
-  if (e.target.id === "adm-filter") { adminFilter = e.target.value; drawPanel(); }
-  if (e.target.id === "online-filter") { onlineFilter = e.target.value; drawPanel(); }
-});
-document.addEventListener("change", (e) => {
-  if (e.target.dataset.bind) { binds[e.target.dataset.bind] = e.target.value; store.set("ms_binds", JSON.stringify(binds)); }
-  if (e.target.id === "mode") pickMode(e.target.value);
-  if (e.target.id === "board-sel") send("board", { type: e.target.value });
-  if (e.target.id === "country-sel") send("setProfile", { country: e.target.value });
-});
-document.addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (e.target.id === "authform") send(e.submitter?.name || "login", { name: $("name").value, pass: $("pass").value });
-  if (e.target.id === "clubform") { send("clubCreate", { name: $("cname").value, tag: $("ctag").value }); setTimeout(() => send("clubs"), 300); }
-  if (e.target.id === "chatform") { send("chat", { ch: chatCh, text: $("chattext").value }); $("chattext").value = ""; }
-  if (e.target.id === "dmform") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) { send("dm", { toId: fid, text: $("dmtext").value }); $("dmtext").value = ""; } }
-});
-function when(ts) {
-  if (!ts) return "";
-  const d = new Date(ts), t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return `<span class="when">${d.toDateString() === new Date().toDateString() ? "" : d.toLocaleDateString([], { day: "numeric", month: "short" }) + " "}${t}</span>`;
+function fmtCost(cost) {
+  return Object.entries(cost).map(([k, v]) => `${v} ${k}`).join(", ");
 }
-function drawChat() {
-  const log = $("chatlog");
-  log.innerHTML = chat.filter((m) => m.ch === chatCh).map((m) => {
-    const del = (me?.isAdmin && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
-    return `<div><span>${when(m.ts)}${renderPfp(m.avatar)}${renderFlag(m.country)} <b class="tf-${esc(m.textFont || "default")}">${m.title ? esc(m.title) + " " : ""}${esc(m.from)}:</b> ${esc(m.text)} ${m.isGuest ? `<span class="guest-tag">GUEST</span>` : ""} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
-  }).join("") || `<div><small>No messages yet.</small></div>`;
+
+function renderStyles(d) {
+  const u = d.me, unl = d.unlocked;
+  $("free-themes").innerHTML = d.freeThemes.map((t) => `
+    <div class="card row" style="justify-content:space-between">
+      <span><b>${esc(t.name)}</b></span>
+      <button data-eq-kind="theme" data-eq-id="${t.id}" ${u.theme === t.id ? "disabled" : ""}>${u.theme === t.id ? "Active" : "Use"}</button>
+    </div>
+  `).join("");
+
+  const renderGroup = (elId, kind, dict, cur, previewFn) => {
+    $(elId).innerHTML = Object.entries(dict).map(([id, info]) => {
+      const ok = unl[kind].includes(id);
+      return `<div class="card">
+        <h4>${esc(info.name)} ${!ok ? '<span class="muted">(Locked)</span>' : ""}</h4>
+        <div class="muted">${esc(info.desc)}</div>
+        ${previewFn ? previewFn(id) : ""}
+        <div style="margin-top:6px">
+          ${ok ? `<button data-eq-kind="${kind}" data-eq-id="${id}" ${cur === id ? "disabled" : ""}>${cur === id ? "Equipped" : "Equip"}</button>` : `<span class="muted">Unlock via achievement</span>`}
+        </div>
+      </div>`;
+    }).join("");
+  };
+  renderGroup("style-boards", "boardStyle", d.cosmetics.boardStyle, u.boardStyle);
+  renderGroup("style-numfonts", "numFont", d.cosmetics.numFont, u.numFont, (id) => `<div class="style-preview" style="font-family:${NUM_FONTS_MAP[id]}"><span>1</span><span>2</span><span>3</span><span>4</span></div>`);
+  renderGroup("style-numcolors", "numColor", d.cosmetics.numColor, u.numColor, (id) => `<div class="style-preview">${NUM_COLORS_MAP[id].slice(0, 4).map((c, i) => `<span style="color:${c}">${i + 1}</span>`).join("")}</div>`);
+  renderGroup("style-textfonts", "textFont", d.cosmetics.textFont, u.textFont, (id) => `<div style="margin:4px 0" class="name-${id}">${esc(u.name)}</div>`);
+}
+
+function renderAwards(d) {
+  $("quest-list").innerHTML = d.quests.map((q) => `
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><b>${esc(q.scope.toUpperCase())}</b><span>${q.have}/${q.goal}</span></div>
+      <div class="muted" style="margin:4px 0">${esc(q.text)}</div>
+      <button data-claim="${q.id}" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button>
+    </div>
+  `).join("");
+
+  $("trophy-list").innerHTML = d.trophies.map((t) => `
+    <div class="trophy${t.done ? "" : " locked"}">
+      <div class="t-medal t-${t.tier}">${t.tier[0].toUpperCase()}</div>
+      <div><b>${esc(t.name)}</b><div class="muted">${esc(t.desc)}</div></div>
+    </div>
+  `).join("");
+
+  $("ach-list").innerHTML = d.achievements.map((a) => `
+    <div class="card"${a.done ? ' style="border-color:#2c6e3b"' : ""}>
+      <h4>${esc(a.name)} ${a.done ? '<span class="muted">(Done)</span>' : ""}</h4>
+      <div class="muted">${esc(a.text)} — ${a.have}/${a.goal}</div>
+      <div class="muted">Reward: +${a.gems} gems${a.reward ? ` | ${esc(a.reward.label)}` : ""}</div>
+    </div>
+  `).join("");
+}
+
+function renderShop(d) {
+  const u = d.me;
+  $("craft-list").innerHTML = Object.entries(d.craft).map(([id, item]) => `
+    <div class="card">
+      <h4>${esc(item.name)} (Own: ${u[id] || 0})</h4>
+      <div class="muted" style="margin-bottom:6px">${esc(item.text)}</div>
+      <button data-craft="${id}">Craft (${fmtCost(item.cost)})</button>
+    </div>
+  `).join("");
+  $("shop-list").innerHTML = Object.entries(d.shop).map(([id, item]) => {
+    const owned = u.owned.some((o) => o === id || o.startsWith(id + ":"));
+    return `<div class="card">
+      <h4>${esc(item.name)}</h4>
+      <div class="muted" style="margin-bottom:6px">${owned ? "Owned" : fmtCost(item.cost)}</div>
+      <button data-buy="${id}">${owned ? "Equip" : "Buy"}</button>
+    </div>`;
+  }).join("");
+}
+
+function renderChat() {
+  const log = $("chat-log");
+  const lines = chatHistory[chatCh] || [];
+  log.innerHTML = lines.map((m) => `
+    <div class="chat-line${m.isAdmin ? " admin" : ""}">
+      ${avSvg(m.avatar)} ${ctryTag(m.country)} <b>${fmtName(m)}</b>${m.title ? ` <span class="muted">[${esc(m.title)}]</span>` : ""}: ${esc(m.text)}
+      ${meData?.me.isAdmin && m.ch === "global" ? ` <button data-del-msg="${m.id}" style="padding:0 4px;font-size:10px">X</button>` : ""}
+    </div>
+  `).join("");
   log.scrollTop = log.scrollHeight;
 }
 
-document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x.dataset.ch === chatCh));
-updateNavActive();
-decorate();
-drawChat();
+function renderFriends(d) {
+  const fl = d.friends || [];
+  $("friends-list").innerHTML = fl.length ? fl.map((f) => `
+    <div class="row" style="justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(0,0,0,.1)">
+      <span>${avSvg(f.avatar)} ${ctryTag(f.country)} ${fmtName(f)} <span class="muted">${f.online ? "Online" : "Offline"}</span></span>
+      <div class="row">
+        <button data-dm="${f.id}" style="padding:1px 6px;font-size:11px">DM</button>
+        <button data-chal="${f.id}" style="padding:1px 6px;font-size:11px">Duel</button>
+        <button data-frem="${f.id}" style="padding:1px 6px;font-size:11px">X</button>
+      </div>
+    </div>
+  `).join("") : `<div class="muted">No friends added yet. Click any player in Online or Leaderboards to add them.</div>`;
+}
+
+function renderDmBox(lines) {
+  $("dm-box").classList.remove("hidden");
+  $("dm-title").textContent = `DM with ${dmWith.name}`;
+  $("dm-log").innerHTML = lines.map((l) => `<div><b>${fmtName({ name: l.from, textFont: l.textFont, isAdmin: l.isAdmin, isGuest: l.isGuest })}:</b> ${esc(l.text)}</div>`).join("");
+  $("dm-log").scrollTop = $("dm-log").scrollHeight;
+}
+
+function renderClub(d) {
+  const c = d.club;
+  if (c) {
+    $("club-area").innerHTML = `
+      <div><b>[${esc(c.tag)}] ${esc(c.name)}</b> — ${c.points} pts</div>
+      <div class="muted" style="margin:4px 0">${c.members.map((m) => `${esc(m.name)}${m.online ? " (on)" : ""}`).join(", ")}</div>
+      <button id="club-leave" class="btn-danger" style="padding:2px 8px">Leave Club</button>
+    `;
+    $("club-leave")?.addEventListener("click", () => send("clubLeave"));
+  } else {
+    $("club-area").innerHTML = `
+      <form id="club-create-form" class="row" style="margin-bottom:6px">
+        <input id="cc-name" placeholder="Club name" maxlength="24" style="width:120px">
+        <input id="cc-tag" placeholder="TAG" maxlength="4" style="width:58px">
+        <button class="btn-go">Create (500g)</button>
+      </form>
+      <button id="club-browse">Browse Clubs</button>
+      <div id="club-list" style="margin-top:6px"></div>
+    `;
+    $("club-browse")?.addEventListener("click", () => send("clubs"));
+  }
+}
+
+function renderClubList(list) {
+  const el = $("club-list"); if (!el) return;
+  el.innerHTML = list.length ? list.map((c) => `
+    <div class="row" style="justify-content:space-between;padding:2px 0">
+      <span>[${esc(c.tag)}] ${esc(c.name)} (${c.size}/50)</span>
+      <button data-cjoin="${c.id}" style="padding:1px 6px;font-size:11px">Join</button>
+    </div>
+  `).join("") : `<span class="muted">No clubs yet.</span>`;
+}
+
+function renderOnline(list) {
+  $("online-list").innerHTML = list.map((p) => `
+    <div class="row" style="justify-content:space-between;padding:3px 4px;border-bottom:1px solid rgba(0,0,0,.08)">
+      <span>${avSvg(p.avatar)} ${ctryTag(p.country)} <button data-prof="${p.id}" style="border:none;background:none;padding:0;text-decoration:underline">${fmtName(p)}</button> <span class="muted">Lv.${p.level} | ${esc(p.doing)}</span></span>
+      ${p.id !== meData?.me.id ? `<div class="row"><button data-chal="${p.id}" style="padding:1px 6px;font-size:11px">Duel</button><button data-fadd="${p.id}" style="padding:1px 6px;font-size:11px">+Friend</button></div>` : ""}
+    </div>
+  `).join("");
+}
+
+function renderBoardTable(rows) {
+  $("board-table").innerHTML = `<table><thead><tr><th>#</th><th>Player</th><th>Value</th></tr></thead><tbody>${
+    rows.length ? rows.map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${r.avatar ? avSvg(r.avatar) + " " : ""}${ctryTag(r.country)} ${r.id ? `<button data-prof="${r.id}" style="border:none;background:none;padding:0;text-decoration:underline">${fmtName(r)}</button>` : esc(r.name)}</td>
+        <td><b>${esc(r.value)}</b></td>
+      </tr>
+    `).join("") : `<tr><td colspan="3" class="muted">No entries yet.</td></tr>`
+  }</tbody></table>`;
+}
+
+function showPlayerProfile(p) {
+  $("pm-body").innerHTML = `
+    <div class="row" style="margin-bottom:8px">
+      ${avSvg(p.avatar, true)}
+      <div>
+        <div style="font-size:16px;font-weight:bold">${ctryTag(p.country)} ${fmtName(p)}</div>
+        <div class="muted">${esc(p.title)} ${p.club ? `[${esc(p.club)}]` : ""} | ${p.rank} (${p.elo})</div>
+      </div>
+    </div>
+    <p>${esc(p.bio || "No bio.")}</p>
+    <div class="stat-grid">
+      <div class="stat-box"><b>${p.won}</b><span class="muted">Wins</span></div>
+      <div class="stat-box"><b>${p.duelsWon}-${p.duelsLost}</b><span class="muted">Duels</span></div>
+      <div class="stat-box"><b>${p.trophies}</b><span class="muted">Trophies</span></div>
+    </div>
+    ${p.id !== meData?.me.id ? `<div class="row">
+      <button data-chal="${p.id}" class="btn-go">Challenge Duel</button>
+      <button data-dm="${p.id}">Message</button>
+      ${p.isFriend ? `<button data-frem="${p.id}">Remove Friend</button>` : `<button data-fadd="${p.id}">Add Friend</button>`}
+    </div>` : ""}
+  `;
+  $("prof-modal").classList.remove("hidden");
+}
+
+function renderAdmin(a) {
+  $("admin-target").innerHTML = a.users.map((u) => `<option value="${u.id}">${esc(u.name)}${u.isAdmin ? " [ADMIN]" : ""}${u.isGuest ? " [GUEST]" : ""}${u.online ? " (on)" : ""}</option>`).join("");
+  $("ag-font").innerHTML = `<option value="">Keep Font</option>` + a.textFonts.map((f) => `<option value="${f}">${f}</option>`).join("");
+  $("admin-toggle-duels").textContent = a.duelsLocked ? "Unlock Duels" : "Lock Duels";
+  $("admin-users").innerHTML = `<table><thead><tr><th>Name</th><th>Gold</th><th>Gems</th><th>Elo</th><th>Status</th></tr></thead><tbody>${
+    a.users.map((u) => `<tr><td>${fmtName(u)}</td><td>${u.gold}</td><td>${u.gems}</td><td>${u.elo}</td><td>${u.bannedUntil > Date.now() ? "BANNED" : u.mutedUntil > Date.now() ? "MUTED" : u.online ? "Online" : "Off"}</td></tr>`).join("")
+  }</tbody></table>`;
+  $("admin-log").innerHTML = a.modLog.map((l) => `<div style="border-bottom:1px solid rgba(0,0,0,.1);padding:2px 0;font-size:11px"><b>${esc(l.admin)}</b> ${esc(l.action)} → <b>${esc(l.target)}</b>: ${esc(l.detail)}</div>`).join("");
+}
+
+/* ---------------- Tabs & Events ---------------- */
+function switchTab(id) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
+  document.querySelectorAll("section[id^='tab-']").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + id));
+  if (id === "social") send("online");
+  if (id === "boards") send("board", { type: $("board-type").value });
+  if (id === "admin" && meData?.me.isAdmin) send("admin_state");
+  if (id === "market") { renderMarketTab(); send("market_get"); }
+}
+
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.id === "authform") {
+    send(e.submitter?.name || "login", {
+      name: $("name").value,
+      email: $("email").value,
+      pass: $("pass").value,
+    });
+  } else if (e.target.id === "claim-form") {
+    send("claim_guest", {
+      name: $("claim-name").value,
+      email: $("claim-email").value,
+      pass: $("claim-pass").value,
+    });
+    $("claim-modal").classList.add("hidden");
+  } else if (e.target.id === "chat-form") {
+    const t = $("chat-in").value.trim(); if (!t) return;
+    send("chat", { ch: chatCh, text: t }); $("chat-in").value = "";
+  } else if (e.target.id === "dm-form" && dmWith) {
+    const t = $("dm-in").value.trim(); if (!t) return;
+    send("dm", { toId: dmWith.id, text: t }); $("dm-in").value = "";
+  } else if (e.target.id === "club-create-form") {
+    send("clubCreate", { name: $("cc-name").value, tag: $("cc-tag").value });
+  } else if (e.target.id === "admin-announce-form") {
+    send("admin_announce", { text: $("admin-announce-in").value }); $("admin-announce-in").value = "";
+  } else if (e.target.id === "admin-drop-form") {
+    send("admin_gift_drop", { label: $("drop-label").value, gold: $("drop-gold").value, iron: $("drop-iron").value, gems: $("drop-gems").value, tokens: $("drop-tokens").value });
+  } else if (e.target.id === "list-gem-form") {
+    send("market_list_gem", { gemId: $("lg-gem").value, qty: $("lg-qty").value, price: $("lg-price").value });
+  } else if (e.target.id === "trade-form") {
+    send("trade_send", { toId: $("tr-target").value, toolUid: $("tr-tool").value, goldOffer: $("tr-gold").value });
+  } else if (e.target.id === "admin-give-form") {
+    send("admin_give", { targetId: $("admin-target").value, gold: $("ag-gold").value, iron: $("ag-iron").value, gems: $("ag-gems").value, tokens: $("ag-tokens").value, title: $("ag-title").value || undefined, textFont: $("ag-font").value || undefined });
+  }
+});
+
+let selectedAv = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.tab) return switchTab(b.dataset.tab);
+  if (b.dataset.tut) return send("tutorial_complete", { id: b.dataset.tut });
+  if (b.dataset.craftTool) return send("craft_seasonal_tool", { id: b.dataset.craftTool, strange: !!b.dataset.craftStrange });
+  if (b.dataset.buyCrate) return send("buy_crate", { id: b.dataset.buyCrate });
+  if (b.dataset.openCrate) return send("open_crate", { id: b.dataset.openCrate });
+  if (b.dataset.equipTool) return send("equip_tool", { uid: b.dataset.equipTool });
+  if (b.dataset.renameTool) { const n = prompt("Enter custom tool name (leave blank to clear, 40g):"); if (n !== null) send("rename_tool", { uid: b.dataset.renameTool, name: n }); return; }
+  if (b.dataset.listTool) { const p = prompt("Listing price in gold (50-1000000):"); if (p !== null) send("market_list_tool", { uid: b.dataset.listTool, price: p }); return; }
+  if (b.dataset.mBuy) return send("market_buy", { id: b.dataset.mBuy });
+  if (b.dataset.mCancel) return send("market_cancel", { id: b.dataset.mCancel });
+  if (b.dataset.trAcc) return send("trade_accept", { id: b.dataset.trAcc });
+  if (b.dataset.trDec) return send("trade_decline", { id: b.dataset.trDec });
+  if (b.dataset.solo) return send("solo", { mode: b.dataset.solo });
+  if (b.dataset.q) return send("queue", { mode: b.dataset.q });
+  if (b.dataset.relic) return send("relic", { id: b.dataset.relic });
+  if (b.dataset.door) return send("door", { id: b.dataset.door });
+  if (b.dataset.merch) return send("merchant", { id: b.dataset.merch });
+  if (b.dataset.forge) return send("forge", { id: b.dataset.forge });
+  if (b.dataset.shrine) return send("shrine", { id: b.dataset.shrine });
+  if (b.dataset.up) return send("upgrade", { id: b.dataset.up });
+  if (b.dataset.claim) return send("claim", { id: b.dataset.claim });
+  if (b.dataset.craft) return send("craft", { id: b.dataset.craft });
+  if (b.dataset.buy) return send("buy", { id: b.dataset.buy });
+  if (b.dataset.eqKind) return send("equip", { kind: b.dataset.eqKind, id: b.dataset.eqId });
+  if (b.dataset.cjoin) return send("clubJoin", { id: b.dataset.cjoin });
+  if (b.dataset.prof) return send("profile", { id: b.dataset.prof });
+  if (b.dataset.fadd) return send("friendAdd", { id: b.dataset.fadd });
+  if (b.dataset.frem) return send("friendRemove", { id: b.dataset.frem });
+  if (b.dataset.chal) return send("challenge", { id: b.dataset.chal, mode: "intermediate" });
+  if (b.dataset.dm) { switchTab("social"); send("dmHistory", { withId: b.dataset.dm }); $("prof-modal").classList.add("hidden"); return; }
+  if (b.dataset.delMsg) return send("admin_delete_msg", { id: b.dataset.delMsg });
+  if (b.dataset.av) {
+    selectedAv = b.dataset.av;
+    $("prof-av-preview").innerHTML = avSvg(selectedAv, true);
+    document.querySelectorAll("#prof-avatars button").forEach((x) => (x.style.outline = x.dataset.av === selectedAv ? "2px solid #2c6e3b" : ""));
+    return;
+  }
+  if (b.dataset.ch) {
+    chatCh = b.dataset.ch;
+    $("ch-global-btn").classList.toggle("btn-go", chatCh === "global");
+    $("ch-club-btn").classList.toggle("btn-go", chatCh === "club");
+    $("chat-ch-label").textContent = chatCh === "global" ? "Global chat" : "Club chat";
+    renderChat();
+    return;
+  }
+  if (b.dataset.mod) {
+    const targetId = $("admin-target").value;
+    const act = b.dataset.mod;
+    const arg = b.dataset.arg;
+    send("admin_mod", { targetId, action: act, ...(act === "mute" ? { minutes: arg } : act === "tempban" ? { hours: arg } : {}) });
+    return;
+  }
+});
+
+$("guest-btn").onclick = () => send("guest");
+$("open-claim-btn").onclick = () => $("claim-modal").classList.remove("hidden");
+$("cm-close").onclick = () => $("claim-modal").classList.add("hidden");
+$("quick-tutorial-btn").onclick = () => switchTab("guide");
+$("banner-close").onclick = () => $("banner").classList.add("hidden");
+$("logout-btn").onclick = () => { localStorage.removeItem("bv_token"); location.reload(); };
+$("daily-claim-btn").onclick = () => send("login_reward");
+$("daily-btn").onclick = () => send("daily");
+$("custom-btn").onclick = () => $("custom-form").classList.toggle("hidden");
+$("custom-go").onclick = () => send("solo", { mode: "custom", w: $("cw").value, h: $("ch").value, m: $("cm").value });
+$("radar-btn").onclick = () => send("radar");
+$("flag-toggle").onclick = () => { flagMode = !flagMode; $("flag-toggle").classList.toggle("on", flagMode); $("flag-toggle").textContent = `Flag mode: ${flagMode ? "ON" : "OFF"}`; };
+$("face-btn").onclick = () => { if (!curGame) return; if (curGame.kind === "dungeon") send("dungeon", { restart: false }); else if (curGame.kind === "solo") send("solo", { mode: curGame.mode, w: curGame.w, h: curGame.h, m: curGame.m }); };
+$("leave-btn").onclick = () => send("leave");
+$("dun-start").onclick = () => send("dungeon", { restart: false });
+$("dun-restart").onclick = () => send("dungeon", { restart: true });
+$("room-go").onclick = () => send("room", { name: $("room-name").value, mode: $("room-mode").value });
+$("duel-cancel").onclick = () => send("leave");
+$("prof-save").onclick = () => send("setProfile", { avatar: selectedAv || meData?.me.avatar, country: $("prof-country").value, bio: $("prof-bio").value });
+$("reset-classic").onclick = () => send("classic");
+$("dm-close").onclick = () => { dmWith = null; $("dm-box").classList.add("hidden"); };
+$("board-refresh").onclick = () => send("board", { type: $("board-type").value });
+$("board-type").onchange = () => send("board", { type: $("board-type").value });
+$("admin-clear-chat").onclick = () => send("admin_clear_chat");
+$("admin-toggle-duels").onclick = () => send("admin_toggle_duels");
+$("admin-refresh").onclick = () => send("admin_state");
+$("wm-close").onclick = () => $("win-modal").classList.add("hidden");
+$("pm-close").onclick = () => $("prof-modal").classList.add("hidden");
+$("crm-close").onclick = () => $("crate-modal").classList.add("hidden");
+$("inv-accept").onclick = () => { $("invite-modal").classList.add("hidden"); send("accept"); };
+$("inv-decline").onclick = () => $("invite-modal").classList.add("hidden");
+
+/* ---------------- Board Input ---------------- */
+$("board").addEventListener("contextmenu", (e) => e.preventDefault());
+$("board").addEventListener("mousedown", (e) => {
+  const c = e.target.closest(".cell"); if (!c || !curGame) return;
+  const i = Number(c.dataset.i);
+  if (defuseMode && curGame.kind === "dungeon") {
+    defuseMode = false; send("skill_defuse", { i }); return;
+  }
+  if (e.button === 2) return send("flag", { i });
+  if (e.button === 0) {
+    if (flagMode) return send("flag", { i });
+    if (c.classList.contains("open")) return send("chord", { i });
+    send("reveal", { i });
+  }
+});
+
 connect();
 </script>
 </body>

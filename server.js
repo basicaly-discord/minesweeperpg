@@ -19,6 +19,48 @@ const ADMIN_USERS = new Set([
 ]);
 const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 
+/* ---------------- IP protection & Gmail verification ---------------- */
+const MAX_ACCOUNTS_PER_IP = Number(process.env.MAX_ACCOUNTS_PER_IP || 2);
+const RESEND_API_KEY = String(process.env.RESEND_API_KEY || "");
+const EMAIL_FROM = String(process.env.EMAIL_FROM || "BV Forge <onboarding@resend.dev>");
+const PUBLIC_URL = String(process.env.PUBLIC_URL || "").replace(/\/+$/, "");
+
+function normalizeGmail(raw) {
+  const email = String(raw || "").trim().toLowerCase();
+  const m = email.match(/^([a-z0-9.+_-]+)@(gmail\.com|googlemail\.com)$/);
+  if (!m) return null;
+  const local = m[1].split("+")[0].replace(/\./g, "");
+  if (local.length < 1) return null;
+  return `${local}@gmail.com`;
+}
+
+function accountsOnIp(ip) {
+  if (!ip) return 0;
+  return Object.values(db.users).filter((u) => !u.isGuest && u.createdIp === ip).length;
+}
+
+async function sendVerificationEmail(toEmail, name, verifyUrl) {
+  if (!RESEND_API_KEY) {
+    console.log(`[DEV EMAIL] Verify ${name} (${toEmail}): ${verifyUrl}`);
+    return true;
+  }
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: EMAIL_FROM,
+      to: [toEmail],
+      subject: "Verify your BV Forge account",
+      html: `<p>Hi <b>${name}</b>,</p><p>Click the link below to verify your Gmail and unlock your BV Forge account:</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>This link expires in 24 hours.</p>`,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  return res.ok;
+}
+
 /* ---------------- storage ---------------- */
 const db = { users: {}, clubs: {}, modLog: [] };
 const dirty = { users: new Set(), clubs: new Set() };
@@ -52,22 +94,24 @@ async function loadDB() {
       for (let i = 0; i < flat.length; i += 2) db[table][flat[i]] = JSON.parse(flat[i + 1]);
     }
     db.modLog = JSON.parse((await redis(["GET", "ms:modlog"])) || "[]");
+    db.market = JSON.parse((await redis(["GET", "ms:market"])) || "{\"listings\":[],\"sales\":[]}");
   } else if (fs.existsSync(DATA_FILE)) {
     Object.assign(db, JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
   }
   if (!Array.isArray(db.modLog)) db.modLog = [];
+  if (!db.market || !Array.isArray(db.market.listings)) db.market = { listings: [], sales: [] };
   Object.values(db.users).forEach(migrate);
 }
 
 let saving = false;
 async function flush() {
-  if (saving || (!dirty.users.size && !dirty.clubs.size && !modDirty)) return;
+  if (saving || (!dirty.users.size && !dirty.clubs.size && !modDirty && !marketDirty)) return;
   saving = true;
   const batch = { users: [...dirty.users], clubs: [...dirty.clubs] };
   dirty.users.clear();
   dirty.clubs.clear();
-  const saveLog = modDirty;
-  modDirty = false;
+  const saveLog = modDirty, saveMarket = marketDirty;
+  modDirty = false; marketDirty = false;
   try {
     if (REDIS_URL) {
       for (const table of ["users", "clubs"]) {
@@ -80,6 +124,7 @@ async function flush() {
         if (del.length) await redis(["HDEL", "ms:" + table, ...del]);
       }
       if (saveLog) await redis(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
+      if (saveMarket) await redis(["SET", "ms:market", JSON.stringify(db.market)]);
     } else {
       fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db));
       fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
@@ -87,7 +132,7 @@ async function flush() {
   } catch (e) {
     console.error("save failed, will retry:", e.message);
     for (const t of ["users", "clubs"]) batch[t].forEach((id) => dirty[t].add(id));
-    modDirty ||= saveLog;
+    modDirty ||= saveLog; marketDirty ||= saveMarket;
   }
   saving = false;
 }
@@ -340,9 +385,12 @@ function migrate(u) {
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
     grantedFonts: [], isAdmin: false, isGuest: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
     tutorialDone: [],
+    createdIp: "", email: "", canonicalEmail: "", emailVerified: false,
+    verifyTokenHash: "", verifyExpires: 0,
   };
   for (const [k, v] of Object.entries(extra)) if (u[k] === undefined) u[k] = v;
   if (ADMIN_USERS.has(String(u.name || "").toLowerCase())) u.isAdmin = true;
+  ensureEcon(u);
   return u;
 }
 
@@ -357,12 +405,14 @@ function pay(u, cost) {
   return true;
 }
 
-function newUser(name, pass) {
+function newUser(name, pass, ip = "", email = "", canonicalEmail = "") {
   const salt = crypto.randomBytes(16).toString("hex");
   const isFirst = Object.keys(db.users).length === 0;
   const isAdmin = isFirst || ADMIN_USERS.has(name.toLowerCase());
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
+    createdIp: ip, email, canonicalEmail, emailVerified: isAdmin,
+    verifyTokenHash: "", verifyExpires: 0,
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
     radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
     isAdmin, isGuest: false, textFont: isAdmin ? "neon" : "default",
@@ -371,13 +421,15 @@ function newUser(name, pass) {
   });
 }
 
-function newGuest() {
+function newGuest(ip = "") {
   let name;
   do {
     name = `Guest_${crypto.randomInt(1000, 9999)}`;
   } while (Object.values(db.users).some((x) => x.name.toLowerCase() === name.toLowerCase()));
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt: "", hash: "", tokenHash: "",
+    createdIp: ip, email: "", canonicalEmail: "", emailVerified: false,
+    verifyTokenHash: "", verifyExpires: 0,
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
     radar: 1, shield: 0, owned: [], theme: "classic", title: "Guest", club: "",
     isAdmin: false, isGuest: true, textFont: "default",
@@ -622,7 +674,7 @@ function profile(u) {
   const club = db.clubs[u.club];
   const unl = unlockedCosmetics(u);
   const freeThemes = Object.entries(THEMES).filter(([, t]) => !t[10]).map(([id, t]) => ({ id, name: t[0], colors: t.slice(1, 10) }));
-  const { salt, hash, tokenHash, counters, claimed, ...pub } = u;
+  const { salt, hash, tokenHash, verifyTokenHash, verifyExpires, counters, claimed, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
@@ -641,6 +693,7 @@ function profile(u) {
     })),
     me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
+    econ: { gemsBag: u.gemsBag, crates: u.crates, tools: u.tools, equippedToolId: u.equippedToolId, gemDefs: GEM_DEFS, seasonalTools: SEASONAL_TOOLS, cratesMeta: CRATES, effects: STRANGE_EFFECTS, gemEst: Object.fromEntries(Object.keys(GEM_DEFS).map((k) => [k, estimateGemPrice(k)])), toolEst: Object.fromEntries(u.tools.map((t) => [t.uid, estimateToolPrice(t)])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -834,7 +887,6 @@ function floorCleared(u, run) {
   addXP(u, xp); count(u, "floors"); clubPoints(u, 1);
   u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
-  // Recharge 1 random skill charge on boss clear
   if (boss) {
     run.skills.scan++;
     run.skills.defuse++;
@@ -868,7 +920,10 @@ function finishSolo(u, g, won) {
     u.won++;
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false;
     if (mode) {
-      gold = goldFor(u, mode.gold); iron = mode.iron + u.gear.gloves; xp = mode.xp;
+      const tBonus = getEquippedToolBonus(u);
+      gold = Math.round(goldFor(u, mode.gold) * (1 + tBonus.goldPct / 100));
+      iron = mode.iron + u.gear.gloves + tBonus.ironBonus;
+      xp = Math.round(mode.xp * (1 + tBonus.xpPct / 100));
       u.gold += gold; u.iron += iron; addXP(u, xp); count(u, "wins");
       if (g.mode !== "beginner") count(u, "hardWins");
       clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
@@ -1045,6 +1100,186 @@ const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo
 const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g, "").trim().slice(0, n);
 function abandon(u) { const g = games.get(u.id); if (g && g.status === "playing" && ["solo", "daily"].includes(g.kind) && g.mode !== "custom") streak(u, false); }
 
+
+/* ---------------- Gems, Crates, Seasonal Crafting, Strange Tools & Economy ---------------- */
+const GEM_DEFS = {
+  ruby:     { name: "Ruby Gem",     color: "#e0243a", basePrice: 140, bonusText: "+4% Gold on wins" },
+  sapphire: { name: "Sapphire Gem", color: "#1d6fe8", basePrice: 150, bonusText: "+4% XP on wins" },
+  topaz:    { name: "Topaz Gem",    color: "#e69c17", basePrice: 165, bonusText: "+1 Iron every 2nd win" },
+  amethyst: { name: "Amethyst Gem", color: "#8c3ce6", basePrice: 210, bonusText: "+2% Dungeon loot" },
+  opal:     { name: "Opal Gem",     color: "#16b89e", basePrice: 320, bonusText: "+1% Duel Elo bonus (cap)" },
+};
+
+const STRANGE_EFFECTS = [
+  { id: "frost_edge",   name: "Frost Edge",   mult: 1.35, goldPct: 6,  xpPct: 5,  ironBonus: 0, tier: "Strange" },
+  { id: "volt_coil",    name: "Volt Coil",    mult: 1.55, goldPct: 9,  xpPct: 8,  ironBonus: 1, tier: "Strange" },
+  { id: "solar_core",   name: "Solar Core",   mult: 1.85, goldPct: 12, xpPct: 12, ironBonus: 1, tier: "Unusual" },
+  { id: "abyss_aura",   name: "Abyss Aura",   mult: 2.35, goldPct: 16, xpPct: 15, ironBonus: 2, tier: "Mythic" },
+  { id: "chrono_flame", name: "Chrono Flame", mult: 3.10, goldPct: 22, xpPct: 20, ironBonus: 2, tier: "Seasonal" },
+];
+
+const SEASONAL_TOOLS = {
+  winter_pick:  { name: "Frostbite Pickaxe", slot: "pickaxe", seasonKey: "winter", basePrice: 650,  recipe: { gems: { sapphire: 2, opal: 1 }, iron: 8,  gold: 350 } },
+  spring_matt:  { name: "Blossom Mattock",   slot: "gloves",  seasonKey: "spring", basePrice: 650,  recipe: { gems: { amethyst: 2, ruby: 1 }, iron: 8,  gold: 350 } },
+  summer_铲:    { name: "Solstice Shovel",   slot: "amulet",  seasonKey: "summer", basePrice: 700,  recipe: { gems: { topaz: 2, ruby: 1 },    iron: 10, gold: 400 } },
+  autumn_scy:   { name: "Harvest Cleaver",   slot: "vest",    seasonKey: "autumn", basePrice: 750,  recipe: { gems: { ruby: 2, amethyst: 1 }, iron: 10, gold: 450 } },
+  forge_hammer: { name: "BV Forge Hammer",   slot: "helmet",  seasonKey: null,     basePrice: 1100, recipe: { gems: { opal: 2, topaz: 2 },     iron: 15, gold: 700 } },
+};
+
+const CRATES = {
+  supply_crate: {
+    name: "Forge Supply Crate",
+    keyCost: { gold: 180, iron: 2 },
+    basePrice: 220,
+    desc: "CS2-style case: Gems, Strange Tools, or Seasonal blueprints.",
+    odds: [
+      { kind: "gem", gem: "ruby",     weight: 24 },
+      { kind: "gem", gem: "sapphire", weight: 22 },
+      { kind: "gem", gem: "topaz",    weight: 18 },
+      { kind: "gem", gem: "amethyst", weight: 12 },
+      { kind: "gem", gem: "opal",     weight: 6 },
+      { kind: "tool", template: "forge_hammer", strangeProb: 0.55, weight: 10 },
+      { kind: "tool", template: "winter_pick",  strangeProb: 0.75, weight: 8 },
+    ],
+  },
+  strange_case: {
+    name: "Strange Case #01",
+    keyCost: { gems: 3, gold: 250 },
+    basePrice: 680,
+    desc: "High chance for Strange/Unusual tools with serial numbers & effects.",
+    odds: [
+      { kind: "gem", gem: "amethyst", weight: 22 },
+      { kind: "gem", gem: "opal",     weight: 18 },
+      { kind: "tool", template: "winter_pick",  strangeProb: 0.85, weight: 16 },
+      { kind: "tool", template: "spring_matt",  strangeProb: 0.85, weight: 16 },
+      { kind: "tool", template: "summer_铲",    strangeProb: 0.90, weight: 14 },
+      { kind: "tool", template: "autumn_scy",   strangeProb: 0.90, weight: 14 },
+    ],
+  },
+};
+
+if (!db.market) db.market = { listings: [], sales: [] };
+let marketDirty = false;
+const touchMarket = () => { marketDirty = true; scheduleFlush(); };
+
+function nextSerial(templateId) {
+  const s = season();
+  const prefix = `BV-${s.id.slice(2, 4)}${s.key[0].toUpperCase()}-${templateId.slice(0, 3).toUpperCase()}`;
+  const rnd = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const n = crypto.randomInt(1000, 9999);
+  return `${prefix}-${n}${rnd}`;
+}
+
+function makeToolInstance(ownerId, templateId, forceStrange = false) {
+  const tpl = SEASONAL_TOOLS[templateId] || SEASONAL_TOOLS.forge_hammer;
+  const isStrange = forceStrange || chance(45);
+  const eff = isStrange ? STRANGE_EFFECTS[crypto.randomInt(STRANGE_EFFECTS.length)] : null;
+  return {
+    uid: "t_" + crypto.randomBytes(6).toString("hex"),
+    templateId,
+    name: tpl.name,
+    customName: "",
+    slot: tpl.slot,
+    serial: nextSerial(templateId),
+    seasonId: season().id,
+    isStrange,
+    effect: eff ? eff.id : null,
+    effectName: eff ? eff.name : "",
+    tier: eff ? eff.tier : "Standard",
+    kills: 0,
+    ownerId,
+    createdAt: Date.now(),
+    basePrice: tpl.basePrice,
+  };
+}
+
+function ensureEcon(u) {
+  if (!u.gemsBag || typeof u.gemsBag !== "object") {
+    u.gemsBag = { ruby: 1, sapphire: 1, topaz: 0, amethyst: 0, opal: 0 };
+  }
+  for (const k of Object.keys(GEM_DEFS)) if (typeof u.gemsBag[k] !== "number") u.gemsBag[k] = 0;
+  if (!u.crates || typeof u.crates !== "object") {
+    u.crates = { supply_crate: 2, strange_case: 0 };
+  }
+  if (!Array.isArray(u.tools)) u.tools = [];
+  if (!u.equippedToolId) u.equippedToolId = null;
+  if (!Array.isArray(u.tradeOffers)) u.tradeOffers = [];
+}
+
+function estimateGemPrice(gemId) {
+  const def = GEM_DEFS[gemId];
+  if (!def) return 0;
+  const active = db.market.listings.filter((l) => l.itemType === "gem" && l.gemId === gemId);
+  const recent = (db.market.sales || []).filter((s) => s.itemType === "gem" && s.gemId === gemId).slice(-12);
+  const avgActive = active.length ? active.reduce((a, b) => a + b.price, 0) / active.length : def.basePrice;
+  const avgSale = recent.length ? recent.reduce((a, b) => a + b.price, 0) / recent.length : def.basePrice;
+  return Math.max(10, Math.round(def.basePrice * 0.25 + avgActive * 0.45 + avgSale * 0.30));
+}
+
+function estimateToolPrice(tool) {
+  const base = tool.basePrice || 650;
+  const eff = STRANGE_EFFECTS.find((e) => e.id === tool.effect);
+  const mult = eff ? eff.mult : 1;
+  const active = db.market.listings.filter((l) => l.itemType === "tool" && l.templateId === tool.templateId);
+  const recent = (db.market.sales || []).filter((s) => s.itemType === "tool" && s.templateId === tool.templateId).slice(-10);
+  const avgActive = active.length ? active.reduce((a, b) => a + b.price, 0) / active.length : base * mult;
+  const avgSale = recent.length ? recent.reduce((a, b) => a + b.price, 0) / recent.length : base * mult;
+  const renameBonus = tool.customName ? 40 : 0;
+  return Math.max(50, Math.round(base * mult * 0.35 + avgActive * 0.4 + avgSale * 0.25 + renameBonus));
+}
+
+function getEquippedToolBonus(u) {
+  ensureEcon(u);
+  const t = u.tools.find((x) => x.uid === u.equippedToolId);
+  if (!t || !t.effect) return { goldPct: 0, xpPct: 0, ironBonus: 0 };
+  const eff = STRANGE_EFFECTS.find((e) => e.id === t.effect);
+  return eff ? { goldPct: eff.goldPct, xpPct: eff.xpPct, ironBonus: eff.ironBonus } : { goldPct: 0, xpPct: 0, ironBonus: 0 };
+}
+
+function rollCrate(u, crateId) {
+  const crate = CRATES[crateId];
+  const totalW = crate.odds.reduce((a, b) => a + b.weight, 0);
+  let r = crypto.randomInt(totalW);
+  let picked = crate.odds[0];
+  for (const o of crate.odds) {
+    if (r < o.weight) { picked = o; break; }
+    r -= o.weight;
+  }
+  if (picked.kind === "gem") {
+    u.gemsBag[picked.gem] = (u.gemsBag[picked.gem] || 0) + 1;
+    return { kind: "gem", gemId: picked.gem, name: GEM_DEFS[picked.gem].name, estPrice: estimateGemPrice(picked.gem) };
+  }
+  const tool = makeToolInstance(u.id, picked.template, Math.random() < picked.strangeProb);
+  u.tools.push(tool);
+  return { kind: "tool", tool, estPrice: estimateToolPrice(tool) };
+}
+
+function sendMarket(uid) {
+  const prices = {};
+  for (const k of Object.keys(GEM_DEFS)) prices[k] = { base: GEM_DEFS[k].basePrice, est: estimateGemPrice(k) };
+  const toolPrices = {};
+  for (const [k, v] of Object.entries(SEASONAL_TOOLS)) {
+    const sample = { templateId: k, basePrice: v.basePrice, effect: "frost_edge" };
+    toolPrices[k] = { base: v.basePrice, est: estimateToolPrice(sample) };
+  }
+  const listings = db.market.listings.slice(-80).map((l) => ({
+    ...l,
+    sellerName: db.users[l.sellerId]?.name || "Unknown",
+    estPrice: l.itemType === "gem" ? estimateGemPrice(l.gemId) : estimateToolPrice(l.tool || { templateId: l.templateId, basePrice: 650, effect: l.effect }),
+  }));
+  send(uid, {
+    t: "market_state",
+    gemDefs: GEM_DEFS,
+    seasonalTools: SEASONAL_TOOLS,
+    crates: CRATES,
+    effects: STRANGE_EFFECTS,
+    gemPrices: prices,
+    toolPrices,
+    listings,
+    sales: (db.market.sales || []).slice(-20),
+  });
+}
+
 const handlers = {
   ping(u) { send(u.id, { t: "pong" }); },
   tutorial_complete(u, msg) {
@@ -1066,13 +1301,31 @@ const handlers = {
     if (Object.values(db.users).some((x) => x.id !== u.id && x.name.toLowerCase() === name.toLowerCase())) {
       return toast(u.id, "That name is taken.");
     }
+    const rawEmail = String(msg.email || "").trim().toLowerCase();
+    const canonical = normalizeGmail(rawEmail);
+    if (!canonical) return toast(u.id, "Please enter a valid @gmail.com address.");
+    if (Object.values(db.users).some((x) => x.id !== u.id && x.canonicalEmail === canonical)) {
+      return toast(u.id, "That Gmail is already registered.");
+    }
+    if (u.createdIp && accountsOnIp(u.createdIp) >= MAX_ACCOUNTS_PER_IP) {
+      return toast(u.id, `Account limit reached (${MAX_ACCOUNTS_PER_IP} accounts max per IP).`);
+    }
     u.salt = crypto.randomBytes(16).toString("hex");
     u.hash = hashPass(pass, u.salt);
     u.name = name;
+    u.email = rawEmail;
+    u.canonicalEmail = canonical;
+    u.emailVerified = false;
     u.isGuest = false;
     if (u.title === "Guest") u.title = "";
+    const vToken = crypto.randomBytes(24).toString("hex");
+    u.verifyTokenHash = sha(vToken);
+    u.verifyExpires = Date.now() + 24 * 3600000;
     touch(u);
-    toast(u.id, "Guest account claimed. All progress, gold, and gear kept.");
+    const baseUrl = PUBLIC_URL || `http://localhost:${PORT}`;
+    const verifyUrl = `${baseUrl}/verify?uid=${encodeURIComponent(u.id)}&token=${encodeURIComponent(vToken)}`;
+    sendVerificationEmail(rawEmail, name, verifyUrl).catch((e) => console.error("email error:", e));
+    toast(u.id, "Guest account claimed! Check your Gmail and click the verification link.");
     sendMe(u);
     broadcastCount();
   },
@@ -1346,6 +1599,144 @@ const handlers = {
   },
   board(u, msg) { send(u.id, { t: "board", type: String(msg.type), rows: leaderboard(String(msg.type)) }); },
 
+
+  market_get(u) { ensureEcon(u); sendMarket(u.id); },
+  craft_seasonal_tool(u, msg) {
+    ensureEcon(u);
+    const tplId = clean(msg.id, 24);
+    const tpl = SEASONAL_TOOLS[tplId];
+    if (!tpl) return toast(u.id, "Unknown seasonal tool.");
+    if (tpl.seasonKey && tpl.seasonKey !== season().key) return toast(u.id, `Only craftable during ${tpl.seasonKey.toUpperCase()} season.`);
+    const rec = tpl.recipe;
+    if ((u.gold || 0) < (rec.gold || 0) || (u.iron || 0) < (rec.iron || 0)) return toast(u.id, "Not enough gold or iron.");
+    for (const [g, amt] of Object.entries(rec.gems || {})) {
+      if ((u.gemsBag[g] || 0) < amt) return toast(u.id, `Need ${amt} ${GEM_DEFS[g]?.name || g}.`);
+    }
+    u.gold -= rec.gold || 0; u.iron -= rec.iron || 0;
+    for (const [g, amt] of Object.entries(rec.gems || {})) u.gemsBag[g] -= amt;
+    const tool = makeToolInstance(u.id, tplId, !!msg.strange);
+    u.tools.push(tool);
+    touch(u); sendMe(u); sendMarket(u.id);
+    toast(u.id, `Crafted ${tool.name} [${tool.serial}]${tool.isStrange ? ` (${tool.effectName})` : ""}!`);
+  },
+  rename_tool(u, msg) {
+    ensureEcon(u);
+    const t = u.tools.find((x) => x.uid === msg.uid);
+    if (!t) return toast(u.id, "Tool not found.");
+    const name = clean(msg.name, 32);
+    if ((u.gold || 0) < 40) return toast(u.id, "Renaming a tool costs 40 gold.");
+    u.gold -= 40; t.customName = name;
+    touch(u); sendMe(u);
+    toast(u.id, name ? `Renamed tool to "${name}".` : "Cleared custom tool name.");
+  },
+  equip_tool(u, msg) {
+    ensureEcon(u);
+    const t = u.tools.find((x) => x.uid === msg.uid);
+    if (!t) return toast(u.id, "Tool not found.");
+    u.equippedToolId = t.uid;
+    touch(u); sendMe(u);
+    toast(u.id, `Equipped ${t.customName || t.name} [${t.serial}].`);
+  },
+  buy_crate(u, msg) {
+    ensureEcon(u);
+    const cId = clean(msg.id, 24), c = CRATES[cId];
+    if (!c) return toast(u.id, "Unknown crate.");
+    const cost = c.keyCost;
+    if ((u.gold || 0) < (cost.gold || 0) || (u.iron || 0) < (cost.iron || 0) || (u.gems || 0) < (cost.gems || 0)) return toast(u.id, "Not enough resources.");
+    u.gold -= cost.gold || 0; u.iron -= cost.iron || 0; u.gems -= cost.gems || 0;
+    u.crates[cId] = (u.crates[cId] || 0) + 1;
+    touch(u); sendMe(u); toast(u.id, `Purchased ${c.name}.`);
+  },
+  open_crate(u, msg) {
+    ensureEcon(u);
+    const cId = clean(msg.id, 24);
+    if ((u.crates[cId] || 0) < 1) return toast(u.id, "You do not own that crate.");
+    u.crates[cId]--;
+    const res = rollCrate(u, cId);
+    touch(u); sendMe(u);
+    send(u.id, { t: "crate_opened", crateId: cId, result: res });
+  },
+  market_list_gem(u, msg) {
+    ensureEcon(u);
+    const gemId = clean(msg.gemId, 20), qty = int(msg.qty, 1, 50), price = int(msg.price, 10, 500000);
+    if (!GEM_DEFS[gemId] || (u.gemsBag[gemId] || 0) < qty) return toast(u.id, "Not enough gems in bag.");
+    u.gemsBag[gemId] -= qty;
+    db.market.listings.push({ id: "m_" + crypto.randomBytes(6).toString("hex"), itemType: "gem", gemId, qty, price, sellerId: u.id, createdAt: Date.now() });
+    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
+    toast(u.id, `Listed ${qty}x ${GEM_DEFS[gemId].name} for ${price} gold.`);
+  },
+  market_list_tool(u, msg) {
+    ensureEcon(u);
+    const idx = u.tools.findIndex((x) => x.uid === msg.uid);
+    if (idx < 0) return toast(u.id, "Tool not found.");
+    const price = int(msg.price, 50, 1000000);
+    const [tool] = u.tools.splice(idx, 1);
+    if (u.equippedToolId === tool.uid) u.equippedToolId = null;
+    db.market.listings.push({ id: "m_" + crypto.randomBytes(6).toString("hex"), itemType: "tool", templateId: tool.templateId, effect: tool.effect, tool, qty: 1, price, sellerId: u.id, createdAt: Date.now() });
+    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
+    toast(u.id, `Listed ${tool.customName || tool.name} [${tool.serial}] for ${price} gold.`);
+  },
+  market_buy(u, msg) {
+    ensureEcon(u);
+    const idx = db.market.listings.findIndex((x) => x.id === msg.id);
+    if (idx < 0) return toast(u.id, "Listing no longer available.");
+    const l = db.market.listings[idx];
+    if (l.sellerId === u.id) return toast(u.id, "Cannot buy your own listing.");
+    if ((u.gold || 0) < l.price) return toast(u.id, "Not enough gold.");
+    u.gold -= l.price;
+    const seller = db.users[l.sellerId];
+    if (seller) { ensureEcon(seller); const cut = Math.round(l.price * 0.95); seller.gold += cut; touch(seller); toast(seller.id, `Sold listing for ${cut} gold (5% fee).`); }
+    if (l.itemType === "gem") u.gemsBag[l.gemId] = (u.gemsBag[l.gemId] || 0) + l.qty;
+    else if (l.tool) { l.tool.ownerId = u.id; u.tools.push(l.tool); }
+    db.market.sales.push({ itemType: l.itemType, gemId: l.gemId, templateId: l.templateId, qty: l.qty || 1, price: l.price, ts: Date.now() });
+    db.market.listings.splice(idx, 1);
+    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
+    toast(u.id, "Purchase complete!");
+  },
+  market_cancel(u, msg) {
+    ensureEcon(u);
+    const idx = db.market.listings.findIndex((x) => x.id === msg.id && x.sellerId === u.id);
+    if (idx < 0) return;
+    const [l] = db.market.listings.splice(idx, 1);
+    if (l.itemType === "gem") u.gemsBag[l.gemId] = (u.gemsBag[l.gemId] || 0) + l.qty;
+    else if (l.tool) { l.tool.ownerId = u.id; u.tools.push(l.tool); }
+    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
+    toast(u.id, "Listing cancelled.");
+  },
+  trade_send(u, msg) {
+    ensureEcon(u);
+    const target = db.users[msg.toId];
+    if (!target || target.id === u.id) return toast(u.id, "Target player not found.");
+    ensureEcon(target);
+    const tool = u.tools.find((x) => x.uid === msg.toolUid);
+    if (!tool) return toast(u.id, "Select a tool.");
+    const goldOffer = Math.max(0, int(msg.goldOffer, 0, u.gold));
+    target.tradeOffers.push({ id: "tr_" + crypto.randomBytes(6).toString("hex"), fromId: u.id, fromName: u.name, toId: target.id, toName: target.name, toolUid: tool.uid, toolSnap: { ...tool }, goldOffer, createdAt: Date.now() });
+    touch(target); sendMe(target); toast(u.id, `Trade sent to ${target.name}.`);
+  },
+  trade_accept(u, msg) {
+    ensureEcon(u);
+    const idx = (u.tradeOffers || []).findIndex((o) => o.id === msg.id);
+    if (idx < 0) return;
+    const offer = u.tradeOffers[idx], sender = db.users[offer.fromId];
+    if (!sender) { u.tradeOffers.splice(idx, 1); touch(u); return sendMe(u); }
+    ensureEcon(sender);
+    const sIdx = sender.tools.findIndex((x) => x.uid === offer.toolUid);
+    if (sIdx < 0 || (sender.gold || 0) < offer.goldOffer) { u.tradeOffers.splice(idx, 1); touch(u); sendMe(u); return toast(u.id, "Trade invalid."); }
+    const [tool] = sender.tools.splice(sIdx, 1);
+    if (sender.equippedToolId === tool.uid) sender.equippedToolId = null;
+    sender.gold -= offer.goldOffer; u.gold += offer.goldOffer;
+    tool.ownerId = u.id; u.tools.push(tool);
+    u.tradeOffers.splice(idx, 1);
+    touch(sender); touch(u); sendMe(sender); sendMe(u);
+    toast(u.id, `Received ${tool.name} [${tool.serial}]!`);
+  },
+  trade_decline(u, msg) {
+    ensureEcon(u);
+    u.tradeOffers = (u.tradeOffers || []).filter((o) => o.id !== msg.id);
+    touch(u); sendMe(u);
+  },
+
   /* ---------------- ADMIN & MODERATION ---------------- */
   admin_claim(u, msg) {
     if (!ADMIN_SECRET || String(msg.secret || "") !== ADMIN_SECRET) return toast(u.id, "Invalid admin secret.");
@@ -1413,7 +1804,7 @@ function authenticate(ws, msg, ip) {
     if (!u || !secret || u.tokenHash !== sha(secret)) return ws.send(JSON.stringify({ t: "logout" }));
   } else if (msg.t === "guest") {
     if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
-    u = newGuest(); db.users[u.id] = u;
+    u = newGuest(ip); db.users[u.id] = u;
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   } else {
     if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
@@ -1424,8 +1815,39 @@ function authenticate(ws, msg, ip) {
       if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return fail("Name: 3-16 letters, digits, spaces, _ or -.");
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
-      u = newUser(name, pass); db.users[u.id] = u;
-    } else if (!u || u.isGuest || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
+
+      const rawEmail = String(msg.email || "").trim().toLowerCase();
+      const canonical = normalizeGmail(rawEmail);
+      if (!canonical) return fail("Please use a valid @gmail.com address.");
+      if (Object.values(db.users).some((x) => x.canonicalEmail === canonical)) {
+        return fail("That Gmail is already registered.");
+      }
+      if (accountsOnIp(ip) >= MAX_ACCOUNTS_PER_IP) {
+        return fail(`Account limit reached (${MAX_ACCOUNTS_PER_IP} accounts max per IP).`);
+      }
+
+      u = newUser(name, pass, ip, rawEmail, canonical);
+      const vToken = crypto.randomBytes(24).toString("hex");
+      u.verifyTokenHash = sha(vToken);
+      u.verifyExpires = Date.now() + 24 * 3600000;
+      db.users[u.id] = u;
+      touch(u);
+
+      const baseUrl = PUBLIC_URL || `http://localhost:${PORT}`;
+      const verifyUrl = `${baseUrl}/verify?uid=${encodeURIComponent(u.id)}&token=${encodeURIComponent(vToken)}`;
+      sendVerificationEmail(rawEmail, name, verifyUrl).catch((e) => console.error("email error:", e));
+
+      if (!u.emailVerified) {
+        return fail("Account created! Check your Gmail and click the verification link before logging in.");
+      }
+    } else {
+      if (!u || u.isGuest || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) {
+        return fail("Wrong name or password.");
+      }
+      if (!u.emailVerified && u.canonicalEmail) {
+        return fail("Please verify your Gmail first (check your inbox/spam folder).");
+      }
+    }
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   }
   if (u.bannedUntil && u.bannedUntil > Date.now()) return ws.send(JSON.stringify({ t: "banned", reason: u.banReason || "Account banned." }));
@@ -1446,6 +1868,21 @@ const server = http.createServer((req, res) => {
   if (req.url === "/manifest.json") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({ name: "BV Forge", short_name: "BV Forge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
+  }
+  if (req.url.startsWith("/verify?")) {
+    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const uid = url.searchParams.get("uid") || "";
+    const vToken = url.searchParams.get("token") || "";
+    const u = Object.hasOwn(db.users, uid) ? db.users[uid] : null;
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    if (!u || !vToken || u.verifyTokenHash !== sha(vToken) || u.verifyExpires < Date.now()) {
+      return res.end("<h2>Invalid or expired verification link.</h2><p><a href='/'>Return to BV Forge</a></p>");
+    }
+    u.emailVerified = true;
+    u.verifyTokenHash = "";
+    u.verifyExpires = 0;
+    touch(u);
+    return res.end("<h2>Email verified!</h2><p>You can now log in to BV Forge. <a href='/'>Go to game</a></p>");
   }
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
