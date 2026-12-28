@@ -683,7 +683,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.4</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.5</span></footer>
   </div>
 </div>
 
@@ -934,7 +934,7 @@ function showPlayerWindow(p) {
     <div class="sunk" style="margin-top:8px"><b>Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
   $("modal-title").textContent = "Player profile"; $("modal").hidden = false; $("play").hidden = true; $("subnav").hidden = true; decorate($("modal-body"));
 }
-addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) send("profile",{id:route[2]}); else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; const t=tabForPath(location.pathname); if(t)openTab(t); } });
+addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) { tab="profile"; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; const t=tabForPath(location.pathname); if(t)openTab(t); } });
 const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/profile", profile:"/my-profile", admin:"/admin" };
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k]));
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
@@ -1070,7 +1070,7 @@ function handle(m) {
   else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
   else if (m.t === "pong") { const ms = Date.now() - pingAt; $("ping").textContent = `ping ${ms} ms${ms > 150 && duel && !duel.over ? " (high)" : ""}`; $("footer-ping").textContent = `ping ${ms} ms`; }
   else if (m.t === "online") { onlineList = m.list; drawPanel(); }
-  else if (m.t === "profile") { viewed = m.p; if (tab === "profile") drawPanel(); else showPlayerWindow(m.p); }
+  else if (m.t === "profile") { viewed = m.p; tab = "profile"; drawPanel(); }
   else if (m.t === "invite") {
     const d = document.createElement("div"); d.innerHTML = `${esc(m.name)} challenges you (${esc(m.mode)})! <button data-send="accept">Accept</button>`; decorate(d);
     d.addEventListener("click", () => setTimeout(() => d.remove())); $("toasts").append(d); setTimeout(() => d.remove(), 30000); beep(880, 200);
@@ -1404,7 +1404,7 @@ document.addEventListener("pointermove", (e) => {
 document.addEventListener("pointerup", () => { pfpDrag = null; });
 
 document.addEventListener("click", (e) => {
-  const who = e.target.closest("[data-who]"); if (who) { history.pushState({}, "", "/users/" + encodeURIComponent(who.dataset.who)); return send("profile", { id: who.dataset.who }); }
+  const who = e.target.closest("[data-who]"); if (who) { history.pushState({}, "", "/users/" + encodeURIComponent(who.dataset.who)); tab="profile"; viewed=null; drawPanel(); return send("profile", { id: who.dataset.who }); }
   const gameLink = e.target.closest("[data-game]"); if (gameLink) { const id=gameLink.dataset.game; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
