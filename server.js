@@ -1116,14 +1116,17 @@ function applyMove(u, g, type, i) {
 
 /* ---------------- duels ---------------- */
 function leaveLobby(uid) { queue = queue.filter((q) => q.uid !== uid); for (const [name, r] of rooms) if (r.host === uid) rooms.delete(name); }
-function startDuel(a, b, mode) {
+async function startDuel(a, b, mode) {
   leaveLobby(a); leaveLobby(b);
   const { w, h, m } = MODES[mode], start = Math.floor(h / 2) * w + Math.floor(w / 2), board = generate(w, h, m, start), startsAt = Date.now() + 3000;
-  const duel = { players: [a, b], mode, startsAt, over: false, votes: new Set() };
-  for (const uid of duel.players) {
-    const g = makeGame("duel", mode, w, h, m);
-    Object.assign(g, { board, started: startsAt, status: "playing" });
-    openCells(g, [start]); games.set(uid, g); duels.set(uid, duel);
+  const ids = await Promise.all([reserveGameId(), reserveGameId()]);
+  const duel = { players: [a, b], mode, startsAt, over: false, votes: new Set(), gameIds: ids };
+  for (let index = 0; index < duel.players.length; index++) {
+    const uid = duel.players[index], g = makeGame("duel", mode, w, h, m);
+    Object.assign(g, { gameId: ids[index], board, started: startsAt, status: "playing" });
+    openCells(g, [start]);
+    recordReplayFrame(g, start, "reveal", startsAt);
+    games.set(uid, g); duels.set(uid, duel);
     send(uid, { t: "countdown", ms: 3000 }); sendGame(uid);
   }
   sendDuel(duel);
@@ -1153,8 +1156,23 @@ function endDuel(duel, winnerId, reason) {
   award(w); award(l); touch(w); touch(l);
   for (const id of duel.players) {
     if (duels.get(id) !== duel) continue;
-    const g = games.get(id); g.status = id === winnerId ? "won" : "lost"; g.ended = Date.now();
-    sendGame(id); sendMe(db.users[id]);
+    const g = games.get(id), player = db.users[id];
+    if (!g || !player) continue;
+    g.status = id === winnerId ? "won" : "lost"; g.ended = Date.now();
+    if (g.board && g.replayFrames?.length && g.gameId) {
+      const replay = {
+        id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId,
+        mode: "Duel · " + duel.mode, result: id === winnerId ? "Won" : "Lost",
+        assisted: false, time: +Math.max(0, (g.ended - g.started) / 1000).toFixed(2),
+        created: g.ended, w: g.w, h: g.h, m: g.m,
+        nums: Array.from(g.board.num),
+        mines: [...g.board.mine.keys()].filter(i => g.board.mine[i]),
+        frames: g.replayFrames.slice(0, 1000)
+      };
+      player.replays = [replay, ...(player.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50);
+      publishReplay(player, replay);
+    }
+    sendGame(id); sendMe(player);
   }
   sendDuel(duel, { winner: w.name, winnerId, reason, delta, rated });
 }
@@ -1314,11 +1332,11 @@ const handlers = {
     invites.set(msg.id, { from: u.id, mode: msg.mode, until: Date.now() + 30000 });
     send(msg.id, { t: "invite", name: u.name, mode: msg.mode }); toast(u.id, "Challenge sent.");
   },
-  accept(u) {
+  async accept(u) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
     const inv = invites.get(u.id); invites.delete(u.id);
     if (!inv || inv.until < Date.now() || !sockets.has(inv.from)) return toast(u.id, "That challenge expired.");
-    leaveDuel(u.id); leaveDuel(inv.from); startDuel(inv.from, u.id, inv.mode);
+    leaveDuel(u.id); leaveDuel(inv.from); await startDuel(inv.from, u.id, inv.mode);
   },
   async dungeon(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
@@ -1359,23 +1377,23 @@ const handlers = {
     if (run) invalidateDungeonLeaderboard(u, run);
     u.radar--; g.assisted = true; touch(u); applyMove(u, g, "reveal", i); sendMe(u);
   },
-  queue(u, msg) {
+  async queue(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
     if (!MODES[msg.mode]) return; leaveDuel(u.id); leaveLobby(u.id);
     const other = queue.find((q) => q.mode === msg.mode && sockets.has(q.uid));
-    if (other) return startDuel(other.uid, u.id, msg.mode);
+    if (other) return await startDuel(other.uid, u.id, msg.mode);
     queue.push({ uid: u.id, mode: msg.mode }); send(u.id, { t: "waiting", text: `Searching for a ${msg.mode} opponent...` });
   },
-  room(u, msg) {
+  async room(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
     const name = clean(msg.name, 20).toLowerCase(); if (!name || !MODES[msg.mode]) return; leaveDuel(u.id); leaveLobby(u.id);
-    const r = rooms.get(name); if (r && sockets.has(r.host)) return startDuel(r.host, u.id, r.mode);
+    const r = rooms.get(name); if (r && sockets.has(r.host)) return await startDuel(r.host, u.id, r.mode);
     rooms.set(name, { host: u.id, mode: msg.mode }); send(u.id, { t: "waiting", text: `Waiting in room "${name}" for a friend...` });
   },
   leave(u) { leaveLobby(u.id); leaveDuel(u.id); send(u.id, { t: "left" }); },
-  rematch(u) {
+  async rematch(u) {
     const duel = duels.get(u.id); if (!duel || !duel.over) return; duel.votes.add(u.id);
-    if (duel.players.every((p) => duel.votes.has(p) && duels.get(p) === duel && sockets.has(p))) return startDuel(duel.players[0], duel.players[1], duel.mode);
+    if (duel.players.every((p) => duel.votes.has(p) && duels.get(p) === duel && sockets.has(p))) return await startDuel(duel.players[0], duel.players[1], duel.mode);
     sendDuel(duel);
   },
   claim(u, msg) {
