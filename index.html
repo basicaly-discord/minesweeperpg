@@ -683,7 +683,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.5</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.6</span></footer>
   </div>
 </div>
 
@@ -934,7 +934,7 @@ function showPlayerWindow(p) {
     <div class="sunk" style="margin-top:8px"><b>Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
   $("modal-title").textContent = "Player profile"; $("modal").hidden = false; $("play").hidden = true; $("subnav").hidden = true; decorate($("modal-body"));
 }
-addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) { tab="profile"; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; const t=tabForPath(location.pathname); if(t)openTab(t); } });
+addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; $("subnav").hidden=false; tab="profile"; viewed=null; drawPanel(); send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; const t=tabForPath(location.pathname); if(t)openTab(t); } });
 const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/profile", profile:"/my-profile", admin:"/admin" };
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k]));
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
@@ -1047,7 +1047,7 @@ function handle(m) {
     drawLayout();
     $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !me.isAdmin;
     applyCosmetics(); drawStats(); drawPanel();
-    if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) send("profile",{id:route[2]}); else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
+    if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) { tab="profile"; viewed=null; drawPanel(); send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
   } else if (m.t === "game") {
     const was = game?.status, boomsBefore = game?.boom.length || 0; let changed = null;
     if (m.partial && game) {
