@@ -715,7 +715,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.16</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.17</span></footer>
   </div>
 </div>
 
@@ -886,7 +886,7 @@ $("wp-close").onclick = closeWinPopup;
 addEventListener("resize", positionWinPopup);
 addEventListener("scroll", positionWinPopup, true);
 
-$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/users/") || location.pathname.startsWith("/game/")) history.pushState({}, "", "/"); $("play").hidden=false; document.body.appendChild($("modal")); };
+$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", profileReturnPath||"/play"); $("play").hidden=false; document.body.appendChild($("modal")); };
 let profileDrag = null;
 const profileTitle = $("modal").querySelector(".title");
 profileTitle.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=$("modal").querySelector(".modal").getBoundingClientRect();profileDrag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};profileTitle.setPointerCapture(e.pointerId);});
@@ -901,7 +901,7 @@ let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, ad
 let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 let profileRequestId = null, profileRequestActive = false, profileRequestPushUrl = false;
-let replayReturnPath = "/play", keyboardCell = 0, reconnectTimer = null, reconnectAttempts = 0;
+let replayReturnPath = "/play", profileReturnPath = "/play", keyboardCell = 0, reconnectTimer = null, reconnectAttempts = 0;
 const chat = [];
 
 const GROUPS = {
@@ -959,7 +959,7 @@ function resetModalPosition(kind) {
 }
 function showPlayerWindow(p) {
   resetModalPosition("modal-profile");
-  if (p.publicId && location.pathname !== "/users/" + p.publicId) history.pushState({}, "", "/users/" + p.publicId);
+  if (p.publicId && location.pathname !== "/users/" + p.publicId) { profileReturnPath=location.pathname.startsWith("/users/")?"/play":location.pathname; history.pushState({}, "", "/users/" + p.publicId); }
   const date = p.created ? new Date(p.created).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "Unknown";
   const winRate = p.played ? Math.round(p.won / p.played * 100) + "%" : "—";
   const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
@@ -1010,6 +1010,7 @@ function openTab(t) {
 const send = (t, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t, ...extra }));
 function requestPlayerProfile(id) {
   const target = String(id || "").trim();
+  if(!location.pathname.startsWith("/users/")) profileReturnPath=location.pathname;
   if (!target) return toast("This player profile is unavailable.");
   profileRequestId = target; profileRequestActive = true; profileRequestPushUrl = true;
   viewed = null; tab = "profile";
