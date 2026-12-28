@@ -1060,7 +1060,7 @@ const handlers = {
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: sockets.has(p.id) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
