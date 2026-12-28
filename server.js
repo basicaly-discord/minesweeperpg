@@ -35,7 +35,7 @@ function scheduleFlush() {
 async function redis(cmd) {
   const res = await fetch(REDIS_URL, {
     method: "POST",
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}` },
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify(cmd),
     signal: AbortSignal.timeout(10000),
   });
@@ -1171,14 +1171,14 @@ const handlers = {
   async solo(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     const g = MODES[msg.mode] ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
-    g.gameId = Number(REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++);
+    g.gameId = await reserveGameId();
     games.set(u.id, g); sendGame(u.id);
   },
   async daily(u) {
     const d = dailyBoard();
     if (u.dailyDone === d.id) return games.get(u.id)?.kind === "daily" ? sendGame(u.id) : toast(u.id, "You've had today's try. A new board arrives at midnight UTC.");
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
-    const g = makeGame("daily", "daily", d.w, d.h, d.m); g.gameId = Number(REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++); Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
+    const g = makeGame("daily", "daily", d.w, d.h, d.m); g.gameId = await reserveGameId(); Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
     openCells(g, [d.start]); games.set(u.id, g); u.dailyDone = d.id; touch(u); sendGame(u.id); sendMe(u);
   },
   login_reward(u) {
@@ -1295,7 +1295,7 @@ const handlers = {
       const difficulty = ["easy", "normal", "hard", "nightmare"].includes(msg.difficulty) ? msg.difficulty : (u.dungeonDifficulty || "normal");
       u.dungeonDifficulty = difficulty;
       const ds = dungeonStat(u, difficulty), officialSnapshot = snapshotDungeonLeaderboard(u, difficulty); ds.runs++;
-      run = { gameId: Number(REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++), floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, clubPointsCounted: {}, cellsOpened: 0 };
+      run = { gameId: await reserveGameId(), floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, clubPointsCounted: {}, cellsOpened: 0 };
       runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u);
     }
     games.set(u.id, run.game); sendGame(u.id);
@@ -1484,6 +1484,12 @@ const handlers = {
 function move(u, type, msg) { const g = games.get(u.id); if (g && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < g.w * g.h) applyMove(u, g, type, msg.i); }
 
 /* ---------------- auth and server ---------------- */
+async function reserveGameId() {
+  const raw = REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++;
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error("Could not reserve a valid run ID");
+  return id;
+}
 const attempts = new Map();
 function limited(ip) {
   const now = Date.now();
@@ -1578,7 +1584,11 @@ wss.on("connection", (ws, req) => {
       const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
-      handlers[msg.t](u, msg);
+      const result = handlers[msg.t](u, msg);
+      if (result && typeof result.then === "function") result.catch((e) => {
+        console.error("handler failed:", msg.t, e?.message || e);
+        if (ws.uid && sockets.get(ws.uid) === ws) toast(ws.uid, "That action failed because of a server or connection problem. Please try again.");
+      });
     } catch (e) {
       if (++badMessages >= 5) ws.close(1008, "Invalid messages");
     }
