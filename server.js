@@ -10,13 +10,12 @@ const PORT = process.env.PORT || 3000;
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
-const ADMIN_USERS = new Set([
-  "paidgift",
-  ...String(process.env.ADMIN_USERS || "")
+const ADMIN_USERS = new Set(
+  String(process.env.ADMIN_USERS || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
-]);
+);
 const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
 
