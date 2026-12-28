@@ -1333,7 +1333,7 @@ document.addEventListener("click", (e) => {
   else if (d.adm) { const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first."); if (["ban","tempban","toggle_admin","adjust_elo","force_logout"].includes(d.adm) && !confirm(`Confirm ${d.adm.replaceAll("_"," ")} for this player?`)) return; send("admin_mod", { targetId, action: d.adm, eloDelta: $("adm-elo-delta")?.value, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value }); }
   else if (b.id === "give-apply") send("admin_give", { targetId: $("adm-target").value, gold: $("give-gold").value, iron: $("give-iron").value, gems: $("give-gems").value, tokens: $("give-tokens").value, xp: $("give-xp").value, title: $("give-title").value === "-" ? "" : $("give-title").value || undefined, textFont: $("give-font").value });
   else if (d.equip) send("equip", { kind: d.equip, id: d.id });
-  else if (d.pfp) send("setProfile", { avatar: d.pfp });
+  else if (d.replay) send("replay_get", { id: d.replay });
   else if (d.solo) newSolo(d.solo); else if (d.send) send(d.send); else if (d.challenge) send("challenge", { id: d.challenge, mode: $("dmode").value });
   else if ("daily" in d) { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); }
   else if ("dungeon" in d) send("dungeon"); else if ("restart" in d) { if (confirm("Abandon current run?")) send("dungeon", { restart: true }); }
