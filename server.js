@@ -1540,6 +1540,10 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
+  if (req.method === "GET" && routePath === "/play/google992d1737a67504a2.html") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
+  }
 const appRoutes = new Set(["/play","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/my-profile","/admin"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
