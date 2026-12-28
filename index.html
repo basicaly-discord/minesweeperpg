@@ -821,7 +821,7 @@ $("wp-close").onclick = closeWinPopup;
 addEventListener("resize", positionWinPopup);
 addEventListener("scroll", positionWinPopup, true);
 
-$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; };
+$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; if(location.pathname.startsWith("/users/") || location.pathname.startsWith("/game/")) history.pushState({}, "", "/"); };
 let profileDrag = null;
 const profileTitle = $("modal").querySelector(".title");
 profileTitle.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=$("modal").querySelector(".modal").getBoundingClientRect();profileDrag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};profileTitle.setPointerCapture(e.pointerId);});
@@ -889,9 +889,11 @@ function showPlayerWindow(p) {
     ${p.bio ? `<div class="sunk">${esc(p.bio)}</div>` : ""}
     <div class="profile-window-actions">${p.id === me.id ? "" : `${p.isFriend ? `<button data-friend-rm="${esc(p.id)}" class="btn-danger">Remove friend</button>` : `<button data-friend-add="${esc(p.id)}" class="btn-go">Add friend</button>`}<button data-dm-open="${esc(p.id)}" class="btn-info">Whisper</button>${p.online ? `<button data-challenge="${esc(p.id)}" class="btn-warn">Duel</button>` : ""}`}</div>
     <div class="stat-grid">${Object.entries({"ELO":p.elo,"Games won":p.won,"Games played":p.played,"Win rate":winRate,"Duels won":p.duelsWon,"Duels lost":p.duelsLost,"Current streak":p.streak,"Best streak":p.bestStreak,"Best 3BV/s":p.bestBvs || "—","Deepest floor":p.deepest,"Achievements":p.achievements,"Trophies":p.trophies,"Gear score":p.gear}).map(([k,v])=>`<div class="wp-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
-    <div class="sunk" style="margin-top:8px"><b>Best times</b><br><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}<br><b>Joined:</b> ${esc(date)}</div>`;
+    <div class="sunk" style="margin-top:8px"><b>Best times</b><br><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}<br><b>Joined:</b> ${esc(date)}<br><small>Profile link: <a href="/users/${esc(p.id)}">/users/${esc(p.id)}</a></small></div>
+    <div class="sunk" style="margin-top:8px"><b>Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
   $("modal").hidden = false; decorate($("modal-body"));
 }
+addEventListener("popstate", () => { if (!me) return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) send("profile",{id:route[2]}); else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else $("modal").hidden=true; });
 function openTab(t) {
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
   if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
@@ -989,6 +991,7 @@ function handle(m) {
   else if (m.t === "chat_delete") { const idx = chat.findIndex((x) => x.id === m.id); if (idx >= 0) { chat.splice(idx, 1); drawChat(); } }
   else if (m.t === "admin_state") { adminData = m; if (tab === "admin") drawPanel(); }
   else if (m.t === "me") {
+    const firstLoad = !me;
     const before = me && me.won; data = m; me = m.me;
     if (before !== undefined && before < 5 && me.won >= 5 && !store.get("ms_menu")) toast("All features unlocked! Look at the menu.");
     ["bg", "win", "face", "hi", "lo", "ink", "field"].forEach((k, i) => document.body.style.setProperty("--" + k, m.colors[i]));
@@ -997,6 +1000,7 @@ function handle(m) {
     drawLayout();
     $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !me.isAdmin;
     applyCosmetics(); drawStats(); drawPanel();
+    if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) send("profile",{id:route[2]}); else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); }
   } else if (m.t === "game") {
     const was = game?.status, boomsBefore = game?.boom.length || 0; let changed = null;
     if (m.partial && game) {
@@ -1010,7 +1014,7 @@ function handle(m) {
     started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
     if (game.boom.length > boomsBefore && m.partial) beep(70, 350, "sawtooth", 0.14);
     if (game.status === "won" && was && was !== "won") [523, 659, 784, 1047].forEach((f, i) => beep(f, 130, "triangle", 0.08, i * 0.09));
-  } else if (m.t === "replay") openReplay(m.replay);
+  } else if (m.t === "replay") { if(m.gameId) history.replaceState({}, "", "/game/"+m.gameId); openReplay(m.replay); }
    else if (m.t === "win_popup") showWinPopup(m);
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
   else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000); }
@@ -1219,7 +1223,7 @@ function openReplay(r) {
    paint();if(frame>=states.length-1)stop();
   },30);
  };
- body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;};
+ body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;if(location.pathname.startsWith("/game/"))history.pushState({}, "", "/");};
  modal.hidden=false;
  if(frames.length)seek(0);else body.querySelector("#replay-progress").textContent="No moves were saved for this game.";
 }
@@ -1340,7 +1344,8 @@ document.addEventListener("pointermove", (e) => {
 document.addEventListener("pointerup", () => { pfpDrag = null; });
 
 document.addEventListener("click", (e) => {
-  const who = e.target.closest("[data-who]"); if (who) return send("profile", { id: who.dataset.who });
+  const who = e.target.closest("[data-who]"); if (who) { history.pushState({}, "", "/users/" + encodeURIComponent(who.dataset.who)); return send("profile", { id: who.dataset.who }); }
+  const gameLink = e.target.closest("[data-game]"); if (gameLink) { const id=gameLink.dataset.game; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
   else if (d.tab) openTab(d.tab);
