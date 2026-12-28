@@ -779,6 +779,44 @@ const DUNGEON_DIFFICULTIES = {
 function dungeonStat(u, difficulty) {
   return u.dungeonStats[difficulty] || (u.dungeonStats[difficulty] = { runs: 0, floors: 0, deepest: 0 });
 }
+function snapshotDungeonLeaderboard(u, difficulty) {
+  const ds = dungeonStat(u, difficulty), counters = {};
+  for (const scope of ["daily", "weekly", "season"]) {
+    const c = counter(u, scope);
+    counters[scope] = { id: c.id, floors: c.floors };
+  }
+  return {
+    deepest: u.deepest || 0,
+    seasonDeepest: u.seasonDeepest || 0,
+    dungeonStats: { runs: ds.runs || 0, floors: ds.floors || 0, deepest: ds.deepest || 0 },
+    counters,
+  };
+}
+function invalidateDungeonLeaderboard(u, run) {
+  if (!run || run.assisted) return;
+  run.assisted = true;
+  const snap = run.officialSnapshot;
+  if (snap) {
+    u.deepest = snap.deepest;
+    u.seasonDeepest = snap.seasonDeepest;
+    Object.assign(dungeonStat(u, run.difficulty), snap.dungeonStats);
+    for (const scope of ["daily", "weekly", "season"]) {
+      const before = snap.counters[scope], current = u.counters && u.counters[scope];
+      if (!before || !current || current.id !== before.id) continue;
+      if (before.floors === undefined) delete current.floors;
+      else current.floors = before.floors;
+    }
+  }
+  for (const [clubId, contribution] of Object.entries(run.clubPointsCounted || {})) {
+    const club = db.clubs[clubId];
+    if (club && club.season === contribution.season && contribution.count > 0) {
+      club.points = Math.max(0, (club.points || 0) - contribution.count);
+      touchClub(club);
+    }
+  }
+  run.clubPointsCounted = {};
+  touch(u);
+}
 function floorGame(run) {
   const f = run.floor, room = ROOMS[run.room], diff = DUNGEON_DIFFICULTIES[run.difficulty] || DUNGEON_DIFFICULTIES.normal, small = run.room === "camp" ? 2 : 0;
   const w = Math.min(8 + f + diff.size, 24) - small, h = Math.min(8 + Math.floor(f * 0.6) + Math.floor(diff.size / 2), 16) - small;
@@ -802,7 +840,7 @@ function collect(u, run) {
     if (g.got.has(i) || !g.open.has(i)) continue;
     g.got.add(i);
     if (type === "chest") {
-      const gold = goldFor(u, (8 + run.floor * 3) * (run.relics.includes("midas") ? 2 : 1));
+      const gold = Math.floor(goldFor(u, (8 + run.floor * 3) * (run.relics.includes("midas") ? 2 : 1)) * (g.assisted ? 0.5 : 1));
       u.gold += gold; run.loot += gold; toast(u.id, `Chest found: +${gold} gold`);
     } else if (type === "potion") { run.hearts++; toast(u.id, "Potion found: +1 heart"); }
     else if (type === "gem") { u.gems++; toast(u.id, "Gem found: +1 gem"); }
@@ -831,19 +869,24 @@ function freeOpening(u, run) {
 
 function endRun(u, run) {
   runs.delete(u.id);
-  u.deepest = Math.max(u.deepest, run.floor - 1);
-  u.seasonDeepest = Math.max(u.seasonDeepest, run.floor - 1);
-  const ds = dungeonStat(u, run.difficulty); ds.deepest = Math.max(ds.deepest, run.floor - 1);
+  if (run.game && run.game.status !== "won") run.cellsOpened += run.game.cellsOpened || 0;
+  if (!run.assisted) {
+    u.deepest = Math.max(u.deepest, run.floor - 1);
+    u.seasonDeepest = Math.max(u.seasonDeepest, run.floor - 1);
+    const ds = dungeonStat(u, run.difficulty); ds.deepest = Math.max(ds.deepest, run.floor - 1);
+    if (run.cellsOpened > 0) { count(u, "cells", run.cellsOpened); u.cellsTotal += run.cellsOpened; }
+    award(u);
+  }
   touch(u);
-  toast(u.id, `Run over. Floors cleared: ${run.floor - 1}, gold earned: ${run.loot}.`);
+  toast(u.id, "Run over. Floors cleared: " + (run.floor - 1) + ", gold earned: " + run.loot + (run.assisted ? " (unranked — Radar used)" : "") + ".");
 }
 
 function floorCleared(u, run) {
   const g = run.game, boss = !!ROOMS[run.room].boss;
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
-  const rewardMult = DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1;
+  const rewardMult = (DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1) * (g.assisted ? 0.5 : 1);
   let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
-  const iron = Math.max(1, Math.round((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult));
+  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult);
   let gems = 0;
   if (boss) gems += 3;
   if (run.room === "den") gems += 2;
@@ -856,19 +899,31 @@ function floorCleared(u, run) {
     if (met) {
       const bonus = goldFor(u, Math.round((10 + run.floor * 4) * rewardMult)), bonusGems = run.room === "clock" ? 5 : 1;
       gold += bonus; gems += bonusGems;
-      note = `Goal met: +${bonus} gold, +${bonusGems} gems (included above)`;
+      note = "Goal met: +" + bonus + " gold, +" + bonusGems + " gems (included above)";
     } else note = "Goal missed this time";
   }
   if (run.room === "frost") gems += 5;
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1));
+  const xp = Math.floor((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
+  if (g.assisted) { gems = Math.floor(gems * 0.5); note = [note, "Radar used: this floor's material rewards were reduced by 50%."].filter(Boolean).join(" "); }
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
-  addXP(u, xp); count(u, "floors"); clubPoints(u, 1);
-  u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
-  const ds = dungeonStat(u, run.difficulty); ds.floors++; ds.deepest = Math.max(ds.deepest, run.floor);
+  addXP(u, xp);
+  run.cellsOpened += g.cellsOpened || 0;
+  if (!run.assisted) {
+    count(u, "floors");
+    const clubId = u.club, club = db.clubs[clubId];
+    clubPoints(u, 1);
+    const updatedClub = db.clubs[clubId];
+    if (club && updatedClub && updatedClub.season === season().id) {
+      run.clubPointsCounted[clubId] ||= { season: season().id, count: 0 };
+      run.clubPointsCounted[clubId].count++;
+    }
+    u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
+    const ds = dungeonStat(u, run.difficulty); ds.floors++; ds.deepest = Math.max(ds.deepest, run.floor);
+  }
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
   const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
-  const trophies = checkTrophies(u); award(u);
+  const trophies = [];
   run.choices = [];
   while (run.choices.length < 3 && pool.length) {
     const k = pool.splice(crypto.randomInt(pool.length), 1)[0];
@@ -876,9 +931,9 @@ function floorCleared(u, run) {
   }
   const time = Math.max(0.01, (Date.now() - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv), clicks = Math.max(1, g.clicks);
   send(u.id, {
-    t: "win_popup", mode: `Dungeon Floor ${run.floor}${boss ? " (Boss)" : ""}`, note, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
+    t: "win_popup", mode: "Dungeon Floor " + run.floor + (boss ? " (Boss)" : ""), note, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
     eff: Math.min(100, Math.round((bv / clicks) * 100)), clicks, cps: +(clicks / time).toFixed(2),
-    gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: g.assisted, runLoot: run.loot, trophies,
+    gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: run.assisted || g.assisted, reducedRewards: g.assisted, runLoot: run.loot, trophies,
   });
 }
 
@@ -901,24 +956,32 @@ async function publishReplay(u, replay) {
 }
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
+  const official = !g.assisted;
+  if (official && g.mode !== "custom" && g.cellsOpened > 0) {
+    count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened;
+  }
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
-    const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
+    const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
     u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 10);
     publishReplay(u, replay);
   }
   const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
-  if (mode && !g.assisted) streak(u, won);
+  if (mode && official) streak(u, won);
   if (won) {
     const time = Math.max(0.01, (g.ended - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv);
     const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.min(100, Math.round((bv / clicks) * 100));
-    u.won++;
+    if (official) u.won++;
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false;
     if (mode) {
-      gold = goldFor(u, mode.gold); iron = mode.iron + u.gear.gloves; xp = mode.xp;
-      u.gold += gold; u.iron += iron; addXP(u, xp); count(u, "wins");
-      if (g.mode !== "beginner") count(u, "hardWins");
-      clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
-      if (!g.assisted) {
+      const rewardMult = official ? 1 : 0.5;
+      gold = Math.floor(goldFor(u, mode.gold) * rewardMult);
+      iron = Math.floor((mode.iron + u.gear.gloves) * rewardMult);
+      xp = Math.floor(mode.xp * rewardMult);
+      u.gold += gold; u.iron += iron; addXP(u, xp);
+      if (official) {
+        count(u, "wins");
+        if (g.mode !== "beginner") count(u, "hardWins");
+        clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
         u.bestBvs = Math.max(u.bestBvs, speed);
         if (daily) { u.dailyDay = dayId(); u.dailyTime = +time.toFixed(2); u.gems += 2; gems = 2; }
         else {
@@ -927,13 +990,14 @@ function finishSolo(u, g, won) {
         }
       }
     }
-    const trophies = checkTrophies(u);
+    const trophies = official ? checkTrophies(u) : [];
     send(u.id, {
       t: "win_popup", mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps,
-      gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, trophies,
+      gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, reducedRewards: g.assisted, trophies,
     });
   }
-  award(u); touch(u);
+  if (official) award(u);
+  touch(u);
 }
 
 let dailyCache = null;
@@ -986,7 +1050,10 @@ function applyMove(u, g, type, i) {
     g.clicks++; g.chords++;
   }
   const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
-  if (opened && g.mode !== "custom") { count(u, "cells", opened); u.cellsTotal += opened; }
+  if (opened && g.mode !== "custom") {
+    if (g.kind === "duel") { count(u, "cells", opened); u.cellsTotal += opened; }
+    else g.cellsOpened = (g.cellsOpened || 0) + opened;
+  }
   if (run) collect(u, run);
   recordReplayFrame(g, i, type, pressedAt);
 
@@ -1223,8 +1290,8 @@ const handlers = {
     if (!run) {
       const difficulty = ["easy", "normal", "hard", "nightmare"].includes(msg.difficulty) ? msg.difficulty : (u.dungeonDifficulty || "normal");
       u.dungeonDifficulty = difficulty;
-      const ds = dungeonStat(u, difficulty); ds.runs++;
-      run = { floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0 };
+      const ds = dungeonStat(u, difficulty), officialSnapshot = snapshotDungeonLeaderboard(u, difficulty); ds.runs++;
+      run = { floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, clubPointsCounted: {}, cellsOpened: 0 };
       runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u);
     }
     games.set(u.id, run.game); sendGame(u.id);
@@ -1250,7 +1317,10 @@ const handlers = {
   reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {
     const g = games.get(u.id); if (!g || g.kind === "duel" || g.kind === "daily" || g.status !== "playing" || u.radar < 1) return;
-    const i = safeHidden(g); if (i < 0) return; u.radar--; g.assisted = true; touch(u); applyMove(u, g, "reveal", i); sendMe(u);
+    const i = safeHidden(g); if (i < 0) return;
+    const run = g.kind === "dungeon" ? runs.get(u.id) : null;
+    if (run) invalidateDungeonLeaderboard(u, run);
+    u.radar--; g.assisted = true; touch(u); applyMove(u, g, "reveal", i); sendMe(u);
   },
   queue(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
