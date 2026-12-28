@@ -658,7 +658,12 @@ const FLAGS = {
   FR: `<rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/>`,
 };
 const renderPfp = (id, lg = false) => `<span class="pfp${lg ? " lg" : ""}" title="${esc(id || "shield")}"><svg viewBox="0 0 16 16" width="${lg ? 34 : 16}" height="${lg ? 34 : 16}">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
-const renderFlag = (code) => !code ? "" : FLAGS[code] ? `<svg class="flag-svg" viewBox="0 0 18 12" title="${esc(code)}">${FLAGS[code]}</svg>` : `<span class="flag-badge" title="${esc(code)}">${esc(code)}</span>`;
+const renderFlag = (code) => {
+  if (!code) return "";
+  const country = String(code).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) return "";
+  return `<img class="flag-svg" src="https://flagcdn.com/24x18/${country.toLowerCase()}.png" srcset="https://flagcdn.com/48x36/${country.toLowerCase()}.png 2x" width="18" height="12" alt="${esc(country)} flag" title="${esc(country)}" loading="lazy" decoding="async">`;
+};
 const playerBadge = (p, link = false) => `<span class="pchip">${renderPfp(p.avatar)}${renderFlag(p.country)}${link ? `<a class="who" data-who="${esc(p.id)}"><span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span></a>` : `<span class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title) + " " : ""}${esc(p.name)}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
 
 $("logo-ico").innerHTML = ICONS.mine;
