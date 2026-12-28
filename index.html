@@ -311,7 +311,11 @@ a.who:hover{text-decoration:underline;color:#0a246a}
 #toasts{position:fixed;right:14px;bottom:14px;max-width:320px;z-index:20}
 #toasts div{background:#000000;color:#ffffff;border:2px solid #ffffff;padding:6px 10px;margin-top:6px}
 
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:10px}
+.modal-bg{position:relative;inset:auto;background:transparent;display:block;z-index:auto;padding:0;width:100%;margin:0 0 10px}
+.modal-bg[hidden]{display:none!important}
+.modal-bg .modal{width:100%;max-width:none;max-height:none;margin:0;position:relative;left:auto;top:auto;box-shadow:none}
+.modal-bg .modal-body{max-height:none;overflow:visible}
+.modal-bg .modal-profile,.modal-bg .modal-replay{width:100%;height:auto;max-width:none;max-height:none;position:relative;left:auto;top:auto;margin:0;display:block}
 .modal{width:100%;max-width:430px;background:var(--win);color:#000000;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi)}
 .modal-body{padding:10px;color:#000000}
 .subnav{gap:4px}
@@ -841,7 +845,7 @@ $("wp-close").onclick = closeWinPopup;
 addEventListener("resize", positionWinPopup);
 addEventListener("scroll", positionWinPopup, true);
 
-$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/users/") || location.pathname.startsWith("/game/")) history.pushState({}, "", "/"); };
+$("modal-close").onclick = () => { $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/users/") || location.pathname.startsWith("/game/")) history.pushState({}, "", "/"); $("play").hidden=false; document.body.appendChild($("modal")); };
 let profileDrag = null;
 const profileTitle = $("modal").querySelector(".title");
 profileTitle.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const r=$("modal").querySelector(".modal").getBoundingClientRect();profileDrag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};profileTitle.setPointerCapture(e.pointerId);});
@@ -900,10 +904,15 @@ function pickMode(k) {
 }
 
 function minesweeperNumberMark() { return `<svg class="ms-number-mark" viewBox="0 0 88 24" role="img" aria-label="Classic Minesweeper numbers"><rect x=".5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><rect x="22.5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><rect x="44.5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><rect x="66.5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><g font-family="Arial,sans-serif" font-size="18" font-weight="bold" text-anchor="middle"><text x="10.5" y="18" fill="#0000ff">1</text><text x="32.5" y="18" fill="#008000">2</text><text x="54.5" y="18" fill="#ff0000">3</text><text x="76.5" y="18" fill="#000080">4</text></g></svg>`; }
-function resetModalPosition(kind) { const box=$("modal").querySelector(".modal"); profileDrag=null; box.style.cssText=""; box.classList.remove("modal-profile","modal-replay"); box.classList.add(kind); }
+function resetModalPosition(kind) {
+  const modal=$("modal"), box=modal.querySelector(".modal");
+  profileDrag=null; box.style.cssText=""; box.classList.remove("modal-profile","modal-replay"); box.classList.add(kind);
+  if(modal.parentElement!==$("panel")) $("panel").appendChild(modal);
+  modal.hidden=false;
+}
 function showPlayerWindow(p) {
   resetModalPosition("modal-profile");
-  if (p.publicId) history.replaceState({}, "", "/users/" + p.publicId);
+  if (p.publicId && location.pathname !== "/users/" + p.publicId) history.pushState({}, "", "/users/" + p.publicId);
   const date = p.created ? new Date(p.created).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "Unknown";
   const winRate = p.played ? Math.round(p.won / p.played * 100) + "%" : "—";
   const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
@@ -916,14 +925,15 @@ function showPlayerWindow(p) {
     <div class="sunk" style="margin-top:8px"><b>Best times</b><br><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}<br><b>Joined:</b> ${esc(date)}<br><small>Profile link: <a href="/users/${esc(p.publicId)}">/users/${esc(p.publicId)}</a></small></div>
     <div class="sunk profile-trophy-case" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>🏆 Trophy case</b><span class="badge-pill">${p.trophyList?.length || 0}/${p.trophyTotal || p.trophies || 0} earned</span></div>${p.trophyList?.length ? `<div class="cards profile-trophies">${p.trophyList.map(t=>`<div class="card tier-${esc(t.tier)} done"><b>${ICONS.trophy} ${esc(t.name)}</b><br><small>${esc(t.desc)}</small><br><span class="badge-pill">${esc(t.tier.toUpperCase())}</span></div>`).join("")}</div>` : "<small>No trophies earned yet. Play games and start collecting.</small>"}</div>
     <div class="sunk" style="margin-top:8px"><b>Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
-  $("modal").hidden = false; decorate($("modal-body"));
+  $("modal-title").textContent = "Player profile"; $("modal").hidden = false; $("play").hidden = true; $("subnav").hidden = true; decorate($("modal-body"));
 }
-addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) send("profile",{id:route[2]}); else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; const t=tabForPath(location.pathname); if(t)openTab(t); } });
+addEventListener("popstate", () => { if(!me)return; const route=location.pathname.split("/"); if(route[1]==="users" && /^[a-f0-9]+$/i.test(route[2]||"")) send("profile",{id:route[2]}); else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) send("game_get",{id:route[2]}); else { $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; const t=tabForPath(location.pathname); if(t)openTab(t); } });
 const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/profile", admin:"/admin" };
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k]));
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
 function openTab(t) {
+  $("modal").hidden=true; document.body.appendChild($("modal")); $("play").hidden=false; $("subnav").hidden=false;
   const nextPath=routeForTab(t); if(location.pathname!==nextPath) history.pushState({}, "", nextPath);
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
   if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
@@ -1044,7 +1054,7 @@ function handle(m) {
     started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
     if (game.boom.length > boomsBefore && m.partial) beep(70, 350, "sawtooth", 0.14);
     if (game.status === "won" && was && was !== "won") [523, 659, 784, 1047].forEach((f, i) => beep(f, 130, "triangle", 0.08, i * 0.09));
-  } else if (m.t === "replay") { if(m.gameId) history.replaceState({}, "", "/game/"+m.gameId); openReplay(m.replay); }
+  } else if (m.t === "replay") { if(m.gameId && location.pathname !== "/game/"+m.gameId) history.pushState({}, "", "/game/"+m.gameId); openReplay(m.replay); }
    else if (m.t === "win_popup") showWinPopup(m);
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
   else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); } }, 1000); }
@@ -1216,7 +1226,7 @@ let replayTimer = null;
 function openReplay(r) {
  if(replayTimer)clearInterval(replayTimer);
  resetModalPosition("modal-replay");
- const modal=$("modal"),body=$("modal-body"),frames=r.frames||[];
+ const modal=$("modal"),body=$("modal-body"),frames=r.frames||[]; $("play").hidden=true; $("subnav").hidden=true; if(modal.parentElement!==$("panel"))$("panel").appendChild(modal);
  let frame=0,playing=false;
  body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)}</b>${minesweeperNumberMark()}</div><p><small>${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} moves</small></p><div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-prev">◀ Step</button><button id="replay-next">Step ▶</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
  const board=body.querySelector("#replay-board");
@@ -1254,7 +1264,7 @@ function openReplay(r) {
    paint();if(frame>=states.length-1)stop();
   },30);
  };
- body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;modal.querySelector(".modal").style.cssText="";modal.querySelector(".modal").classList.remove("modal-profile","modal-replay");if(location.pathname.startsWith("/game/"))history.pushState({}, "", "/");};
+ body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;modal.querySelector(".modal").style.cssText="";modal.querySelector(".modal").classList.remove("modal-profile","modal-replay");if(location.pathname.startsWith("/game/") || location.pathname.startsWith("/users/"))history.pushState({}, "", "/"); $("play").hidden=false; document.body.appendChild(modal);};
  modal.hidden=false;
  if(frames.length)seek(0);else body.querySelector("#replay-progress").textContent="No moves were saved for this game.";
 }
