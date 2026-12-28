@@ -1,5 +1,5 @@
 "use strict";
-// BV Forge server
+// BVForge server
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -1260,7 +1260,7 @@ const server = http.createServer((req, res) => {
   if (req.url === "/health") return res.end("ok");
   if (req.url === "/manifest.json") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    return res.end(JSON.stringify({ name: "BV Forge", short_name: "BV Forge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
+    return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -1297,5 +1297,5 @@ for (const sig of ["SIGTERM", "SIGINT"])
   process.on(sig, async () => { while (saving) await new Promise((r) => setTimeout(r, 100)); await flush(); process.exit(0); });
 
 loadDB().then(() => {
-  server.listen(PORT, () => console.log(`BV Forge on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
+  server.listen(PORT, () => console.log(`BVForge on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));
 }).catch((e) => { console.error("Could not load the database:", String(e.message).split(REDIS_TOKEN || "\0").join("***")); process.exit(1); });
