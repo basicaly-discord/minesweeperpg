@@ -1038,17 +1038,28 @@ function drawPanel() {
   let h = "";
   if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
   if (tab === "admin") {
-    const filtered = adminData.users.filter((u) => !adminFilter || u.name.toLowerCase().includes(adminFilter.toLowerCase()));
-    const uOpts = filtered.map((u) => `<option value="${u.id}">${esc(u.name)} ${u.online ? "(online)" : ""} ${u.bannedUntil > Date.now() ? "[BANNED]" : ""}</option>`).join("");
-    const fOpts = (adminData.textFonts || Object.keys(data.cosmetics.textFont)).map((f) => `<option value="${f}">${f}</option>`).join("");
+    const filtered = adminData.users.filter((u) => !adminFilter || (u.name + " " + u.id).toLowerCase().includes(adminFilter.toLowerCase()));
+    const selectedId = $("adm-target")?.value || filtered[0]?.id || "";
+    const selectedUser = adminData.users.find((u) => u.id === selectedId);
+    const uOpts = filtered.map((u) => `<option value="${u.id}" ${u.id === selectedId ? "selected" : ""}>${esc(u.name)} ${u.online ? "(online)" : ""} ${u.bannedUntil > Date.now() ? "[BANNED]" : ""}</option>`).join("");
+    const fOpts = (adminData.textFonts || Object.keys(data.cosmetics.textFont)).map((f) => `<option value="${f}">${esc(f)}</option>`).join("");
+    const onlineCount = adminData.users.filter((u) => u.online).length;
+    const bannedCount = adminData.users.filter((u) => u.bannedUntil > Date.now()).length;
     h = `<h3>Admin</h3>
-      <div class="sunk"><b>Server</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(115px,1fr));margin:8px 0">
+        <div class="card"><small>REGISTERED</small><h3>${adminData.users.length}</h3></div>
+        <div class="card"><small>ONLINE</small><h3>${onlineCount}</h3></div>
+        <div class="card"><small>BANNED</small><h3>${bannedCount}</h3></div>
+        <div class="card"><small>MOD LOG</small><h3>${(adminData.modLog || []).length}</h3></div>
+      </div>
+      <div class="sunk"><b>Server controls</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
       <div class="sunk"><b>Gift drop (all players):</b><div class="row" style="margin-top:6px"><input id="drop-label" placeholder="Drop label" style="width:160px">${curIcon("gold")}<input type="number" id="drop-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="drop-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="drop-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="drop-tokens" placeholder="Tokens" style="width:75px"><button id="drop-send" class="btn-go">Send Drop to All</button></div></div>
       <div class="sunk">
         <b>Filter Player:</b> <input id="adm-filter" value="${esc(adminFilter)}" placeholder="Filter name" style="width:160px">
-        <b>Target:</b> <select id="adm-target">${uOpts}</select>
+        <b>Target:</b> <select id="adm-target">${uOpts || '<option value="">No matching players</option>'}</select>
+        ${selectedUser ? `<div class="sunk" style="margin-top:8px"><b>${esc(selectedUser.name)}</b> ${selectedUser.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ''}<div class="row"><span>ID: <code>${esc(selectedUser.id)}</code></span><span>Level: <b>${selectedUser.level}</b></span><span>ELO: <b>${selectedUser.elo}</b></span><span>Peak: <b>${selectedUser.peak}</b></span><span>Wins: <b>${selectedUser.won}/${selectedUser.played}</b></span><span>Created: <b>${selectedUser.created ? new Date(selectedUser.created).toLocaleDateString() : "Unknown"}</b></span></div><div>Status: <b>${selectedUser.online ? "Online" : "Offline"}</b> · <b>${selectedUser.bannedUntil > Date.now() ? "Banned" : "Active"}</b> · <b>${selectedUser.mutedUntil > Date.now() ? "Muted" : "Chat clear"}</b></div></div>` : '<p>No player selected.</p>'}
         <div class="row" style="margin-top:8px"><input type="number" id="adm-mins" value="10" style="width:65px"><button data-adm="mute" class="btn-warn">Mute (m)</button><button data-adm="unmute" class="btn-go">Unmute</button><input type="number" id="adm-hrs" value="24" style="width:65px"><input id="adm-reason" placeholder="Reason..." style="width:140px"><button data-adm="tempban" class="btn-warn">Temp Ban</button><button data-adm="ban" class="btn-danger">Perm Ban</button><button data-adm="unban" class="btn-go">Unban</button><button data-adm="kick" class="btn-danger">Kick</button></div>
-        <div class="row"><button data-adm="toggle_admin" class="btn-royal">Toggle Admin</button><button data-adm="reset_streak">Reset Streak</button><button data-adm="reset_elo">Reset Elo (1000)</button><button data-adm="grant_all_trophies" class="btn-info">Grant All Trophies &amp; Ach</button></div>
+        <div class="row"><button data-adm="toggle_admin" class="btn-royal">Toggle Admin</button><button data-adm="reset_streak">Reset Streak</button><button data-adm="reset_elo">Reset Elo (1000)</button><input type="number" id="adm-elo-delta" value="25" min="-1000" max="1000" style="width:90px" aria-label="ELO adjustment"><button data-adm="adjust_elo" class="btn-info">Adjust ELO</button><button data-adm="force_logout" class="btn-warn">Revoke Session / Log Out</button><button data-adm="grant_all_trophies" class="btn-info">Grant All Trophies &amp; Ach</button></div>
       </div>
       <div class="sunk"><b>Adjust player:</b>
         <div class="row" style="margin-top:6px">${curIcon("gold")}<input type="number" id="give-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="give-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="give-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="give-tokens" placeholder="Tokens" style="width:75px">${curIcon("xp")}<input type="number" id="give-xp" placeholder="XP" style="width:75px"></div>
@@ -1281,7 +1292,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "adm-clear-chat") send("admin_clear_chat");
   else if (b.id === "adm-lock-duels") send("admin_toggle_duels");
   else if (b.id === "drop-send") send("admin_gift_drop", { label: $("drop-label").value, gold: $("drop-gold").value, iron: $("drop-iron").value, gems: $("drop-gems").value, tokens: $("drop-tokens").value });
-  else if (d.adm) send("admin_mod", { targetId: $("adm-target").value, action: d.adm, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value });
+  else if (d.adm) { const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first."); if (["ban","tempban","toggle_admin","adjust_elo","force_logout"].includes(d.adm) && !confirm(`Confirm ${d.adm.replaceAll("_"," ")} for this player?`)) return; send("admin_mod", { targetId, action: d.adm, eloDelta: $("adm-elo-delta")?.value, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value }); }
   else if (b.id === "give-apply") send("admin_give", { targetId: $("adm-target").value, gold: $("give-gold").value, iron: $("give-iron").value, gems: $("give-gems").value, tokens: $("give-tokens").value, xp: $("give-xp").value, title: $("give-title").value === "-" ? "" : $("give-title").value || undefined, textFont: $("give-font").value });
   else if (d.equip) send("equip", { kind: d.equip, id: d.id });
   else if (d.pfp) send("setProfile", { avatar: d.pfp });
@@ -1320,7 +1331,7 @@ $("fit").onclick = () => { store.set("ms_fit", "1"); fitBoard(); };
 if (!autoFit() && store.get("ms_zoom")) setCell(store.get("ms_zoom"));
 
 document.addEventListener("input", (e) => {
-  if (e.target.id === "adm-filter") { adminFilter = e.target.value; drawPanel(); }
+  if (e.target.id === "adm-filter" || e.target.id === "adm-target") { if (e.target.id === "adm-filter") adminFilter = e.target.value; drawPanel(); }
   if (e.target.id === "online-filter") { onlineFilter = e.target.value; drawPanel(); }
 });
 document.addEventListener("change", (e) => {
