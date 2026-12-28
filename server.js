@@ -694,7 +694,7 @@ function profile(u) {
       id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
-    me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: (r.frames || []).length })), rank: rankName(u.elo), xpNeed: u.level * 100 },
+    me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: (r.frames || []).length, floors: Array.isArray(r.floors) ? r.floors.length : 1 })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
@@ -870,9 +870,39 @@ function freeOpening(u, run) {
   ensureBoard(g, start); openCells(g, [start]); collect(u, run);
 }
 
+function dungeonReplayFloor(run, g, result) {
+  if (!g?.board || !Array.isArray(g.replayFrames) || !g.replayFrames.length) return null;
+  const ended = g.ended || Date.now();
+  return {
+    floor: run.floor, room: ROOMS[run.room]?.name || run.room, result,
+    time: +Math.max(0, (ended - (g.started || ended)) / 1000).toFixed(2),
+    w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num),
+    mines: [...g.board.mine.keys()].filter(i => g.board.mine[i]),
+    frames: g.replayFrames.slice(0, 1000)
+  };
+}
 function endRun(u, run) {
+  if (run.game && run.game.status !== "won") {
+    run.game.ended ||= Date.now();
+    run.cellsOpened += run.game.cellsOpened || 0;
+    run.replayFloors ||= [];
+    const last = dungeonReplayFloor(run, run.game, run.game.status === "lost" ? "Lost" : "Abandoned");
+    if (last && !run.replayFloors.some(f => f.floor === last.floor)) run.replayFloors.push(last);
+  }
+  const floors = run.replayFloors || [];
+  if (floors.length && Number.isSafeInteger(Number(run.gameId))) {
+    const last = floors[floors.length - 1], result = floors.some(f => f.result === "Lost") ? "Lost" : "Abandoned";
+    const replay = {
+      id: crypto.randomBytes(8).toString("hex"), gameId: Number(run.gameId),
+      mode: "Dungeon (" + run.difficulty + ")", result, assisted: !!run.assisted,
+      time: +floors.reduce((sum, f) => sum + (Number(f.time) || 0), 0).toFixed(2),
+      created: Date.now(), w: last.w, h: last.h, m: last.m, nums: last.nums,
+      mines: last.mines, frames: last.frames, floors
+    };
+    u.replays = [replay, ...(u.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50);
+    publishReplay(u, replay);
+  }
   runs.delete(u.id);
-  if (run.game && run.game.status !== "won") run.cellsOpened += run.game.cellsOpened || 0;
   if (!run.assisted) {
     u.deepest = Math.max(u.deepest, run.floor - 1);
     u.seasonDeepest = Math.max(u.seasonDeepest, run.floor - 1);
@@ -886,6 +916,9 @@ function endRun(u, run) {
 
 function floorCleared(u, run) {
   const g = run.game, boss = !!ROOMS[run.room].boss;
+  run.replayFloors ||= [];
+  const floorReplay = dungeonReplayFloor(run, g, "Won");
+  if (floorReplay && !run.replayFloors.some(f => f.floor === floorReplay.floor)) run.replayFloors.push(floorReplay);
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
   const rewardMult = (DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1) * (g.assisted ? 0.5 : 1);
   let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
