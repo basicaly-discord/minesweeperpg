@@ -603,6 +603,10 @@ a.who{display:inline-flex;align-items:center;gap:3px}
 #modal.modal-bg[hidden]{display:none!important}
 #modal .modal.modal-profile,#modal .modal.modal-replay{width:100%;height:auto;max-width:none;max-height:none;margin:0;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi);box-shadow:none;display:block;position:relative;left:auto;top:auto;right:auto;bottom:auto}
 #modal .modal-profile>.modal-body,#modal .modal-replay>.modal-body{max-height:none;overflow:visible;min-height:0;padding:10px}
+
+ .welcome-card{margin:0 0 9px;padding:12px;border:2px solid;border-color:var(--hi) #404040 #404040 var(--hi);background:var(--panel)}
+ .welcome-card h2{font-size:20px;margin:0 0 5px}.welcome-card p{margin:5px 0 9px}.welcome-card .row{margin:7px 0 0}
+ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data-group="play"]),body.ms-first-run #chat-wrap{display:none!important}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -651,6 +655,13 @@ a.who{display:inline-flex;align-items:center;gap:3px}
           <div class="row subnav" id="subnav" hidden></div>
           <div id="panel"></div>
           <div id="play">
+            <div class="sunk welcome-card" id="welcome-card">
+              <h2>Welcome to BVForge!</h2>
+              <p>Classic Minesweeper, with leaderboards, challenges and more to discover later.</p>
+              <b>Quick start</b>
+              <ul style="margin:5px 0 8px;padding-left:20px"><li>Click a square to reveal it.</li><li>Numbers tell you how many mines touch that square.</li><li>Right-click (or use Flag mode) to mark a mine.</li></ul>
+              <div class="row"><button id="welcome-start" class="btn-go">Start Beginner</button><button id="welcome-modes">More game modes</button></div>
+            </div>
             <div class="row" id="modes"></div>
             <div id="controls"></div>
             <div class="sunk" id="duel" hidden></div>
@@ -675,7 +686,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
               <span><button id="helpbtn">Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> <button id="fit">Fit</button> <span class="amt" data-icon="zoom">Zoom</span> <input id="zoom" type="range" min="18" max="48" value="26"></span>
             </div>
           </div>
-          <div class="sunk" style="margin-top:8px">
+          <div class="sunk" id="chat-wrap" style="margin-top:8px">
             <button id="chat-toggle"><span class="amt" data-icon="chat"><b id="chat-label">Chat</b></span><span id="chat-arrow">Show</span></button>
             <div id="chat-body" hidden>
               <div class="row"><button data-ch="global" class="on">Global</button><button data-ch="club" id="ch-club">Club</button></div>
@@ -686,7 +697,7 @@ a.who{display:inline-flex;align-items:center;gap:3px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.13</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.14</span></footer>
   </div>
 </div>
 
@@ -883,12 +894,16 @@ const GROUPS = {
   admin: [["admin", "Admin Panel"]],
 }; // a third value of 1 means: hidden in the simple menu
 let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
+let introOpen = store.get("ms_intro_done") !== "1";
+function setIntroDone(){ introOpen=false; store.set("ms_intro_done","1"); document.body.classList.remove("ms-first-run"); $("welcome-card").hidden=true; $("modes").hidden=false; $("controls").hidden=false; $("help").hidden=false; }
 const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t));
 function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
 function chatOpen() { return store.get("ms_chat_open") === "1"; }
 function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === "1" : !isFull(); }
 
 function drawLayout() {
+  document.body.classList.toggle("ms-first-run", introOpen);
+  $("welcome-card").hidden = !introOpen; $("modes").hidden = introOpen; $("controls").hidden = introOpen; if(introOpen) $("help").hidden = true;
   const full = isFull();
   $("menu-label").textContent = full ? "Fewer options" : "More options";
   $("style-btn").hidden = !full;
@@ -1287,6 +1302,8 @@ $("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input ty
   <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
 function newSolo(mode) { lastMode = mode; drawn = ""; closeWinPopup(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
+$("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };
+$("welcome-modes").onclick = () => { setIntroDone(); drawModes(); };
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
 const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
