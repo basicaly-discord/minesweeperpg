@@ -716,7 +716,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.21</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.22</span></footer>
   </div>
 </div>
 
@@ -977,6 +977,7 @@ function showPlayerWindow(p) {
   $("modal-title").textContent = "Player profile"; $("modal").hidden = false; $("play").hidden = true; $("subnav").hidden = true; decorate($("modal-body"));
 }
 addEventListener("popstate", () => {
+  if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
   if (!me) return;
   const route = location.pathname.split("/");
   if (route[1] === "users" && route[2]) {
@@ -1340,7 +1341,7 @@ function openReplay(r) {
  const source=r,allFloors=Array.isArray(r.floors)?r.floors:[];if(allFloors.length){const selected=allFloors.find(f=>Number(f.floor)===Number(r.selectedFloor))||allFloors[allFloors.length-1];r={...source,...selected,mode:source.mode+" · Floor "+selected.floor,result:selected.result||source.result,gameId:source.gameId,floors:allFloors,selectedFloor:selected.floor};}
  const modal=$("modal"),body=$("modal-body"),frames=r.frames||[]; $("play").hidden=true; $("subnav").hidden=true; if(modal.parentElement!==$("panel"))$("panel").appendChild(modal);
  let frame=0,playing=false,speed=1;
- body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b>${minesweeperNumberMark()}</div><p><small>Run #${r.gameId || "local"} · ${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} moves · ${r.w}×${r.h} · ${r.m} mines${r.assisted ? " · Assisted" : ""}</small></p><div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move">|◀</button><button id="replay-prev">◀ Step</button><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-next">Step ▶</button><button id="replay-end" title="Last move">▶|</button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
+ body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b>${minesweeperNumberMark()}</div><p><small>Run #${r.gameId || "local"} · ${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mines${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move">|◀</button><button id="replay-prev">◀ Step</button><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-next">Step ▶</button><button id="replay-end" title="Last move">▶|</button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
  const board=body.querySelector("#replay-board");
  board.style.gridTemplateColumns=`repeat(${r.w},var(--cell))`;
  board.className=`replay-board bs-${me?.boardStyle||"classic"} nf-${me?.numFont||"courier"} nc-${me?.numColor||"classic"}`;
