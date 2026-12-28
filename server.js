@@ -487,8 +487,9 @@ function neighbors(i, w, h) {
 }
 
 function layMines(w, h, m, start) {
-  const safe = new Set([start, ...neighbors(start, w, h)]);
-  let pool = [...Array(w * h).keys()].filter((i) => !safe.has(i));
+  // Protect only the first clicked cell. Adjacent cells may contain mines,
+  // so the first click is safe without guaranteeing a zero/opening.
+  let pool = [...Array(w * h).keys()].filter((i) => i !== start);
   if (pool.length < m) pool = [...Array(w * h).keys()].filter((i) => i !== start);
   const mine = new Uint8Array(w * h);
   for (let k = 0; k < m; k++) {
@@ -1003,11 +1004,11 @@ function finishSolo(u, g, won) {
 let dailyCache = null;
 function dailyBoard() {
   if (dailyCache?.id === dayId()) return dailyCache;
-  const id = dayId(), w = 16, h = 16, m = 40, start = 8 * w + 8, safe = new Set([start, ...neighbors(start, w, h)]);
+  const id = dayId(), w = 16, h = 16, m = 40, start = 8 * w + 8;
   let board, n = 0;
   const rand = (max) => crypto.createHmac("sha256", REDIS_TOKEN || "local").update(`${id}:${n++}`).digest().readUInt32BE(0) % max;
   for (let tries = 0; tries < 60; tries++) {
-    const pool = [...Array(w * h).keys()].filter((i) => !safe.has(i)), mine = new Uint8Array(w * h);
+    const pool = [...Array(w * h).keys()].filter((i) => i !== start), mine = new Uint8Array(w * h);
     for (let k = 0; k < m; k++) mine[pool.splice(rand(pool.length), 1)[0]] = 1;
     const num = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) num[i] = neighbors(i, w, h).reduce((a, c) => a + mine[c], 0);
