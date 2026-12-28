@@ -260,7 +260,7 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 
 .pchip{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
 .pfp{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid #666;background:#fff;color:#000;flex-shrink:0;overflow:hidden}
-.pfp.lg{width:44px;height:44px}
+.pfp.lg{width:44px;height:44px}.pfp img{width:100%;height:100%;object-fit:cover;display:block}
 .flag-badge{display:inline-block;font:700 9px/1 sans-serif;padding:1px 3px;border:1px solid #666;background:#eee;color:#000}
 .flag-svg{width:18px;height:12px;border:1px solid #444;display:inline-block;vertical-align:middle;flex-shrink:0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e7d32;vertical-align:middle}
@@ -429,7 +429,7 @@ body.night select:focus-visible,body.night a:focus-visible{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
-</style>
+.pfp-editor{margin-top:8px}.pfp-adjust-row{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-top:8px}.pfp-preview{width:132px;height:132px;border:2px solid #333;border-radius:50%;background:#ddd center/cover no-repeat;box-shadow:0 0 0 3px #fff,0 0 0 4px #666;touch-action:none;cursor:grab;flex-shrink:0}.pfp-adjust-controls{display:flex;flex-direction:column;gap:7px;max-width:300px}.pfp-adjust-controls input[type=range]{width:220px}.pfp-adjust-controls small{max-width:280px}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#3a6ea5">
@@ -657,7 +657,12 @@ const FLAGS = {
   DE: `<rect width="18" height="4" fill="#111"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/>`,
   FR: `<rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/>`,
 };
-const renderPfp = (id, lg = false) => `<span class="pfp${lg ? " lg" : ""}" title="${esc(id || "shield")}"><svg viewBox="0 0 16 16" width="${lg ? 34 : 16}" height="${lg ? 34 : 16}">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
+const renderPfp = (id, lg = false) => {
+  if (typeof id === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(id))
+    return `<span class="pfp${lg ? " lg" : ""}" title="Custom profile picture"><img src="${esc(id)}" alt="Profile picture"></span>`;
+  const size = lg ? 34 : 16;
+  return `<span class="pfp${lg ? " lg" : ""}" title="${esc(id || "shield")}"><svg viewBox="0 0 16 16" width="${size}" height="${size}">${AVATAR_SVGS[id] || AVATAR_SVGS.shield}</svg></span>`;
+};
 const renderFlag = (code) => {
   if (!code) return "";
   const country = String(code).toUpperCase();
@@ -941,7 +946,7 @@ function drawPanel() {
     const time = (k) => (me.best[k] ? me.best[k] + "s" : "-");
     const stats = { "Games won": `${me.won} of ${me.played}`, "Win rate": me.played ? Math.min(100, Math.round((me.won / me.played) * 100)) + "%" : "-", Streak: `${me.streak} (best ${me.bestStreak})`, "Duel rating": `${me.rank} ${me.elo}`, Duels: `${me.duelsWon} won, ${me.duelsLost} lost`, "Best Beginner": time("beginner"), "Best Intermediate": time("intermediate"), "Best Expert": time("expert"), "Best 3BV/s": me.bestBvs || "-", "Deepest floor": me.deepest, "Squares opened": me.cellsTotal, Achievements: me.ach.length, Trophies: me.trophies.length };
     h = `<div class="sunk"><div class="me-card">${renderPfp(me.avatar, true)} ${playerBadge(me, false)} <span>Level <b>${me.level}</b> (${me.xp}/${me.xpNeed} XP)</span></div><div class="bar"><i style="width:${(me.xp / me.xpNeed) * 100}%"></i></div><div class="stat-grid">${Object.entries(stats).map(([k, v]) => `<div class="wp-stat"><small>${ICONS[STAT_ICONS[k]]}${k}</small><b>${v}</b></div>`).join("")}</div></div>` +
-      `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
+      `<div class="sunk"><b>Profile Avatar (PFP)</b><div class="grid-pick">${data.avatars.map((id) => `<button class="pick-btn ${me.avatar === id ? "on" : ""}" data-pfp="${id}">${renderPfp(id)}</button>`).join("")}</div><div class="sunk pfp-editor"><b>Upload your own picture</b><div class="row" style="margin-top:6px"><input id="pfp-file" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG or WebP · max 5 MB</small></div><div id="pfp-adjust" hidden><div class="pfp-adjust-row"><div id="pfp-preview" class="pfp-preview" aria-label="Circular profile picture preview"></div><div class="pfp-adjust-controls"><label for="pfp-zoom">Zoom</label><input id="pfp-zoom" type="range" min="1" max="3" step=".01" value="1"><small>Drag the image to reposition it. The circle shows exactly how your profile picture will look.</small><button id="pfp-save" class="btn-go" type="button">Save profile picture</button><button id="pfp-cancel" type="button">Cancel</button></div></div></div></div><div class="row" style="margin-top:6px"><b>Country Flag:</b> <select id="country-sel">${data.countries.map((c) => `<option value="${c}" ${me.country === c ? "selected" : ""}>${c || "None"}</option>`).join("")}</select> ${renderFlag(me.country)} <b>Status/Bio:</b> <input id="bio-input" value="${esc(me.bio || "")}" maxlength="80" placeholder="Short note..." style="width:220px"> <button id="bio-save" class="btn-info">Save</button></div></div>` +
       (!me.isAdmin && new URLSearchParams(location.search).has("admin") ? `<div class="sunk"><b>Admin key:</b> <input id="adm-secret" type="password" placeholder="Admin secret"> <button id="adm-claim" class="btn-danger">Activate</button></div>` : "") +
       table(["Input", "Action"], `<tr><td>Left click on hidden square</td><td>${sel("left", ["reveal", "flag"])}</td></tr><tr><td>Right click on hidden square</td><td>${sel("right", ["flag", "reveal"])}</td></tr><tr><td>Click on number (chord)</td><td>${sel("chord", ["left", "right", "off"])}</td></tr><tr><td>Fast click (open on pointer down)</td><td>${sel("fast", ["on", "off"])}</td></tr><tr><td>Sounds</td><td>${sel("sound", ["on", "off"])}</td></tr>`) +
       `<div class="row" style="margin-top:8px"><button data-logout class="btn-danger">Log out</button></div>`;
@@ -1040,6 +1045,44 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "Space" && hover >= 0 && tab === "play" && game) { e.preventDefault(); const cell = $("board").children[hover]; cell.classList.contains("open") ? send("chord", { i: hover }) : flag(hover); }
 });
 
+
+let pfpImage = null, pfpObjectUrl = "", pfpZoom = 1, pfpPanX = 0, pfpPanY = 0, pfpDrag = null;
+function paintPfpPreview() {
+  const box = $("pfp-preview"); if (!box || !pfpImage) return;
+  const fit = Math.max(132 / pfpImage.naturalWidth, 132 / pfpImage.naturalHeight) * pfpZoom;
+  box.style.backgroundImage = `url("${pfpObjectUrl}")`;
+  box.style.backgroundSize = `${pfpImage.naturalWidth * fit}px ${pfpImage.naturalHeight * fit}px`;
+  box.style.backgroundPosition = `calc(50% + ${pfpPanX}px) calc(50% + ${pfpPanY}px)`;
+}
+function clearPfpEditor() {
+  if (pfpObjectUrl) URL.revokeObjectURL(pfpObjectUrl);
+  pfpImage = null; pfpObjectUrl = "";
+  if ($("pfp-file")) $("pfp-file").value = "";
+  if ($("pfp-adjust")) $("pfp-adjust").hidden = true;
+}
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "pfp-file") return;
+  const file = e.target.files?.[0]; if (!file) return;
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { toast("Choose a PNG, JPG or WebP image."); e.target.value = ""; return; }
+  if (file.size > 5 * 1024 * 1024) { toast("That image is over 5 MB."); e.target.value = ""; return; }
+  if (pfpObjectUrl) URL.revokeObjectURL(pfpObjectUrl);
+  pfpObjectUrl = URL.createObjectURL(file); pfpImage = new Image();
+  pfpImage.onload = () => { pfpZoom = 1; pfpPanX = 0; pfpPanY = 0; $("pfp-adjust").hidden = false; $("pfp-zoom").value = "1"; paintPfpPreview(); };
+  pfpImage.onerror = () => { clearPfpEditor(); toast("Could not open that image."); };
+  pfpImage.src = pfpObjectUrl;
+});
+document.addEventListener("input", (e) => { if (e.target.id === "pfp-zoom") { pfpZoom = Number(e.target.value); paintPfpPreview(); } });
+document.addEventListener("pointerdown", (e) => {
+  if (e.target.id !== "pfp-preview" || !pfpImage) return;
+  pfpDrag = { x:e.clientX, y:e.clientY, px:pfpPanX, py:pfpPanY };
+  e.target.setPointerCapture(e.pointerId);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!pfpDrag) return;
+  pfpPanX = pfpDrag.px + e.clientX - pfpDrag.x; pfpPanY = pfpDrag.py + e.clientY - pfpDrag.y; paintPfpPreview();
+});
+document.addEventListener("pointerup", () => { pfpDrag = null; });
+
 document.addEventListener("click", (e) => {
   const who = e.target.closest("[data-who]"); if (who) return send("profile", { id: who.dataset.who });
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
@@ -1054,6 +1097,20 @@ document.addEventListener("click", (e) => {
   else if (d.friendRm) send("friendRemove", { id: d.friendRm });
   else if (d.dmOpen) { dmTarget = d.dmOpen; tab = "friends"; send("dmHistory", { withId: dmTarget }); drawPanel(); }
   else if (b.id === "bio-save") send("setProfile", { bio: $("bio-input").value });
+  else if (b.id === "pfp-cancel") clearPfpEditor();
+  else if (b.id === "pfp-save") {
+    if (!pfpImage) return;
+    const side = 256, fit = Math.max(side / pfpImage.naturalWidth, side / pfpImage.naturalHeight) * pfpZoom;
+    const sw = side / fit, sh = side / fit;
+    const cx = pfpImage.naturalWidth / 2 - pfpPanX / fit, cy = pfpImage.naturalHeight / 2 - pfpPanY / fit;
+    const sx = Math.max(0, Math.min(pfpImage.naturalWidth - sw, cx - sw / 2));
+    const sy = Math.max(0, Math.min(pfpImage.naturalHeight - sh, cy - sh / 2));
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = side;
+    canvas.getContext("2d").drawImage(pfpImage, sx, sy, sw, sh, 0, 0, side, side);
+    const avatarData = canvas.toDataURL("image/jpeg", .82);
+    if (avatarData.length > 120000) return toast("Image is too large after compression. Try another one.");
+    send("setProfile", { avatarData }); clearPfpEditor(); toast("Profile picture saved.");
+  }
   else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
   else if (b.id === "adm-claim") send("admin_claim", { secret: $("adm-secret").value });
   else if (b.id === "adm-ann-btn") { send("admin_announce", { text: $("adm-ann").value }); $("adm-ann").value = ""; }
