@@ -19,48 +19,6 @@ const ADMIN_USERS = new Set([
 ]);
 const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 
-/* ---------------- IP protection & Gmail verification ---------------- */
-const MAX_ACCOUNTS_PER_IP = Number(process.env.MAX_ACCOUNTS_PER_IP || 2);
-const RESEND_API_KEY = String(process.env.RESEND_API_KEY || "");
-const EMAIL_FROM = String(process.env.EMAIL_FROM || "BV Forge <onboarding@resend.dev>");
-const PUBLIC_URL = String(process.env.PUBLIC_URL || "").replace(/\/+$/, "");
-
-function normalizeGmail(raw) {
-  const email = String(raw || "").trim().toLowerCase();
-  const m = email.match(/^([a-z0-9.+_-]+)@(gmail\.com|googlemail\.com)$/);
-  if (!m) return null;
-  const local = m[1].split("+")[0].replace(/\./g, "");
-  if (local.length < 1) return null;
-  return `${local}@gmail.com`;
-}
-
-function accountsOnIp(ip) {
-  if (!ip) return 0;
-  return Object.values(db.users).filter((u) => !u.isGuest && u.createdIp === ip).length;
-}
-
-async function sendVerificationEmail(toEmail, name, verifyUrl) {
-  if (!RESEND_API_KEY) {
-    console.log(`[DEV EMAIL] Verify ${name} (${toEmail}): ${verifyUrl}`);
-    return true;
-  }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: EMAIL_FROM,
-      to: [toEmail],
-      subject: "Verify your BV Forge account",
-      html: `<p>Hi <b>${name}</b>,</p><p>Click the link below to verify your Gmail and unlock your BV Forge account:</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>This link expires in 24 hours.</p>`,
-    }),
-    signal: AbortSignal.timeout(10000),
-  });
-  return res.ok;
-}
-
 /* ---------------- storage ---------------- */
 const db = { users: {}, clubs: {}, modLog: [] };
 const dirty = { users: new Set(), clubs: new Set() };
@@ -94,24 +52,22 @@ async function loadDB() {
       for (let i = 0; i < flat.length; i += 2) db[table][flat[i]] = JSON.parse(flat[i + 1]);
     }
     db.modLog = JSON.parse((await redis(["GET", "ms:modlog"])) || "[]");
-    db.market = JSON.parse((await redis(["GET", "ms:market"])) || "{\"listings\":[],\"sales\":[]}");
   } else if (fs.existsSync(DATA_FILE)) {
     Object.assign(db, JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
   }
   if (!Array.isArray(db.modLog)) db.modLog = [];
-  if (!db.market || !Array.isArray(db.market.listings)) db.market = { listings: [], sales: [] };
   Object.values(db.users).forEach(migrate);
 }
 
 let saving = false;
 async function flush() {
-  if (saving || (!dirty.users.size && !dirty.clubs.size && !modDirty && !marketDirty)) return;
+  if (saving || (!dirty.users.size && !dirty.clubs.size && !modDirty)) return;
   saving = true;
   const batch = { users: [...dirty.users], clubs: [...dirty.clubs] };
   dirty.users.clear();
   dirty.clubs.clear();
-  const saveLog = modDirty, saveMarket = marketDirty;
-  modDirty = false; marketDirty = false;
+  const saveLog = modDirty;
+  modDirty = false;
   try {
     if (REDIS_URL) {
       for (const table of ["users", "clubs"]) {
@@ -124,7 +80,6 @@ async function flush() {
         if (del.length) await redis(["HDEL", "ms:" + table, ...del]);
       }
       if (saveLog) await redis(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
-      if (saveMarket) await redis(["SET", "ms:market", JSON.stringify(db.market)]);
     } else {
       fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db));
       fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
@@ -132,7 +87,7 @@ async function flush() {
   } catch (e) {
     console.error("save failed, will retry:", e.message);
     for (const t of ["users", "clubs"]) batch[t].forEach((id) => dirty[t].add(id));
-    modDirty ||= saveLog; marketDirty ||= saveMarket;
+    modDirty ||= saveLog;
   }
   saving = false;
 }
@@ -383,14 +338,10 @@ function migrate(u) {
     dailyDone: "", dailyDay: "", dailyTime: 0,
     avatar: "shield", country: "", bio: "", friends: [],
     boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
-    grantedFonts: [], isAdmin: false, isGuest: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
-    tutorialDone: [],
-    createdIp: "", email: "", canonicalEmail: "", emailVerified: false,
-    verifyTokenHash: "", verifyExpires: 0,
+    grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
   };
   for (const [k, v] of Object.entries(extra)) if (u[k] === undefined) u[k] = v;
   if (ADMIN_USERS.has(String(u.name || "").toLowerCase())) u.isAdmin = true;
-  ensureEcon(u);
   return u;
 }
 
@@ -405,39 +356,19 @@ function pay(u, cost) {
   return true;
 }
 
-function newUser(name, pass, ip = "", email = "", canonicalEmail = "") {
+function newUser(name, pass) {
   const salt = crypto.randomBytes(16).toString("hex");
   const isFirst = Object.keys(db.users).length === 0;
   const isAdmin = isFirst || ADMIN_USERS.has(name.toLowerCase());
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
-    createdIp: ip, email, canonicalEmail, emailVerified: isAdmin,
-    verifyTokenHash: "", verifyExpires: 0,
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
     radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
-    isAdmin, isGuest: false, textFont: isAdmin ? "neon" : "default",
+    isAdmin, textFont: isAdmin ? "neon" : "default",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
-    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(), tutorialDone: [],
+    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
   });
 }
-
-function newGuest(ip = "") {
-  let name;
-  do {
-    name = `Guest_${crypto.randomInt(1000, 9999)}`;
-  } while (Object.values(db.users).some((x) => x.name.toLowerCase() === name.toLowerCase()));
-  return migrate({
-    id: crypto.randomBytes(8).toString("hex"), name, salt: "", hash: "", tokenHash: "",
-    createdIp: ip, email: "", canonicalEmail: "", emailVerified: false,
-    verifyTokenHash: "", verifyExpires: 0,
-    elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
-    radar: 1, shield: 0, owned: [], theme: "classic", title: "Guest", club: "",
-    isAdmin: false, isGuest: true, textFont: "default",
-    season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
-    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(), tutorialDone: [],
-  });
-}
-
 const hashPass = (p, salt) => crypto.scryptSync(p, salt, 32).toString("hex");
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -653,7 +584,7 @@ function logMod(admin, action, targetName, detail) {
 
 function adminUsersList() {
   return Object.values(db.users).map((u) => ({
-    id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin, isGuest: !!u.isGuest,
+    id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin,
     level: u.level, elo: u.elo, streak: u.streak, gold: u.gold, gems: u.gems, iron: u.iron, tokens: u.tokens,
     mutedUntil: u.mutedUntil || 0, bannedUntil: u.bannedUntil || 0, banReason: u.banReason || "",
     online: sockets.has(u.id),
@@ -674,7 +605,7 @@ function profile(u) {
   const club = db.clubs[u.club];
   const unl = unlockedCosmetics(u);
   const freeThemes = Object.entries(THEMES).filter(([, t]) => !t[10]).map(([id, t]) => ({ id, name: t[0], colors: t.slice(1, 10) }));
-  const { salt, hash, tokenHash, verifyTokenHash, verifyExpires, counters, claimed, ...pub } = u;
+  const { salt, hash, tokenHash, counters, claimed, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
@@ -688,18 +619,17 @@ function profile(u) {
     canClaimDaily: u.loginDay !== dayId(),
     dailyPlayed: u.dailyDone === dayId(),
     friends: (u.friends || []).map((fid) => db.users[fid]).filter(Boolean).map((f) => ({
-      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin, isGuest: !!f.isGuest,
+      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
     me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
-    econ: { gemsBag: u.gemsBag, tools: u.tools, equippedToolId: u.equippedToolId, tradeOffers: u.tradeOffers || [], gemDefs: GEM_DEFS, seasonalTools: SEASONAL_TOOLS, effects: STRANGE_EFFECTS, gemEst: Object.fromEntries(Object.keys(GEM_DEFS).map((k) => [k, estimateGemPrice(k)])), toolEst: Object.fromEntries(u.tools.map((t) => [t.uid, estimateToolPrice(t)])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
       points: club.season === s.id ? club.points : 0,
       members: club.members.map((id) => db.users[id]).filter(Boolean)
-        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, isAdmin: m.isAdmin, isGuest: !!m.isGuest, rank: rankName(m.elo), online: sockets.has(m.id) })),
+        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, isAdmin: m.isAdmin, rank: rankName(m.elo), online: sockets.has(m.id) })),
     },
   };
 }
@@ -716,15 +646,10 @@ function view(g, run, partial = false) {
     noGuess: g.board ? g.board.noGuess : true,
     found: g.got ? [...g.got].map((i) => [i, g.loot.get(i)]) : [],
     run: run && {
-      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot, banked: run.banked || 0,
+      floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot,
       room: { id: run.room, ...ROOMS[run.room] }, goal: run.goal,
-      mod: run.mod || DUNGEON_MODS[0],
-      skills: run.skills || { scan: 0, defuse: 0, guard: 0 },
-      guardActive: !!run.guardActive,
       doors: run.doors.map((id) => ({ id, ...ROOMS[id] })),
       shop: run.shop ? Object.entries(WARES).map(([id, w]) => ({ id, ...w })) : null,
-      forge: !!run.forge,
-      shrine: !!run.shrine,
     },
   };
 }
@@ -733,57 +658,31 @@ const sendGame = (uid, partial) => {
   if (g) send(uid, view(g, g.kind === "dungeon" ? runs.get(uid) : null, partial));
 };
 
-/* ---------------- dungeon 2.0 ---------------- */
+/* ---------------- dungeon ---------------- */
 const RELICS = {
-  heart: "Heart Container: +1 heart now",
-  greed: "Greed Idol: +50% dungeon gold",
-  scout: "Scout's Map: one free square opens on each floor",
-  calm: "Calm Charm: 10% fewer mines",
-  medic: "Field Medic: heal 1 heart every 3rd floor",
-  satchel: "Satchel: +1 Radar Charm now",
-  clover: "Lucky Clover: 2 extra chests on every floor",
-  midas: "Midas Touch: chests give double gold",
-  hourglass: "Hourglass: +50% time on timed goals",
-  sage: "Sage's Tome: +50% dungeon XP",
-  miner: "Ore Cart: +2 iron per floor",
-  aegis: "Aegis: +2 Shield Charms now",
-  prism: "Gem Prism: +1 gem every 2nd floor",
-  toolkit: "Tinkerer's Kit: +1 Defuse charge now",
-  compass: "Brass Compass: +1 Scan charge now",
+  heart: "Heart Container: +1 heart now", greed: "Greed Idol: +50% dungeon gold", scout: "Scout's Map: one free square opens on each floor",
+  calm: "Calm Charm: 10% fewer mines", medic: "Field Medic: heal 1 heart every 3rd floor", satchel: "Satchel: +1 Radar Charm now",
+  clover: "Lucky Clover: 2 extra chests on every floor", midas: "Midas Touch: chests give double gold", hourglass: "Hourglass: +50% time on timed goals",
+  sage: "Sage's Tome: +50% dungeon XP", miner: "Ore Cart: +2 iron per floor", aegis: "Aegis: +2 Shield Charms now", prism: "Gem Prism: +1 gem every 2nd floor",
 };
-
-const DUNGEON_MODS = [
-  { id: "none",       name: "Standard",   text: "Normal hazards and loot.", minesMult: 1,    lootMult: 1,    xpMult: 1 },
-  { id: "rich_vein",  name: "Rich Vein",  text: "+40% gold, +10% mines.", minesMult: 1.1,  lootMult: 1.4,  xpMult: 1 },
-  { id: "overcharge", name: "Overcharge", text: "+50% XP, +5% mines.",    minesMult: 1.05, lootMult: 1.1,  xpMult: 1.5 },
-  { id: "iron_fog",   name: "Iron Fog",   text: "+2 bonus iron, +15% mines.", minesMult: 1.15, lootMult: 1.15, xpMult: 1, bonusIron: 2 },
-];
 
 const ROOMS = {
-  cavern:   { name: "Cavern",              text: "A normal floor.", mines: 1 },
-  vault:    { name: "Treasure Vault",      text: "4 extra chests, a few more mines.", mines: 1.15 },
-  den:      { name: "Monster Den",         text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
-  camp:     { name: "Campfire",            text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
-  merchant: { name: "Merchant",            text: "Buy supplies, then play a normal floor.", mines: 1 },
-  forge:    { name: "Runic Forge",         text: "Trade iron for skill charges or shields.", mines: 0.85 },
-  shrine:   { name: "Blood Shrine",        text: "Sacrifice 1 heart for +80 gold & +2 gems.", mines: 0.85 },
-  golem:    { name: "Boss: Stone Golem",   text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
-  clock:    { name: "Boss: Clockwork King",text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
-  frost:    { name: "Boss: Frost Witch",   text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
+  cavern: { name: "Cavern", text: "A normal floor.", mines: 1 },
+  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15 },
+  den: { name: "Monster Den", text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
+  camp: { name: "Campfire", text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
+  merchant: { name: "Merchant", text: "Buy supplies, then play a normal floor.", mines: 1 },
+  golem: { name: "Boss: Stone Golem", text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
+  clock: { name: "Boss: Clockwork King", text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
+  frost: { name: "Boss: Frost Witch", text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
 };
 const BOSSES = ["golem", "clock", "frost"];
-const WARES = {
-  heart:  { name: "1 heart",         price: 80 },
-  radar:  { name: "1 Radar Charm",   price: 50 },
-  shield: { name: "1 Shield Charm",  price: 90 },
-  defuse: { name: "1 Defuse charge", price: 70 },
-  scan:   { name: "1 Scan charge",   price: 60 },
-};
+const WARES = { heart: { name: "1 heart", price: 80 }, radar: { name: "1 Radar Charm", price: 50 }, shield: { name: "1 Shield Charm", price: 90 } };
 const bossFor = (floor) => BOSSES[(floor / 5 - 1) % BOSSES.length];
 
 function doorsFor(floor) {
   if (floor % 5 === 0) return [bossFor(floor)];
-  const pool = ["vault", "den", "camp", "merchant", "forge", "shrine"];
+  const pool = ["vault", "den", "camp", "merchant"];
   const out = ["cavern"];
   while (out.length < 3) out.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
   return out;
@@ -796,15 +695,14 @@ function goalFor(run, w, h) {
   return [
     { type: "time", secs, text: `Clear within ${secs}s` },
     { type: "safe", text: "Clear without touching a mine" },
-    { type: "noradar", text: "Clear without using Radar or Scan" },
+    { type: "noradar", text: "Clear without using Radar" },
   ][crypto.randomInt(3)];
 }
 
 function floorGame(run) {
   const f = run.floor, room = ROOMS[run.room], small = run.room === "camp" ? 2 : 0;
-  run.mod = f > 1 && chance(60) ? DUNGEON_MODS[1 + crypto.randomInt(DUNGEON_MODS.length - 1)] : DUNGEON_MODS[0];
   const w = Math.min(8 + f, 24) - small, h = Math.min(8 + Math.floor(f * 0.6), 16) - small;
-  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines * run.mod.minesMult, 0.25);
+  let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines, 0.24);
   if (run.relics.includes("calm")) density *= 0.9;
   const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
   const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
@@ -814,10 +712,10 @@ function floorGame(run) {
   if (chance(20)) g.lootPlan.push("scroll");
   g.loot = new Map(); g.got = new Set();
   run.goal = goalFor(run, w, h);
-  run.guardActive = false;
   return g;
 }
 
+// pick up everything on squares that have just been opened
 function collect(u, run) {
   const g = run.game;
   for (const [i, type] of g.loot) {
@@ -834,7 +732,7 @@ function collect(u, run) {
 }
 
 function enterRoom(u, run, room) {
-  run.room = room; run.doors = []; run.shop = false; run.forge = false; run.shrine = false;
+  run.room = room; run.doors = []; run.shop = false;
   if (room === "camp") run.hearts++;
   run.game = floorGame(run); freeOpening(u, run); games.set(u.id, run.game);
 }
@@ -861,10 +759,9 @@ function endRun(u, run) {
 
 function floorCleared(u, run) {
   const g = run.game, boss = !!ROOMS[run.room].boss;
-  const mod = run.mod || DUNGEON_MODS[0];
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
-  let gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * roomGold * mod.lootMult));
-  const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0) + (mod.bonusIron || 0);
+  let gold = goldFor(u, Math.round((10 + run.floor * 5) * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
+  const iron = 1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0);
   let gems = 0;
   if (boss) gems += 3;
   if (run.room === "den") gems += 2;
@@ -882,17 +779,12 @@ function floorCleared(u, run) {
   }
   if (run.room === "frost") gems += 5;
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1) * mod.xpMult);
+  const xp = Math.round((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1));
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp); count(u, "floors"); clubPoints(u, 1);
   u.deepest = Math.max(u.deepest, run.floor); u.seasonDeepest = Math.max(u.seasonDeepest, run.floor);
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
-  if (boss) {
-    run.skills.scan++;
-    run.skills.defuse++;
-    run.skills.guard++;
-  }
-  const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis", "toolkit", "compass"].includes(k) || !run.relics.includes(k));
+  const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
   const trophies = checkTrophies(u); award(u);
   run.choices = [];
   while (run.choices.length < 3 && pool.length) {
@@ -920,10 +812,7 @@ function finishSolo(u, g, won) {
     u.won++;
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false;
     if (mode) {
-      const tBonus = getEquippedToolBonus(u);
-      gold = Math.round(goldFor(u, mode.gold) * (1 + tBonus.goldPct / 100));
-      iron = mode.iron + u.gear.gloves + tBonus.ironBonus;
-      xp = Math.round(mode.xp * (1 + tBonus.xpPct / 100));
+      gold = goldFor(u, mode.gold); iron = mode.iron + u.gear.gloves; xp = mode.xp;
       u.gold += gold; u.iron += iron; addXP(u, xp); count(u, "wins");
       if (g.mode !== "beginner") count(u, "hardWins");
       clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
@@ -967,7 +856,7 @@ function applyMove(u, g, type, i) {
   const duel = g.kind === "duel" ? duels.get(u.id) : null;
   if (duel && (duel.over || Date.now() < duel.startsAt)) return;
   const run = g.kind === "dungeon" ? runs.get(u.id) : null;
-  if (run && (run.choices.length || run.shop || run.forge || run.shrine)) return;
+  if (run && run.choices.length) return;
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
@@ -995,8 +884,7 @@ function applyMove(u, g, type, i) {
     g.boom.push(hit);
     if (duel) return endDuel(duel, duel.players.find((p) => p !== u.id), `${u.name} hit a mine`);
     if (run) {
-      if (run.guardActive) { run.guardActive = false; toast(u.id, "Guard stance absorbed the mine!"); }
-      else if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
+      if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
       else if (u.shield > 0) { u.shield--; toast(u.id, "Shield Charm absorbed the blast."); }
       else run.hearts--;
       g.flags.add(hit); touch(u);
@@ -1032,7 +920,7 @@ function startDuel(a, b, mode) {
 function sendDuel(duel, result) {
   const players = duel.players.map((id) => {
     const u = db.users[id], g = games.get(id), total = g.w * g.h - g.m;
-    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
+    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
   });
   duel.players.forEach((id) => { if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result }); });
 }
@@ -1072,7 +960,7 @@ function leaderboard(type) {
   const sid = season().id, users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now()), cur = users.filter((u) => u.season === sid);
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
   const top = (list, val, asc) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
-    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, value: val(u) }));
+    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u) }));
   const [scope, mode] = type.split(":");
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
   if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true);
@@ -1100,182 +988,8 @@ const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo
 const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g, "").trim().slice(0, n);
 function abandon(u) { const g = games.get(u.id); if (g && g.status === "playing" && ["solo", "daily"].includes(g.kind) && g.mode !== "custom") streak(u, false); }
 
-
-/* ---------------- Gems, Crates, Seasonal Crafting, Strange Tools & Economy ---------------- */
-const GEM_DEFS = {
-  ruby:     { name: "Ruby Gem",     color: "#e0243a", basePrice: 140, bonusText: "+4% Gold on wins" },
-  sapphire: { name: "Sapphire Gem", color: "#1d6fe8", basePrice: 150, bonusText: "+4% XP on wins" },
-  topaz:    { name: "Topaz Gem",    color: "#e69c17", basePrice: 165, bonusText: "+1 Iron every 2nd win" },
-  amethyst: { name: "Amethyst Gem", color: "#8c3ce6", basePrice: 210, bonusText: "+2% Dungeon loot" },
-  opal:     { name: "Opal Gem",     color: "#16b89e", basePrice: 320, bonusText: "+1% Duel Elo bonus (cap)" },
-};
-
-const STRANGE_EFFECTS = [
-  { id: "frost_edge",   name: "Frost Edge",   mult: 1.35, goldPct: 6,  xpPct: 5,  ironBonus: 0, tier: "Strange" },
-  { id: "volt_coil",    name: "Volt Coil",    mult: 1.55, goldPct: 9,  xpPct: 8,  ironBonus: 1, tier: "Strange" },
-  { id: "solar_core",   name: "Solar Core",   mult: 1.85, goldPct: 12, xpPct: 12, ironBonus: 1, tier: "Unusual" },
-  { id: "abyss_aura",   name: "Abyss Aura",   mult: 2.35, goldPct: 16, xpPct: 15, ironBonus: 2, tier: "Mythic" },
-  { id: "chrono_flame", name: "Chrono Flame", mult: 3.10, goldPct: 22, xpPct: 20, ironBonus: 2, tier: "Seasonal" },
-];
-
-const SEASONAL_TOOLS = {
-  winter_pick:  { name: "Frostbite Pickaxe", slot: "pickaxe", seasonKey: "winter", basePrice: 650,  recipe: { gems: { sapphire: 2, opal: 1 }, iron: 8,  gold: 350 } },
-  spring_matt:  { name: "Blossom Mattock",   slot: "gloves",  seasonKey: "spring", basePrice: 650,  recipe: { gems: { amethyst: 2, ruby: 1 }, iron: 8,  gold: 350 } },
-  summer_铲:    { name: "Solstice Shovel",   slot: "amulet",  seasonKey: "summer", basePrice: 700,  recipe: { gems: { topaz: 2, ruby: 1 },    iron: 10, gold: 400 } },
-  autumn_scy:   { name: "Harvest Cleaver",   slot: "vest",    seasonKey: "autumn", basePrice: 750,  recipe: { gems: { ruby: 2, amethyst: 1 }, iron: 10, gold: 450 } },
-  forge_hammer: { name: "BV Forge Hammer",   slot: "helmet",  seasonKey: null,     basePrice: 1100, recipe: { gems: { opal: 2, topaz: 2 },     iron: 15, gold: 700 } },
-};
-
-if (!db.market) db.market = { listings: [], sales: [] };
-let marketDirty = false;
-const touchMarket = () => { marketDirty = true; scheduleFlush(); };
-
-function nextSerial(templateId) {
-  const s = season();
-  const prefix = `BV-${s.id.slice(2, 4)}${s.key[0].toUpperCase()}-${templateId.slice(0, 3).toUpperCase()}`;
-  const rnd = crypto.randomBytes(2).toString("hex").toUpperCase();
-  const n = crypto.randomInt(1000, 9999);
-  return `${prefix}-${n}${rnd}`;
-}
-
-function makeToolInstance(ownerId, templateId, forceStrange = false) {
-  const tpl = SEASONAL_TOOLS[templateId] || SEASONAL_TOOLS.forge_hammer;
-  const isStrange = forceStrange || chance(45);
-  const eff = isStrange ? STRANGE_EFFECTS[crypto.randomInt(STRANGE_EFFECTS.length)] : null;
-  return {
-    uid: "t_" + crypto.randomBytes(6).toString("hex"),
-    templateId,
-    name: tpl.name,
-    customName: "",
-    slot: tpl.slot,
-    serial: nextSerial(templateId),
-    seasonId: season().id,
-    isStrange,
-    effect: eff ? eff.id : null,
-    effectName: eff ? eff.name : "",
-    tier: eff ? eff.tier : "Standard",
-    kills: 0,
-    ownerId,
-    createdAt: Date.now(),
-    basePrice: tpl.basePrice,
-  };
-}
-
-function ensureEcon(u) {
-  if (!u.gemsBag || typeof u.gemsBag !== "object") {
-    u.gemsBag = { ruby: 1, sapphire: 1, topaz: 0, amethyst: 0, opal: 0 };
-  }
-  for (const k of Object.keys(GEM_DEFS)) if (typeof u.gemsBag[k] !== "number") u.gemsBag[k] = 0;
-  if (!Array.isArray(u.tools)) u.tools = [];
-  if (!u.equippedToolId) u.equippedToolId = null;
-  if (!Array.isArray(u.tradeOffers)) u.tradeOffers = [];
-  if (!Array.isArray(u.sentTrades)) u.sentTrades = [];
-}
-
-function estimateGemPrice(gemId) {
-  const def = GEM_DEFS[gemId];
-  if (!def) return 0;
-  const active = db.market.listings.filter((l) => l.itemType === "gem" && l.gemId === gemId);
-  const recent = (db.market.sales || []).filter((s) => s.itemType === "gem" && s.gemId === gemId).slice(-12);
-  const avgActive = active.length ? active.reduce((a, b) => a + b.price, 0) / active.length : def.basePrice;
-  const avgSale = recent.length ? recent.reduce((a, b) => a + b.price, 0) / recent.length : def.basePrice;
-  return Math.max(10, Math.round(def.basePrice * 0.25 + avgActive * 0.45 + avgSale * 0.30));
-}
-
-function estimateToolPrice(tool) {
-  const base = tool.basePrice || 650;
-  const eff = STRANGE_EFFECTS.find((e) => e.id === tool.effect);
-  const mult = eff ? eff.mult : 1;
-  const active = db.market.listings.filter((l) => l.itemType === "tool" && l.templateId === tool.templateId);
-  const recent = (db.market.sales || []).filter((s) => s.itemType === "tool" && s.templateId === tool.templateId).slice(-10);
-  const avgActive = active.length ? active.reduce((a, b) => a + b.price, 0) / active.length : base * mult;
-  const avgSale = recent.length ? recent.reduce((a, b) => a + b.price, 0) / recent.length : base * mult;
-  const renameBonus = tool.customName ? 40 : 0;
-  return Math.max(50, Math.round(base * mult * 0.35 + avgActive * 0.4 + avgSale * 0.25 + renameBonus));
-}
-
-function getEquippedToolBonus(u) {
-  ensureEcon(u);
-  const t = u.tools.find((x) => x.uid === u.equippedToolId);
-  if (!t || !t.effect) return { goldPct: 0, xpPct: 0, ironBonus: 0 };
-  const eff = STRANGE_EFFECTS.find((e) => e.id === t.effect);
-  return eff ? { goldPct: eff.goldPct, xpPct: eff.xpPct, ironBonus: eff.ironBonus } : { goldPct: 0, xpPct: 0, ironBonus: 0 };
-}
-
-function sendMarket(uid) {
-  const prices = {};
-  for (const k of Object.keys(GEM_DEFS)) prices[k] = { base: GEM_DEFS[k].basePrice, est: estimateGemPrice(k) };
-  const toolPrices = {};
-  for (const [k, v] of Object.entries(SEASONAL_TOOLS)) {
-    const sample = { templateId: k, basePrice: v.basePrice, effect: "frost_edge" };
-    toolPrices[k] = { base: v.basePrice, est: estimateToolPrice(sample) };
-  }
-  const listings = db.market.listings.slice(-80).map((l) => ({
-    ...l,
-    sellerName: db.users[l.sellerId]?.name || "Unknown",
-    estPrice: l.itemType === "gem" ? estimateGemPrice(l.gemId) : estimateToolPrice(l.tool || { templateId: l.templateId, basePrice: 650, effect: l.effect }),
-  }));
-  send(uid, {
-    t: "market_state",
-    gemDefs: GEM_DEFS,
-    seasonalTools: SEASONAL_TOOLS,
-    effects: STRANGE_EFFECTS,
-    gemPrices: prices,
-    toolPrices,
-    listings,
-    sales: (db.market.sales || []).slice(-20),
-  });
-}
-
 const handlers = {
   ping(u) { send(u.id, { t: "pong" }); },
-  tutorial_complete(u, msg) {
-    const id = clean(msg.id, 24);
-    if (!["basics", "patterns", "dungeon", "accounts"].includes(id)) return;
-    if (!Array.isArray(u.tutorialDone)) u.tutorialDone = [];
-    if (!u.tutorialDone.includes(id)) {
-      u.tutorialDone.push(id);
-      touch(u);
-      sendMe(u);
-      toast(u.id, `Tutorial module completed: ${id}`);
-    }
-  },
-  claim_guest(u, msg) {
-    if (!u.isGuest) return toast(u.id, "Account is already registered.");
-    const name = clean(msg.name, 16), pass = String(msg.pass || "").slice(0, 100);
-    if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return toast(u.id, "Name: 3-16 letters, digits, spaces, _ or -.");
-    if (pass.length < 6) return toast(u.id, "Password needs at least 6 characters.");
-    if (Object.values(db.users).some((x) => x.id !== u.id && x.name.toLowerCase() === name.toLowerCase())) {
-      return toast(u.id, "That name is taken.");
-    }
-    const rawEmail = String(msg.email || "").trim().toLowerCase();
-    const canonical = normalizeGmail(rawEmail);
-    if (!canonical) return toast(u.id, "Please enter a valid @gmail.com address.");
-    if (Object.values(db.users).some((x) => x.id !== u.id && x.canonicalEmail === canonical)) {
-      return toast(u.id, "That Gmail is already registered.");
-    }
-    if (u.createdIp && accountsOnIp(u.createdIp) >= MAX_ACCOUNTS_PER_IP) {
-      return toast(u.id, `Account limit reached (${MAX_ACCOUNTS_PER_IP} accounts max per IP).`);
-    }
-    u.salt = crypto.randomBytes(16).toString("hex");
-    u.hash = hashPass(pass, u.salt);
-    u.name = name;
-    u.email = rawEmail;
-    u.canonicalEmail = canonical;
-    u.emailVerified = false;
-    u.isGuest = false;
-    if (u.title === "Guest") u.title = "";
-    const vToken = crypto.randomBytes(24).toString("hex");
-    u.verifyTokenHash = sha(vToken);
-    u.verifyExpires = Date.now() + 24 * 3600000;
-    touch(u);
-    const baseUrl = PUBLIC_URL || `http://localhost:${PORT}`;
-    const verifyUrl = `${baseUrl}/verify?uid=${encodeURIComponent(u.id)}&token=${encodeURIComponent(vToken)}`;
-    sendVerificationEmail(rawEmail, name, verifyUrl).catch((e) => console.error("email error:", e));
-    toast(u.id, "Guest account claimed! Check your Gmail and click the verification link.");
-    sendMe(u);
-    broadcastCount();
-  },
   solo(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     const g = MODES[msg.mode] ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
@@ -1317,12 +1031,12 @@ const handlers = {
   },
   online(u) {
     const list = [...sockets.keys()].slice(0, 100).map((id) => db.users[id]).filter(Boolean)
-      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, isGuest: !!p.isGuest, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
-    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, isGuest: !!p.isGuest, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
+    send(u.id, { t: "profile", p: { id: p.id, name: p.name, title: p.title, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: p.won, played: p.played, duelsWon: p.duelsWon, duelsLost: p.duelsLost, streak: p.streak, bestStreak: p.bestStreak, bestBvs: p.bestBvs, deepest: p.deepest, best: p.best, achievements: p.ach.length, trophies: p.trophies.length, gear: gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", online: sockets.has(p.id) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1341,35 +1055,17 @@ const handlers = {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
     if (msg.restart && run) { endRun(u, run); run = null; }
-    if (!run) {
-      run = {
-        floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2),
-        relics: [], choices: [], doors: [], shop: false, forge: false, shrine: false,
-        loot: 0, banked: 0, mod: DUNGEON_MODS[0],
-        skills: { scan: 1, defuse: 1, guard: 1 }, guardActive: false,
-      };
-      runs.set(u.id, run);
-      enterRoom(u, run, "cavern");
-      sendMe(u);
-    }
+    if (!run) { run = { floor: 1, hearts: 3 + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0 }; runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u); }
     games.set(u.id, run.game); sendGame(u.id);
   },
   relic(u, msg) {
     const run = runs.get(u.id); if (!run || !run.choices.some((c) => c.id === msg.id)) return;
-    if (msg.id === "heart") run.hearts++;
-    else if (msg.id === "satchel") { u.radar++; touch(u); }
-    else if (msg.id === "aegis") { u.shield += 2; touch(u); }
-    else if (msg.id === "toolkit") run.skills.defuse++;
-    else if (msg.id === "compass") run.skills.scan++;
-    else run.relics.push(msg.id);
-    run.choices = []; run.floor++; run.doors = doorsFor(run.floor);
-    games.set(u.id, run.game); sendGame(u.id); sendMe(u);
+    if (msg.id === "heart") run.hearts++; else if (msg.id === "satchel") { u.radar++; touch(u); } else if (msg.id === "aegis") { u.shield += 2; touch(u); } else run.relics.push(msg.id);
+    run.choices = []; run.floor++; run.doors = doorsFor(run.floor); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
   },
   door(u, msg) {
-    const run = runs.get(u.id); if (!run || run.shop || run.forge || run.shrine || !run.doors.includes(msg.id)) return;
+    const run = runs.get(u.id); if (!run || run.shop || !run.doors.includes(msg.id)) return;
     if (msg.id === "merchant") { run.shop = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
-    if (msg.id === "forge") { run.forge = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
-    if (msg.id === "shrine") { run.shrine = true; run.doors = []; games.set(u.id, run.game); return sendGame(u.id); }
     enterRoom(u, run, msg.id); sendGame(u.id); sendMe(u);
   },
   merchant(u, msg) {
@@ -1377,85 +1073,8 @@ const handlers = {
     if (msg.id === "leave") { enterRoom(u, run, "cavern"); sendGame(u.id); return sendMe(u); }
     if (!Object.hasOwn(WARES, msg.id)) return;
     if (!pay(u, { gold: WARES[msg.id].price })) return toast(u.id, "Not enough gold.");
-    if (msg.id === "heart") run.hearts++;
-    else if (msg.id === "defuse") run.skills.defuse++;
-    else if (msg.id === "scan") run.skills.scan++;
-    else u[msg.id]++;
+    if (msg.id === "heart") run.hearts++; else u[msg.id]++;
     touch(u); toast(u.id, `Bought ${WARES[msg.id].name}.`); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
-  },
-  forge(u, msg) {
-    const run = runs.get(u.id); if (!run || !run.forge) return;
-    if (msg.id === "leave") { enterRoom(u, run, "forge"); sendGame(u.id); return sendMe(u); }
-    if (msg.id === "scan" && pay(u, { iron: 2 })) { run.skills.scan++; toast(u.id, "Forged +1 Scan charge."); }
-    else if (msg.id === "defuse" && pay(u, { iron: 2 })) { run.skills.defuse++; toast(u.id, "Forged +1 Defuse charge."); }
-    else if (msg.id === "guard" && pay(u, { iron: 2 })) { run.skills.guard++; toast(u.id, "Forged +1 Guard charge."); }
-    else if (msg.id === "shield" && pay(u, { iron: 3 })) { u.shield++; toast(u.id, "Forged +1 Shield Charm."); }
-    else return toast(u.id, "Not enough iron.");
-    touch(u); sendGame(u.id); sendMe(u);
-  },
-  shrine(u, msg) {
-    const run = runs.get(u.id); if (!run || !run.shrine) return;
-    if (msg.id === "leave") { enterRoom(u, run, "shrine"); sendGame(u.id); return sendMe(u); }
-    if (msg.id === "offer") {
-      if (run.hearts <= 1) return toast(u.id, "You need at least 2 hearts to make an offering.");
-      run.hearts--;
-      const gBonus = goldFor(u, 80);
-      u.gold += gBonus; u.gems += 2; run.loot += gBonus;
-      touch(u); toast(u.id, `Shrine accepted: -1 heart, +${gBonus} gold, +2 gems.`);
-      enterRoom(u, run, "shrine"); sendGame(u.id); sendMe(u);
-    }
-  },
-  skill_scan(u) {
-    const run = runs.get(u.id), g = games.get(u.id);
-    if (!run || !g || !g.board || g.kind !== "dungeon" || g.status !== "playing" || run.skills.scan < 1) return toast(u.id, "Scan requires an active dungeon board.");
-    const i = safeHidden(g); if (i < 0) return;
-    run.skills.scan--; g.assisted = true;
-    applyMove(u, g, "reveal", i);
-    sendMe(u);
-  },
-  skill_guard(u) {
-    const run = runs.get(u.id), g = games.get(u.id);
-    if (!run || !g || g.kind !== "dungeon" || g.status !== "playing" || run.skills.guard < 1) return toast(u.id, "No Guard charges left.");
-    if (run.guardActive) return toast(u.id, "Guard stance is already active.");
-    run.skills.guard--; run.guardActive = true;
-    toast(u.id, "Guard stance raised. Next mine hit will be absorbed.");
-    sendGame(u.id);
-  },
-  skill_defuse(u, msg) {
-    const run = runs.get(u.id), g = games.get(u.id);
-    if (!run || !g || !g.board || g.kind !== "dungeon" || g.status !== "playing" || run.skills.defuse < 1) return toast(u.id, "Defuse requires an active dungeon board and charge.");
-    const i = Number(msg.i);
-    if (!Number.isInteger(i) || i < 0 || i >= g.w * g.h || g.open.has(i)) return;
-    run.skills.defuse--;
-    if (g.board.mine[i]) {
-      g.board.mine[i] = 0;
-      g.flags.delete(i);
-      for (const n of neighbors(i, g.w, g.h)) if (g.board.num[n] > 0) g.board.num[n]--;
-      g.m = Math.max(0, g.m - 1);
-      const gain = goldFor(u, 15 + run.floor * 3);
-      u.gold += gain; run.loot += gain;
-      toast(u.id, `Defused a mine for +${gain} gold.`);
-      if (cleared(g)) { g.status = "won"; g.ended = Date.now(); floorCleared(u, run); }
-    } else {
-      openCells(g, [i]);
-      collect(u, run);
-      toast(u.id, "No mine there — square opened safely.");
-      if (cleared(g)) { g.status = "won"; g.ended = Date.now(); floorCleared(u, run); }
-    }
-    touch(u); sendGame(u.id, false); sendMe(u);
-  },
-  skill_extract(u) {
-    const run = runs.get(u.id);
-    if (!run || run.choices.length === 0) return toast(u.id, "You can only extract right after clearing a floor.");
-    const bonus = Math.round(run.loot * 0.5);
-    u.gold += bonus; run.banked += bonus;
-    const fl = run.floor;
-    runs.delete(u.id); games.delete(u.id);
-    u.deepest = Math.max(u.deepest, fl);
-    u.seasonDeepest = Math.max(u.seasonDeepest, fl);
-    touch(u);
-    toast(u.id, `Extracted on floor ${fl}! Banked +${bonus} bonus gold.`);
-    send(u.id, { t: "left" }); sendMe(u);
   },
   reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {
@@ -1513,7 +1132,7 @@ const handlers = {
     const text = clean(msg.text, 200), ch = msg.ch === "club" ? u.club : "global";
     if (!text || !ch || Date.now() - (u.lastChat || 0) < 500) return;
     u.lastChat = Date.now();
-    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, text };
+    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, text };
     if (ch === "global") { chatLog.global = [...chatLog.global.slice(-49), line]; for (const id of sockets.keys()) send(id, line); }
     else db.clubs[ch]?.members.forEach((id) => send(id, line));
   },
@@ -1537,7 +1156,7 @@ const handlers = {
     const target = db.users[msg.toId]; if (!target) return toast(u.id, "Player not found.");
     const text = clean(msg.text, 240); if (!text) return;
     const key = [u.id, target.id].sort().join(":");
-    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, isGuest: !!u.isGuest, text };
+    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
     const arr = dmLog.get(key) || [];
     arr.push(line);
     dmLog.set(key, arr.slice(-50));
@@ -1545,164 +1164,6 @@ const handlers = {
     if (target.id !== u.id) send(target.id, { t: "dm", line });
   },
   board(u, msg) { send(u.id, { t: "board", type: String(msg.type), rows: leaderboard(String(msg.type)) }); },
-
-
-  market_get(u) { ensureEcon(u); sendMarket(u.id); },
-  craft_seasonal_tool(u, msg) {
-    ensureEcon(u);
-    const tplId = clean(msg.id, 24);
-    const tpl = SEASONAL_TOOLS[tplId];
-    if (!tpl) return toast(u.id, "Unknown seasonal tool.");
-    if (tpl.seasonKey && tpl.seasonKey !== season().key) return toast(u.id, `Only craftable during ${tpl.seasonKey.toUpperCase()} season.`);
-    const rec = tpl.recipe;
-    if ((u.gold || 0) < (rec.gold || 0) || (u.iron || 0) < (rec.iron || 0)) return toast(u.id, "Not enough gold or iron.");
-    for (const [g, amt] of Object.entries(rec.gems || {})) {
-      if ((u.gemsBag[g] || 0) < amt) return toast(u.id, `Need ${amt} ${GEM_DEFS[g]?.name || g}.`);
-    }
-    u.gold -= rec.gold || 0; u.iron -= rec.iron || 0;
-    for (const [g, amt] of Object.entries(rec.gems || {})) u.gemsBag[g] -= amt;
-    const tool = makeToolInstance(u.id, tplId, !!msg.strange);
-    u.tools.push(tool);
-    touch(u); sendMe(u); sendMarket(u.id);
-    toast(u.id, `Crafted ${tool.name} [${tool.serial}]${tool.isStrange ? ` (${tool.effectName})` : ""}!`);
-  },
-  rename_tool(u, msg) {
-    ensureEcon(u);
-    const t = u.tools.find((x) => x.uid === msg.uid);
-    if (!t) return toast(u.id, "Tool not found.");
-    const name = clean(msg.name, 32);
-    if ((u.gold || 0) < 40) return toast(u.id, "Renaming a tool costs 40 gold.");
-    u.gold -= 40; t.customName = name;
-    touch(u); sendMe(u);
-    toast(u.id, name ? `Renamed tool to "${name}".` : "Cleared custom tool name.");
-  },
-  equip_tool(u, msg) {
-    ensureEcon(u);
-    const t = u.tools.find((x) => x.uid === msg.uid);
-    if (!t) return toast(u.id, "Tool not found.");
-    u.equippedToolId = t.uid;
-    touch(u); sendMe(u);
-    toast(u.id, `Equipped ${t.customName || t.name} [${t.serial}].`);
-  },
-  market_list_gem(u, msg) {
-    ensureEcon(u);
-    const gemId = clean(msg.gemId, 20), qty = int(msg.qty, 1, 50), price = int(msg.price, 10, 500000);
-    if (!GEM_DEFS[gemId] || (u.gemsBag[gemId] || 0) < qty) return toast(u.id, "Not enough gems in bag.");
-    u.gemsBag[gemId] -= qty;
-    db.market.listings.push({ id: "m_" + crypto.randomBytes(6).toString("hex"), itemType: "gem", gemId, qty, price, sellerId: u.id, createdAt: Date.now() });
-    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
-    toast(u.id, `Listed ${qty}x ${GEM_DEFS[gemId].name} for ${price} gold.`);
-  },
-  market_list_tool(u, msg) {
-    ensureEcon(u);
-    const idx = u.tools.findIndex((x) => x.uid === msg.uid);
-    if (idx < 0) return toast(u.id, "Tool not found.");
-    const price = int(msg.price, 50, 1000000);
-    const [tool] = u.tools.splice(idx, 1);
-    if (u.equippedToolId === tool.uid) u.equippedToolId = null;
-    db.market.listings.push({ id: "m_" + crypto.randomBytes(6).toString("hex"), itemType: "tool", templateId: tool.templateId, effect: tool.effect, tool, qty: 1, price, sellerId: u.id, createdAt: Date.now() });
-    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
-    toast(u.id, `Listed ${tool.customName || tool.name} [${tool.serial}] for ${price} gold.`);
-  },
-  market_buy(u, msg) {
-    ensureEcon(u);
-    const idx = db.market.listings.findIndex((x) => x.id === msg.id);
-    if (idx < 0) return toast(u.id, "Listing no longer available.");
-    const l = db.market.listings[idx];
-    if (l.sellerId === u.id) return toast(u.id, "Cannot buy your own listing.");
-    if ((u.gold || 0) < l.price) return toast(u.id, "Not enough gold.");
-    u.gold -= l.price;
-    const seller = db.users[l.sellerId];
-    if (seller) { ensureEcon(seller); const cut = Math.round(l.price * 0.95); seller.gold += cut; touch(seller); toast(seller.id, `Sold listing for ${cut} gold (5% fee).`); }
-    if (l.itemType === "gem") u.gemsBag[l.gemId] = (u.gemsBag[l.gemId] || 0) + l.qty;
-    else if (l.tool) { l.tool.ownerId = u.id; u.tools.push(l.tool); }
-    db.market.sales.push({ itemType: l.itemType, gemId: l.gemId, templateId: l.templateId, qty: l.qty || 1, price: l.price, ts: Date.now() });
-    db.market.listings.splice(idx, 1);
-    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
-    toast(u.id, "Purchase complete!");
-  },
-  market_cancel(u, msg) {
-    ensureEcon(u);
-    const idx = db.market.listings.findIndex((x) => x.id === msg.id && x.sellerId === u.id);
-    if (idx < 0) return;
-    const [l] = db.market.listings.splice(idx, 1);
-    if (l.itemType === "gem") u.gemsBag[l.gemId] = (u.gemsBag[l.gemId] || 0) + l.qty;
-    else if (l.tool) { l.tool.ownerId = u.id; u.tools.push(l.tool); }
-    touch(u); touchMarket(); sendMe(u); sendMarket(u.id);
-    toast(u.id, "Listing cancelled.");
-  },
-  trade_send(u, msg) {
-    ensureEcon(u);
-    const target = db.users[msg.toId];
-    if (!target || target.id === u.id) return toast(u.id, "Target player not found.");
-    ensureEcon(target);
-    const tool = u.tools.find((x) => x.uid === msg.toolUid);
-    if (!tool) return toast(u.id, "Select a tool.");
-    const goldOffer = Math.max(0, int(msg.goldOffer, 0, u.gold));
-    const gemId = Object.hasOwn(GEM_DEFS, msg.gemId) ? msg.gemId : "";
-    const gemQty = gemId ? Math.max(0, int(msg.gemQty, 0, u.gemsBag[gemId] || 0)) : 0;
-    const offer = {
-      id: "tr_" + crypto.randomBytes(6).toString("hex"),
-      fromId: u.id, fromName: u.name, toId: target.id, toName: target.name,
-      toolUid: tool.uid, toolSnap: { ...tool }, goldOffer, gemId, gemQty, createdAt: Date.now(),
-    };
-    target.tradeOffers.push(offer);
-    u.sentTrades = [...(u.sentTrades || []).filter((x) => x.id !== offer.id), offer];
-    touch(target); touch(u); sendMe(target); sendMe(u);
-    toast(u.id, `Trade sent to ${target.name}.`);
-  },
-  trade_cancel(u, msg) {
-    ensureEcon(u);
-    const id = String(msg.id || "");
-    const offer = (u.sentTrades || []).find((x) => x.id === id);
-    u.sentTrades = (u.sentTrades || []).filter((x) => x.id !== id);
-    if (offer && db.users[offer.toId]) {
-      const target = db.users[offer.toId];
-      ensureEcon(target);
-      target.tradeOffers = (target.tradeOffers || []).filter((x) => x.id !== id);
-      touch(target); sendMe(target);
-    }
-    touch(u); sendMe(u); toast(u.id, "Trade offer cancelled.");
-  },
-  trade_accept(u, msg) {
-    ensureEcon(u);
-    const idx = (u.tradeOffers || []).findIndex((o) => o.id === msg.id);
-    if (idx < 0) return;
-    const offer = u.tradeOffers[idx], sender = db.users[offer.fromId];
-    if (!sender) { u.tradeOffers.splice(idx, 1); touch(u); return sendMe(u); }
-    ensureEcon(sender);
-    const sIdx = sender.tools.findIndex((x) => x.uid === offer.toolUid);
-    if (sIdx < 0 || (sender.gold || 0) < offer.goldOffer) { u.tradeOffers.splice(idx, 1); touch(u); sendMe(u); return toast(u.id, "Trade invalid."); }
-    const [tool] = sender.tools.splice(sIdx, 1);
-    if (sender.equippedToolId === tool.uid) sender.equippedToolId = null;
-    const gemId = offer.gemId && Object.hasOwn(GEM_DEFS, offer.gemId) ? offer.gemId : "";
-    const gemQty = gemId ? Math.max(0, Number(offer.gemQty) || 0) : 0;
-    if (gemQty > 0 && (sender.gemsBag[gemId] || 0) < gemQty) {
-      u.tradeOffers.splice(idx, 1); touch(u); sendMe(u);
-      return toast(u.id, "Sender no longer has the offered gems.");
-    }
-    sender.gold -= offer.goldOffer; u.gold += offer.goldOffer;
-    if (gemQty > 0) {
-      sender.gemsBag[gemId] -= gemQty;
-      u.gemsBag[gemId] = (u.gemsBag[gemId] || 0) + gemQty;
-    }
-    tool.ownerId = u.id; u.tools.push(tool);
-    u.tradeOffers.splice(idx, 1);
-    sender.sentTrades = (sender.sentTrades || []).filter((x) => x.id !== offer.id);
-    touch(sender); touch(u); sendMe(sender); sendMe(u);
-    toast(u.id, `Received ${tool.name} [${tool.serial}]!`);
-  },
-  trade_decline(u, msg) {
-    ensureEcon(u);
-    const offer = (u.tradeOffers || []).find((o) => o.id === msg.id);
-    u.tradeOffers = (u.tradeOffers || []).filter((o) => o.id !== msg.id);
-    if (offer && db.users[offer.fromId]) {
-      const sender = db.users[offer.fromId];
-      sender.sentTrades = (sender.sentTrades || []).filter((x) => x.id !== msg.id);
-      touch(sender); sendMe(sender);
-    }
-    touch(u); sendMe(u);
-  },
 
   /* ---------------- ADMIN & MODERATION ---------------- */
   admin_claim(u, msg) {
@@ -1769,10 +1230,6 @@ function authenticate(ws, msg, ip) {
   if (msg.t === "resume") {
     const [id, secret] = token.split("."); u = Object.hasOwn(db.users, id) ? db.users[id] : null;
     if (!u || !secret || u.tokenHash !== sha(secret)) return ws.send(JSON.stringify({ t: "logout" }));
-  } else if (msg.t === "guest") {
-    if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
-    u = newGuest(ip); db.users[u.id] = u;
-    const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   } else {
     if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
     const name = clean(msg.name, 16), pass = String(msg.pass || "").slice(0, 100);
@@ -1782,39 +1239,8 @@ function authenticate(ws, msg, ip) {
       if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return fail("Name: 3-16 letters, digits, spaces, _ or -.");
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
-
-      const rawEmail = String(msg.email || "").trim().toLowerCase();
-      const canonical = normalizeGmail(rawEmail);
-      if (!canonical) return fail("Please use a valid @gmail.com address.");
-      if (Object.values(db.users).some((x) => x.canonicalEmail === canonical)) {
-        return fail("That Gmail is already registered.");
-      }
-      if (accountsOnIp(ip) >= MAX_ACCOUNTS_PER_IP) {
-        return fail(`Account limit reached (${MAX_ACCOUNTS_PER_IP} accounts max per IP).`);
-      }
-
-      u = newUser(name, pass, ip, rawEmail, canonical);
-      const vToken = crypto.randomBytes(24).toString("hex");
-      u.verifyTokenHash = sha(vToken);
-      u.verifyExpires = Date.now() + 24 * 3600000;
-      db.users[u.id] = u;
-      touch(u);
-
-      const baseUrl = PUBLIC_URL || `http://localhost:${PORT}`;
-      const verifyUrl = `${baseUrl}/verify?uid=${encodeURIComponent(u.id)}&token=${encodeURIComponent(vToken)}`;
-      sendVerificationEmail(rawEmail, name, verifyUrl).catch((e) => console.error("email error:", e));
-
-      if (!u.emailVerified) {
-        return fail("Account created! Check your Gmail and click the verification link before logging in.");
-      }
-    } else {
-      if (!u || u.isGuest || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) {
-        return fail("Wrong name or password.");
-      }
-      if (!u.emailVerified && u.canonicalEmail) {
-        return fail("Please verify your Gmail first (check your inbox/spam folder).");
-      }
-    }
+      u = newUser(name, pass); db.users[u.id] = u;
+    } else if (!u || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   }
   if (u.bannedUntil && u.bannedUntil > Date.now()) return ws.send(JSON.stringify({ t: "banned", reason: u.banReason || "Account banned." }));
@@ -1836,21 +1262,6 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({ name: "BV Forge", short_name: "BV Forge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
-  if (req.url.startsWith("/verify?")) {
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-    const uid = url.searchParams.get("uid") || "";
-    const vToken = url.searchParams.get("token") || "";
-    const u = Object.hasOwn(db.users, uid) ? db.users[uid] : null;
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    if (!u || !vToken || u.verifyTokenHash !== sha(vToken) || u.verifyExpires < Date.now()) {
-      return res.end("<h2>Invalid or expired verification link.</h2><p><a href='/'>Return to BV Forge</a></p>");
-    }
-    u.emailVerified = true;
-    u.verifyTokenHash = "";
-    u.verifyExpires = 0;
-    touch(u);
-    return res.end("<h2>Email verified!</h2><p>You can now log in to BV Forge. <a href='/'>Go to game</a></p>");
-  }
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html") { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
@@ -1865,7 +1276,7 @@ wss.on("connection", (ws, req) => {
     const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now; if (--tokens < 0) return;
     try {
       const msg = JSON.parse(raw);
-      if (["register", "login", "resume", "guest"].includes(msg.t)) return authenticate(ws, msg, ip);
+      if (["register", "login", "resume"].includes(msg.t)) return authenticate(ws, msg, ip);
       const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
