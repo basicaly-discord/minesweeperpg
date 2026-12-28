@@ -548,13 +548,14 @@ const MODES = {
 const makeGame = (kind, mode, w, h, m) => ({
   kind, mode, w, h, m, board: null, open: new Set(), flags: new Set(),
   started: 0, ended: 0, status: "ready", assisted: false, boom: [], fresh: [],
-  clicks: 0, leftClicks: 0, rightClicks: 0, chords: 0,
+  clicks: 0, leftClicks: 0, rightClicks: 0, chords: 0, replayFrames: [],
 });
 
 function ensureBoard(g, start) {
   if (g.board) return;
   g.board = generate(g.w, g.h, g.m, start);
   g.started = Date.now(); g.status = "playing";
+  g.replayFrames = [];
   if (g.lootPlan) {
     const near = new Set([start, ...neighbors(start, g.w, g.h)]);
     const spots = [...Array(g.w * g.h).keys()].filter((i) => !g.board.mine[i] && !near.has(i));
@@ -646,7 +647,7 @@ function profile(u) {
       id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
-    me: { ...pub, rank: rankName(u.elo), xpNeed: u.level * 100 },
+    me: { ...pub, replays: (u.replays || []).slice(0, 10).map((r) => ({ id: r.id, mode: r.mode, result: r.result, time: r.time, created: r.created, moves: r.frames.length })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT,
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
@@ -828,6 +829,10 @@ function streak(u, won) { u.streak = won ? u.streak + 1 : 0; u.bestStreak = Math
 
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
+  if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
+    const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 300) };
+    u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 10);
+  }
   const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
   if (mode && !g.assisted) streak(u, won);
   if (won) {
@@ -875,6 +880,11 @@ function dailyBoard() {
   return (dailyCache = { id, w, h, m, start, board });
 }
 
+function recordReplayFrame(g) {
+  if (!g.board || !g.replayFrames || g.replayFrames.length >= 300) return;
+  const opened = [...g.open].slice(g._replayOpenCount || 0); g._replayOpenCount = g.open.size;
+  g.replayFrames.push([Math.max(0, Date.now() - g.started), opened, [...g.flags], [...g.boom]]);
+}
 function applyMove(u, g, type, i) {
   if (g.status === "won" || g.status === "lost") return;
   const duel = g.kind === "duel" ? duels.get(u.id) : null;
@@ -884,7 +894,7 @@ function applyMove(u, g, type, i) {
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
-    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; }
+    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g); }
     return;
   }
   g.fresh = [];
@@ -903,6 +913,7 @@ function applyMove(u, g, type, i) {
   const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
   if (opened && g.mode !== "custom") { count(u, "cells", opened); u.cellsTotal += opened; }
   if (run) collect(u, run);
+  recordReplayFrame(g);
 
   if (hit >= 0) {
     g.boom.push(hit);
@@ -1058,6 +1069,11 @@ const handlers = {
     const list = [...sockets.keys()].slice(0, 100).map((id) => db.users[id]).filter(Boolean)
       .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, online: true, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
+  },
+  replay_get(u, msg) {
+    const replay = (u.replays || []).find((r) => r.id === String(msg.id || ""));
+    if (!replay) return toast(u.id, "Replay not found.");
+    send(u.id, { t: "replay", replay });
   },
   profile(u, msg) {
     const p = Object.hasOwn(db.users, msg.id) && db.users[msg.id]; if (!p) return;
