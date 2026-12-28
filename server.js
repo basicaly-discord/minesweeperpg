@@ -710,7 +710,7 @@ const sendMe = (u) => send(u.id, profile(u));
 function view(g, run, partial = false) {
   const over = g.status === "won" || g.status === "lost";
   return {
-    t: "game", partial, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
+    t: "game", partial, gameId: g.gameId || null, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
     cells: (partial ? g.fresh : [...g.open]).map((i) => [i, g.board.num[i]]),
     flags: partial && !g.boom.length ? null : [...g.flags], boom: g.boom,
     mines: over && g.board ? [...g.board.mine.keys()].filter((i) => g.board.mine[i]) : [],
@@ -943,10 +943,8 @@ function streak(u, won) { u.streak = won ? u.streak + 1 : 0; u.bestStreak = Math
 
 async function publishReplay(u, replay) {
   try {
-    let id;
-    if (REDIS_URL) id = await redis(["INCR", "ms:game_seq"]);
-    else id = db.nextGameId++;
-    replay.gameId = Number(id);
+    const id = Number(replay.gameId);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error("Replay has no reserved game ID");
     const record = { ...replay, ownerId: u.id, player: u.name };
     if (REDIS_URL) {
       await redis(["HSET", "ms:games", String(id), JSON.stringify(record)]);
@@ -962,7 +960,7 @@ function finishSolo(u, g, won) {
     count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened;
   }
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
-    const replay = { id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
+    const replay = { id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId, mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 1000) };
     u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 10);
     publishReplay(u, replay);
   }
@@ -1168,16 +1166,17 @@ function abandon(u) { const g = games.get(u.id); if (g && g.status === "playing"
 
 const handlers = {
   ping(u) { send(u.id, { t: "pong" }); },
-  solo(u, msg) {
+  async solo(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     const g = MODES[msg.mode] ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
+    g.gameId = Number(REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++);
     games.set(u.id, g); sendGame(u.id);
   },
-  daily(u) {
+  async daily(u) {
     const d = dailyBoard();
     if (u.dailyDone === d.id) return games.get(u.id)?.kind === "daily" ? sendGame(u.id) : toast(u.id, "You've had today's try. A new board arrives at midnight UTC.");
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
-    const g = makeGame("daily", "daily", d.w, d.h, d.m); Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
+    const g = makeGame("daily", "daily", d.w, d.h, d.m); g.gameId = Number(REDIS_URL ? await redis(["INCR", "ms:game_seq"]) : db.nextGameId++); Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
     openCells(g, [d.start]); games.set(u.id, g); u.dailyDone = d.id; touch(u); sendGame(u.id); sendMe(u);
   },
   login_reward(u) {
