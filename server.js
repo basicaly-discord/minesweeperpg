@@ -1036,6 +1036,7 @@ const handlers = {
   },
   setProfile(u, msg) {
     if (msg.avatar !== undefined && AVATARS.includes(msg.avatar)) u.avatar = msg.avatar;
+    if (typeof msg.avatarData === "string" && msg.avatarData.length <= 120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(msg.avatarData)) u.avatar = msg.avatarData;
     if (msg.country !== undefined && COUNTRIES.includes(msg.country)) u.country = msg.country;
     if (msg.bio !== undefined) u.bio = clean(msg.bio, 80);
     touch(u); sendMe(u);
