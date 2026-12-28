@@ -696,7 +696,7 @@ button{min-height:28px}
                 <li>Numbers show how many mines are in the surrounding squares.</li>
                 <li>Right-click, hold a square, or turn on Flag mode to mark a mine.</li>
                 <li>Once you have flagged the mines around a number, click it to reveal the remaining squares.</li>
-                <li>Reveal every safe square to win.</li>
+                <li>Reveal every safe square to win.</li><li>Keyboard: arrows move, Enter reveals or chords, F flags, C chords, G toggles Flag mode, H opens help, and F2 starts a new board.</li>
               </ul>
             </div>
             <div class="row" style="justify-content:space-between;margin-top:8px">
@@ -901,7 +901,7 @@ let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, ad
 let dmTarget = null; const dmThreads = new Map();
 let flagMode = false, started = 0, running = false, drawn = "", onlineList = [], viewed = null, pingAt = 0;
 let profileRequestId = null, profileRequestActive = false, profileRequestPushUrl = false;
-let replayReturnPath = "/play";
+let replayReturnPath = "/play", keyboardCell = 0;
 const chat = [];
 
 const GROUPS = {
@@ -1381,7 +1381,7 @@ function openReplay(r) {
 function drawGame(changed) {
   $("game").hidden = false; applyCosmetics();
   const key = `${game.kind}:${game.w}x${game.h}`, board = $("board");
-  if (drawn !== key) { drawn = key; changed = null; board.style.gridTemplateColumns = `repeat(${game.w}, var(--cell))`; board.innerHTML = Array.from({ length: game.w * game.h }, (_, i) => `<div class="cell" data-i="${i}"></div>`).join(""); }
+  if (drawn !== key) { drawn = key; changed = null; keyboardCell=0; board.setAttribute("role","grid"); board.setAttribute("aria-label","Minesweeper minefield"); board.style.gridTemplateColumns = `repeat(${game.w}, var(--cell))`; board.innerHTML = Array.from({ length: game.w * game.h }, (_, i) => `<div class="cell" id="mine-cell-${i}" data-i="${i}" role="gridcell" tabindex="${i===0?0:-1}" aria-rowindex="${Math.floor(i/game.w)+1}" aria-colindex="${i%game.w+1}"></div>`).join(""); }
   const cells = board.children;
   if (changed) { changed.forEach(paintNumber); board.querySelectorAll(".wait").forEach((c) => c.classList.remove("wait")); }
   else {
@@ -1391,6 +1391,9 @@ function drawGame(changed) {
     else for (const i of game.mines) if (!game.flags.includes(i)) cells[i].className = "cell open mine";
     for (const i of game.boom) cells[i].className = "cell open boom";
   }
+  for(let i=0;i<cells.length;i++){const c=cells[i],open=c.classList.contains("open"),flagged=c.classList.contains("flag"),mine=c.classList.contains("mine")||c.classList.contains("boom"),n=Number(c.textContent)||0;c.setAttribute("role","gridcell");c.tabIndex=i===keyboardCell?0:-1;c.setAttribute("aria-label","Row "+(Math.floor(i/game.w)+1)+", column "+(i%game.w+1)+": "+(mine?"mine":flagged?"flagged":open?(n?n+" adjacent mines":"empty, safe"):"covered"));}
+  board.setAttribute("aria-activedescendant","mine-cell-"+keyboardCell);
+  let live=$("game-status-live");if(!live){live=document.createElement("span");live.id="game-status-live";live.className="visually-hidden";live.setAttribute("aria-live","polite");$("game").appendChild(live);}live.textContent=game.mode+" game "+game.status+".";
   if (!changed) fitBoard();
   counter(); $("smiley").innerHTML = game.status === "won" ? ICONS.win : game.status === "lost" ? ICONS.lose : ICONS.smile; tick();
   const run = game.run;
@@ -1449,11 +1452,22 @@ $("board").addEventListener("pointerup", (e) => { clearTimeout(hold); const i = 
 $("board").addEventListener("pointercancel", () => clearTimeout(hold));
 $("board").addEventListener("click", (e) => { const i = idx(e); if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left"); });
 document.addEventListener("pointerup", () => { document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down")); if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile; });
+$("board").addEventListener("focusin",e=>{const i=idx(e);if(i>=0){keyboardCell=i;for(let n=0;n<$("board").children.length;n++)$("board").children[n].tabIndex=n===i?0:-1;}});
+$("board").addEventListener("keydown",e=>{
+if(!game||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Enter"," ","f","F","c","C"].includes(e.key))return;
+const col=keyboardCell%game.w;let next=keyboardCell;
+if(e.key==="ArrowUp")next=Math.max(0,keyboardCell-game.w);else if(e.key==="ArrowDown")next=Math.min(game.w*game.h-1,keyboardCell+game.w);else if(e.key==="ArrowLeft")next=col?keyboardCell-1:keyboardCell;else if(e.key==="ArrowRight")next=col<game.w-1?keyboardCell+1:keyboardCell;
+if(next!==keyboardCell){e.preventDefault();keyboardCell=next;for(let n=0;n<$("board").children.length;n++)$("board").children[n].tabIndex=n===next?0:-1;$("board").children[next].focus();$("board").setAttribute("aria-activedescendant","mine-cell-"+next);return;}
+if(e.key==="Enter"||e.key===" "){e.preventDefault();const cell=$("board").children[keyboardCell];cell.classList.contains("open")?send("chord",{i:keyboardCell}):act(keyboardCell,"left");}
+else if(e.key.toLowerCase()==="f"){e.preventDefault();flag(keyboardCell);}else if(e.key.toLowerCase()==="c"){e.preventDefault();send("chord",{i:keyboardCell});}
+});
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeWinPopup(); $("modal").hidden = true; return; }
-  if (e.target.matches("input,select")) return;
-  if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
-  if (e.code === "Space" && hover >= 0 && tab === "play" && game) { e.preventDefault(); const cell = $("board").children[hover]; cell.classList.contains("open") ? send("chord", { i: hover }) : flag(hover); }
+if (e.key === "Escape") { closeWinPopup(); if(!$("modal").hidden){$("modal").hidden=true;$("modal").querySelector(".modal").style.cssText="";document.body.appendChild($("modal"));if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");} return; }
+if (e.target.matches("input,select") || e.target.closest("#board")) return;
+if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
+if (e.key.toLowerCase()==="g" && tab==="play" && game){e.preventDefault();flagMode=!flagMode;$("flagmode").classList.toggle("on",flagMode);}
+if (e.key.toLowerCase()==="h" && tab==="play"){e.preventDefault();store.set("ms_help",helpOpen()?"0":"1");drawLayout();}
+if (e.code === "Space" && hover >= 0 && tab === "play" && game) { e.preventDefault(); const cell = $("board").children[hover]; cell.classList.contains("open") ? send("chord", { i: hover }) : flag(hover); }
 });
 
 
@@ -1566,7 +1580,7 @@ function fitBoard() {
   const gaps = $("board").classList.contains("bs-rounded") ? [2, 8] : [0, 0];
   const wide = $("game").parentElement.clientWidth - 24 - gaps[1], tall = innerHeight - $("head").offsetHeight - 60 - gaps[1];
   const px = Math.floor(Math.min((wide - gaps[0] * (game.w - 1)) / game.w, (tall - gaps[0] * (game.h - 1)) / game.h));
-  setCell(Math.max(22, Math.min(48, px)));
+  setCell(Math.max(16, Math.min(48, px)));
 }
 addEventListener("resize", fitBoard);
 $("zoom").oninput = () => { store.set("ms_fit", "0"); store.set("ms_zoom", $("zoom").value); setCell($("zoom").value); $("fit").classList.remove("on"); };
