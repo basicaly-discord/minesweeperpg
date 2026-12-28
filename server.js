@@ -1055,7 +1055,7 @@ const handlers = {
   },
   online(u) {
     const list = [...sockets.keys()].slice(0, 100).map((id) => db.users[id]).filter(Boolean)
-      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.country, textFont: p.textFont, isAdmin: p.isAdmin, online: true, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
   },
   profile(u, msg) {
