@@ -163,7 +163,7 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
   border:2px solid;
   border-color:var(--lo) var(--hi) var(--hi) var(--lo);
 }
-#smiley{padding:3px 7px;line-height:0}
+#smiley{width:34px;height:34px;min-width:34px;max-width:34px;aspect-ratio:1;padding:0;line-height:0;justify-content:center;flex:0 0 34px}
 #board{
   display:grid;
   border:3px solid;
@@ -1010,7 +1010,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.71 · Update log</button></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.72 · Update log</button></footer>
   </div>
 </div>
 
@@ -1035,6 +1035,13 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "Update history";
   $("modal-body").innerHTML = `
+    <div class="sunk" style="padding:10px;margin-bottom:8px">
+      <strong>BVForge v2.1.72</strong>
+      <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Restart smiley is now a fixed square button instead of stretching into a rectangle.</li>
+      </ul>
+    </div>
     <div class="sunk" style="padding:10px;margin-bottom:8px">
       <strong>BVForge v2.1.71</strong>
       <small style="display:block;margin-top:3px">Latest update</small>
