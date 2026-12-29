@@ -176,15 +176,15 @@ const NUM_FONTS = {
   rounded:    { name: "Soft Round", desc: "Trebuchet/Verdana digits" },
 };
 const NUM_COLORS = {
-  classic:    { name: "Classic", desc: "Standard blue/green/red colors" },
-  contrast:   { name: "High Contrast", desc: "Sharper distinction for speed" },
-  muted:      { name: "Muted Earth", desc: "Low-glare desaturated tones" },
-  ocean:      { name: "Cobalt & Teal", desc: "Cool blues, teals, and slate" },
-  mono:       { name: "Monochrome", desc: "Ink-only minimalist hierarchy" },
-  warm:       { name: "Amber & Rust", desc: "Warm terracotta and charcoal" },
-  windows98:  { name: "Windows 98", desc: "Original Minesweeper number colors" },
-  xpclassic:  { name: "XP Classic", desc: "Classic Minesweeper colors with heavier digits" },
-  classicbold:{ name: "Classic Bold", desc: "Traditional number colors with bold digits" },
+  classic:    { name: "Classic", desc: "Original Minesweeper number colors" },
+  contrast:   { name: "Classic Contrast", desc: "Stronger shades, traditional number meanings" },
+  muted:      { name: "Classic Muted", desc: "Softer shades, traditional number meanings" },
+  ocean:      { name: "Classic Cool", desc: "Cool-toned shades with the classic mapping" },
+  mono:       { name: "Monochrome", desc: "Optional single-color accessibility style" },
+  warm:       { name: "Classic Warm", desc: "Warm interface, familiar number colors" },
+  windows98:  { name: "Windows 98", desc: "Authentic classic Minesweeper colors" },
+  xpclassic:  { name: "XP Classic", desc: "Softer Windows-era shades, same number meanings" },
+  classicbold:{ name: "Classic Bold", desc: "Bold, high-contrast classic number colors" },
 };
 const TEXT_FONTS = {
   default:    { name: "Standard", desc: "Default UI font" },
