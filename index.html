@@ -802,6 +802,19 @@ button{min-height:28px}
 #board.nf-pixelbold,.replay-board.nf-pixelbold{--digit-w:calc(var(--cell)*.58);--digit-h:calc(var(--cell)*.76)}
 #board.nf-pixelthin,.replay-board.nf-pixelthin{--digit-w:calc(var(--cell)*.38);--digit-h:calc(var(--cell)*.76)}
 #board.nf-pixelxl,.replay-board.nf-pixelxl{--digit-w:calc(var(--cell)*.68);--digit-h:calc(var(--cell)*.82)}
+.number-font-preview{gap:4px;min-height:36px}
+.number-font-preview span{position:relative;display:inline-flex;align-items:center;justify-content:center;width:19px;height:27px;min-width:19px;font-size:16px}
+.number-font-preview.bitmap-preview span{font-size:0!important;-webkit-text-fill-color:transparent!important}
+.number-font-preview.bitmap-preview span::after{content:"";position:absolute;left:50%;top:50%;width:var(--preview-w,12px);height:var(--preview-h,20px);transform:translate(-50%,-50%);background:currentColor;-webkit-mask:var(--pixel-mask) center/100% 100% no-repeat;mask:var(--pixel-mask) center/100% 100% no-repeat}
+.number-font-preview.nf-pixelwide{--preview-w:15px;--preview-h:20px}
+.number-font-preview.nf-pixelbold{--preview-w:13px;--preview-h:20px}
+.number-font-preview.nf-pixelthin{--preview-w:8px;--preview-h:20px}
+.number-font-preview.nf-pixelxl{--preview-w:16px;--preview-h:23px}
+.number-font-preview.nf-sans span{font-family:Arial,Helvetica,sans-serif;font-weight:900}
+.number-font-preview.nf-serif span{font-family:Georgia,'Times New Roman',serif}
+.number-font-preview.nf-condensed span{font-family:'Arial Narrow',Impact,sans-serif}
+.number-font-preview.nf-terminal span{font-family:Consolas,'Lucida Console',monospace}
+.number-font-preview.nf-rounded span{font-family:Trebuchet MS,Verdana,sans-serif}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -892,7 +905,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.48</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.49</span></footer>
   </div>
 </div>
 
@@ -1419,7 +1432,15 @@ function drawPanel() {
   } else if (tab === "styles") {
     const cosmeticSection = (kind, title) => {
       const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
-      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
+      const fontPreview = id => {
+        const bitmap = ["courier","pixelwide","pixelbold","pixelthin","pixelxl"].includes(id);
+        const content = [1,2,3,4,5,6,7,8].map(n => {
+          const maskAttr = bitmap ? ' style="--pixel-mask:' + pixelMask(n,id).mask + '"' : "";
+          return '<span class="n' + n + '"' + maskAttr + '>' + n + '</span>';
+        }).join("");
+        return '<div class="number-preview number-font-preview nf-' + id + ' nc-classic ' + (bitmap ? 'bitmap-preview' : '') + '" aria-label="Number font preview">' + content + '</div>';
+      };
+      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numFont" ? fontPreview(id) : kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
     };
     const swatches = (t) => `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>`;
     const secs = { themes: "Themes", board: "Board", numbers: "Numbers", names: "Name font" };
@@ -1538,7 +1559,7 @@ function pixelMask(n,style="courier"){
   const rows=pixelRows(n,style);if(!rows)return "";
   const width=rows[0].length,height=rows.length,rects=[];
   rows.forEach((row,y)=>[...row].forEach((bit,x)=>{if(bit==="1")rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);}));
-  return {mask:`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E")`,width,height};
+  return {mask:`url('data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E')`,width,height};
 }
 function setPixelMask(cell,n,style){
   if(!n){cell.style.removeProperty("--pixel-mask");return;}

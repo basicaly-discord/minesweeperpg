@@ -50,7 +50,12 @@ check("profile stats respect server privacy values", server.includes("hideStats 
 check("profile trophy case remains available", publicProfile.includes("profile-trophy-case") && ownProfile.includes("profile-trophy-case"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
-check("board numbers use crisp sprite-free classic Minesweeper typography", html.includes("font-family:Arial,Helvetica,sans-serif!important") && html.includes("-webkit-font-smoothing:none") && !html.includes("general-sprites.png"));
+check("board numbers use crisp sprite-free bitmap glyphs", html.includes("shape-rendering='crispEdges'") && html.includes("-webkit-mask:var(--pixel-mask)") && !html.includes("general-sprites.png"));
+check("bitmap glyph pseudo-elements only target numbered cells", !html.includes(".cell.open::after") && html.includes(".cell.open.n1::after"));
+check("alternate pixel styles use distinct glyph generation", ["pixelthin","pixelwide","pixelbold","pixelxl"].every(id => html.includes('style==="' + id + '"')));
+check("number font options include visual previews", html.includes("number-font-preview") && html.includes("fontPreview(id)"));
+check("equipping a number font repaints current board cells", html.includes("applyCosmetics(); if (game) drawGame(); drawStats(); drawPanel();"));
+check("replay bitmap URLs use safe single-quoted CSS url syntax", html.includes("mask:`url('data:image/svg+xml") && !html.includes('mask:`url("data:image/svg+xml'));
 check("legacy sprite themes are no longer offered or unlocked", !server.includes("winmine20") && !server.includes("winmine98") && !html.includes("sprite-preview"));
 check("number palettes show an 1–8 color preview", html.includes('class="number-preview nc-') && html.includes('aria-label="Number color preview"'));
 check("Windows 98 palette is available by default", /numColor: new Set\(\["classic", "windows98", "xpclassic", "classicbold"\]\)/.test(server));
