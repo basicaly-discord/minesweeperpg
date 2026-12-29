@@ -1695,6 +1695,7 @@ function openReplay(r) {
   for(const i of delta)opened.add(i);
   states.push({at:Array.isArray(f)?(f[0]||0):(f.at||0),opened:new Set(opened),flags:new Set(Array.isArray(f)?(f[2]||[]):(f.flags||[])),boom:new Set(Array.isArray(f)?(f[3]||[]):(f.boom||[])),pressed:Array.isArray(f)?(f[4]??-1):(f.pressed??-1),action:Array.isArray(f)?(f[5]||"reveal"):(f.action||"reveal")});
  }
+ let cursorLast=null,cursorFrame=-1;
  const paint=()=>{
   const st=states[frame];if(!st)return;
   board.innerHTML=Array.from({length:r.w*r.h},(_,i)=>{
@@ -1707,16 +1708,21 @@ function openReplay(r) {
   cursorEl.id="replay-cursor";cursorEl.className="replay-cursor";cursorEl.setAttribute("aria-label","Recorded cursor");
   cursorEl.innerHTML='<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M2 1v22l6-6 4 10 4-2-4-9h9z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/></svg>';
   board.append(cursorEl);
-  const cursor=body.querySelector("#replay-cursor");
-  if(cursor){
-   const cell=board.querySelector(`.cell[data-i="${st.pressed}"]`);
-   if(cell && st.pressed>=0){
-    cursor.hidden=false;
-    cursor.style.left=(cell.offsetLeft+cell.offsetWidth*.52)+"px";
-    cursor.style.top=(cell.offsetTop+cell.offsetHeight*.55)+"px";
-    cursor.dataset.action=st.action||"reveal";
-   }else cursor.hidden=true;
-  }
+  const cell=st.pressed>=0?board.querySelector(`.cell[data-i="${st.pressed}"]`):null;
+  if(cell){
+   const x=cell.offsetLeft+cell.offsetWidth*.52,y=cell.offsetTop+cell.offsetHeight*.55;
+   cursorEl.hidden=false;
+   const previous=cursorLast;
+   if(previous && cursorFrame!==frame){
+    cursorEl.style.left=previous.x+"px";cursorEl.style.top=previous.y+"px";
+    const delta=Math.max(0,st.at-previous.at);
+    const duration=delta/(playing?speed:1);
+    if(duration>0)cursorEl.animate([{left:previous.x+"px",top:previous.y+"px"},{left:x+"px",top:y+"px"}],{duration,easing:"linear",fill:"forwards"});
+    else {cursorEl.style.left=x+"px";cursorEl.style.top=y+"px";}
+   }else{cursorEl.style.left=x+"px";cursorEl.style.top=y+"px";}
+   cursorEl.dataset.action=st.action||"reveal";
+   cursorLast={x,y,at:st.at};cursorFrame=frame;
+  }else cursorEl.hidden=true;
   body.querySelector("#replay-range").value=frame;
  };
  const stop=()=>{if(replayTimer)clearInterval(replayTimer);replayTimer=null;playing=false;const b=body.querySelector("#replay-play");if(b)b.textContent="▶ Play";};
@@ -1737,8 +1743,8 @@ function openReplay(r) {
   const base=states[frame]?.at||0,started=performance.now();
   replayTimer=setInterval(()=>{
    const target=base+(performance.now()-started)*speed;
-   while(frame<states.length-1&&states[frame+1].at<=target)frame++;
-   paint();if(frame>=states.length-1)stop();
+   const previousFrame=frame;while(frame<states.length-1&&states[frame+1].at<=target)frame++;
+   if(frame!==previousFrame)paint();if(frame>=states.length-1)stop();
   },30);
  };
  body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;modal.querySelector(".modal").style.cssText="";modal.querySelector(".modal").classList.remove("modal-profile","modal-replay");if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath || "/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", "/play"); $("play").hidden=false; document.body.appendChild(modal);};
