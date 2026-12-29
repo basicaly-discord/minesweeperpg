@@ -343,6 +343,7 @@ button{touch-action:manipulation}
 #chatlog>div{justify-content:flex-start}
 #chatlog>div>span{min-width:0;overflow-wrap:anywhere;flex:1}
 #dmlog{color:#000000}
+.dashboard-identity{display:inline-flex;align-items:center;padding:2px 5px;border:1px solid transparent}.dashboard-identity:hover{background:#fff;border-color:#888}.dashboard-identity .who{font-weight:700}.dashboard-shortcuts{display:inline-flex;gap:4px;flex-wrap:wrap}.dashboard-shortcuts button,.dashboard-stat{min-height:27px;padding:3px 7px;gap:4px}.dashboard-stat{margin:0 3px 3px 0}.dashboard-shortcuts button:hover,.dashboard-stat:hover{background:#fff;outline:1px solid #0a246a}#stats-more{align-items:center;flex-wrap:wrap}#stats-more .dashboard-stat{white-space:nowrap}
 .me-card{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px}
 #game{padding:6px}
@@ -1010,7 +1011,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.72 · Update log</button></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.73 · Update log</button></footer>
   </div>
 </div>
 
@@ -1036,7 +1037,14 @@ $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "Update history";
   $("modal-body").innerHTML = `
     <div class="sunk" style="padding:10px;margin-bottom:8px">
-      <strong>BVForge v2.1.72</strong>
+      <strong>BVForge v2.1.73</strong>
+      <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Your username and avatar on the main page now open your public profile.</li>
+        <li>Added main-page shortcuts to Profile, Rankings, Achievements, Players and Friends.</li>
+        <li>Level, XP, rank and streak stats now open their relevant sections.</li>
+        <li>Currency counters now open the shop.</li>
+      </ul>
       <small style="display:block;margin-top:3px">Latest update</small>
       <ul style="margin:8px 0 0;padding-left:20px">
         <li>Restart smiley is now a fixed square button instead of stretching into a rectangle.</li>
@@ -1534,11 +1542,10 @@ function handle(m) {
 function drawStats() {
   const s = data.season, days = Math.max(0, Math.ceil((s.ends - Date.now()) / 86400000));
   $("season").textContent = `${s.name} Season ${s.id.slice(0, 4)} - ${days} days left`;
-  const full = isFull();
-  const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("stats").innerHTML = `<span>${playerBadge(me, false)}</span><button id="more" class="${moreOpen ? "on" : ""}">${ICONS.list}Stats</button>`;
+  const stat = (icon, html, tabName, title) => `<button class="dashboard-stat" data-tab="${tabName}" title="${esc(title)}">${ICONS[icon]}${html}</button>`;
+  $("stats").innerHTML = `<span class="dashboard-identity" title="Open your public player profile">${playerBadge(me, true)}</span><button id="more" class="${moreOpen ? "on" : ""}">${ICONS.list}Stats</button><span class="dashboard-shortcuts"><button data-tab="profile" title="Open your profile">${ICONS.user}Profile</button><button data-tab="ranks" title="View competitive rankings">${ICONS.rank}Rankings</button><button data-tab="awards" title="View achievements">${ICONS.trophy}Achievements</button><button data-tab="online" title="See who's online">${ICONS.people}Players</button><button data-tab="friends" title="Open your friends">${ICONS.people}Friends</button></span>`;
   $("stats-more").hidden = !moreOpen;
-  $("stats-more").innerHTML = [stat("level", `Lvl ${me.level}`), stat("xp", `${me.xp}/${me.xpNeed} XP`), stat("rank", `${me.rank} ${me.elo}`), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`), ...["gold", "gems", "iron", "tokens"].map((k) => amount(k, me[k]))].join("");
+  $("stats-more").innerHTML = [stat("level", `Lvl ${me.level}`, "quests", "Open progression and XP rewards"), stat("xp", `${me.xp}/${me.xpNeed} XP`, "quests", "View your XP progress"), stat("rank", `${me.rank} ${me.elo}`, "ranks", "View leaderboard placement"), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`, "quests", "View daily quests and progress"), ...["gold", "gems", "iron", "tokens"].map((k) => `<button class="dashboard-stat" data-tab="shop" title="Open the shop">${amount(k, me[k])}</button>`)].join("");
   $("radar").innerHTML = `${ICONS.radar}Radar (${me.radar})`;
 }
 function updateNavActive() {
