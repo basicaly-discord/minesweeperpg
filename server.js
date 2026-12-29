@@ -117,11 +117,11 @@ const rankIndex = (r) => RANKS.reduce((a, [min], i) => (r >= min ? i : a), 0);
 const rankName = (r) => RANKS[rankIndex(r)][1];
 
 const QUESTS = [
-  { id: "d_win", scope: "daily", text: "Win 3 games", stat: "wins", goal: 3, gold: 60, iron: 2 },
-  { id: "d_cells", scope: "daily", text: "Open 500 squares", stat: "cells", goal: 500, gold: 50, iron: 2 },
-  { id: "d_floor", scope: "daily", text: "Clear 3 dungeon floors", stat: "floors", goal: 3, gold: 60, gems: 1 },
-  { id: "w_int", scope: "weekly", text: "Win 10 Intermediate or Expert games", stat: "hardWins", goal: 10, gold: 300, gems: 3 },
-  { id: "w_pvp", scope: "weekly", text: "Win 5 duels", stat: "pvpWins", goal: 5, gold: 250, gems: 3 },
+  { id: "d_win", scope: "daily", text: "Win 3 games", stat: "wins", goal: 3, gold: 3, iron: 1 },
+  { id: "d_cells", scope: "daily", text: "Open 500 squares", stat: "cells", goal: 500, gold: 2, iron: 1 },
+  { id: "d_floor", scope: "daily", text: "Clear 3 dungeon floors", stat: "floors", goal: 3, gold: 4 },
+  { id: "w_int", scope: "weekly", text: "Win 10 Intermediate or Expert games", stat: "hardWins", goal: 10, gold: 18, gems: 1 },
+  { id: "w_pvp", scope: "weekly", text: "Win 5 duels", stat: "pvpWins", goal: 5, gold: 15, gems: 1 },
   { id: "s_win", scope: "season", text: "Season: win 50 games", stat: "wins", goal: 50, tokens: 100 },
   { id: "s_floor", scope: "season", text: "Season: clear 40 dungeon floors", stat: "floors", goal: 40, tokens: 120 },
   { id: "s_cells", scope: "season", text: "Season: open 15,000 squares", stat: "cells", goal: 15000, tokens: 100 },
@@ -265,7 +265,7 @@ const GEAR = {
 const GEAR_MAX = 5;
 const gearCost = (l) => ({ gold: 500 * (l + 1) * (l + 1), iron: 12 * (l + 1), ...(l >= 2 ? { gems: 12 * l } : {}) });
 // Gold rewards are deliberately slower; gear still improves earnings, but cannot snowball quickly.
-const goldFor = (u, n) => Math.round(n * 0.65 * (1 + 0.12 * u.gear.pickaxe));
+const goldFor = (u, n) => Math.max(1, Math.floor(n * 0.12 * (1 + 0.05 * u.gear.pickaxe)));
 const chance = (p) => crypto.randomInt(100) < p;
 const gearScore = (u) => Object.values(u.gear).reduce((a, b) => a + b, 0);
 
@@ -593,9 +593,9 @@ function estimateZiNi(b, w, h, bv) {
 }
 
 const MODES = {
-  beginner: { w: 9, h: 9, m: 10, gold: 10, xp: 15, iron: 1 },
-  intermediate: { w: 16, h: 16, m: 40, gold: 35, xp: 50, iron: 2 },
-  expert: { w: 30, h: 16, m: 99, gold: 100, xp: 150, iron: 4 },
+  beginner: { w: 9, h: 9, m: 10, gold: 8, xp: 15, iron: 0 },
+  intermediate: { w: 16, h: 16, m: 40, gold: 28, xp: 50, iron: 1 },
+  expert: { w: 30, h: 16, m: 99, gold: 90, xp: 150, iron: 2 },
 };
 
 const makeGame = (kind, mode, w, h, m) => ({
@@ -834,10 +834,10 @@ function floorGame(run) {
   if (run.relics.includes("calm")) density *= 0.9;
   const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
   const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
-  g.lootPlan = [...Array(2 + extra).fill("chest")];
-  if (chance(35)) g.lootPlan.push("potion");
-  if (chance(25)) g.lootPlan.push("gem");
-  if (chance(20)) g.lootPlan.push("scroll");
+  g.lootPlan = [...Array(1 + extra).fill("chest")];
+  if (chance(12)) g.lootPlan.push("potion");
+  if (chance(4)) g.lootPlan.push("gem");
+  if (chance(5)) g.lootPlan.push("scroll");
   g.loot = new Map(); g.got = new Set();
   run.goal = goalFor(run, w, h);
   return g;
@@ -853,7 +853,7 @@ function collect(u, run) {
       const gold = Math.floor(goldFor(u, (8 + run.floor * 3) * (run.relics.includes("midas") ? 2 : 1)) * (g.assisted ? 0.5 : 1));
       u.gold += gold; run.loot += gold; toast(u.id, `Chest found: +${gold} gold`);
     } else if (type === "potion") { run.hearts++; toast(u.id, "Potion found: +1 heart"); }
-    else if (type === "gem") { if (chance(50)) { u.gems++; toast(u.id, "Gem found: +1 gem"); } else toast(u.id, "The gem was cracked and unusable."); }
+    else if (type === "gem") { if (chance(10)) { u.gems++; toast(u.id, "Gem found: +1 gem"); } else toast(u.id, "The gem was cracked and unusable."); }
     else { u.radar++; toast(u.id, "Scroll found: +1 Radar Charm"); }
     touch(u);
   }
@@ -941,23 +941,24 @@ function floorCleared(u, run) {
   let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
   const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult * 0.65);
   let gems = 0;
-  if (boss) gems += 3;
-  if (run.room === "den") gems += 2;
-  if (run.room === "golem") gems += 3;
+  if (boss && chance(15)) gems += 1;
+  if (run.room === "den" && chance(8)) gems += 1;
+  if (run.room === "golem" && chance(10)) gems += 1;
   const goal = run.goal;
   let note = "";
   if (goal) {
     const took = (Date.now() - g.started) / 1000;
     const met = goal.type === "time" ? took <= goal.secs : goal.type === "safe" ? !g.boom.length : !g.assisted;
     if (met) {
-      const bonus = goldFor(u, Math.round((10 + run.floor * 4) * rewardMult)), bonusGems = run.room === "clock" ? 5 : 1;
-      gold += bonus; gems += bonusGems;
+      const bonus = goldFor(u, Math.round((2 + run.floor) * rewardMult));
+      gold += bonus;
+      if (chance(run.room === "clock" ? 12 : 4)) gems += 1;
       note = "Goal met: +" + bonus + " gold, +" + bonusGems + " gems (included above)";
     } else note = "Goal missed this time";
   }
-  if (run.room === "frost") gems += 5;
+  if (run.room === "frost" && chance(12)) gems += 1;
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.floor((10 + run.floor * 4) * 0.75 * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
+  const xp = Math.floor((5 + run.floor * 2) * 0.5 * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
   if (g.assisted) { gems = Math.floor(gems * 0.5); note = [note, "Radar used: this floor's material rewards were reduced by 50%."].filter(Boolean).join(" "); }
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp);
@@ -1016,7 +1017,7 @@ function finishSolo(u, g, won) {
     u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 50);
     publishReplay(u, replay);
   }
-  const daily = g.kind === "daily", mode = daily ? { gold: 150, xp: 80, iron: 3 } : MODES[g.mode];
+  const daily = g.kind === "daily", mode = daily ? { gold: 70, xp: 80, iron: 1 } : MODES[g.mode];
   if (mode && official) streak(u, won);
   if (won) {
     const time = Math.max(0.01, (g.ended - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv);
@@ -1034,7 +1035,7 @@ function finishSolo(u, g, won) {
         if (g.mode !== "beginner") count(u, "hardWins");
         clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
         u.bestBvs = Math.max(u.bestBvs, speed);
-        if (daily) { u.dailyDay = dayId(); u.dailyTime = +time.toFixed(2); u.gems += 2; gems = 2; }
+        if (daily) { u.dailyDay = dayId(); u.dailyTime = +time.toFixed(2); if (chance(5)) { u.gems += 1; gems = 1; } }
         else {
           if (!u.best[g.mode] || time < u.best[g.mode]) { u.best[g.mode] = +time.toFixed(2); pb = true; }
           if (!u.seasonBest[g.mode] || time < u.seasonBest[g.mode]) u.seasonBest[g.mode] = +time.toFixed(2);
@@ -1254,9 +1255,9 @@ const handlers = {
     if (u.loginDay === dayId()) return;
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     u.loginStreak = u.loginDay === yesterday ? u.loginStreak + 1 : 1; u.loginDay = dayId();
-    const gold = 50 + 25 * Math.min(u.loginStreak - 1, 6), gems = u.loginStreak % 7 === 0 ? 5 : 0;
-    u.gold += gold; u.gems += gems; u.iron += 2;
-    toast(u.id, `Day ${u.loginStreak}: +${gold} gold, +2 iron${gems ? `, +${gems} gems` : ""}`);
+    const gold = 2 + Math.min(u.loginStreak - 1, 6), gems = u.loginStreak % 7 === 0 && chance(10) ? 1 : 0;
+    u.gold += gold; u.gems += gems; if (chance(20)) u.iron += 1;
+    toast(u.id, `Day ${u.loginStreak}: +${gold} gold${gems ? ", +1 gem" : ""}${u.iron ? "" : ""}`);
     award(u); touch(u); sendMe(u);
   },
   setProfile(u, msg) {
