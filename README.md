@@ -76,4 +76,4 @@ There is no built-in default administrator username. Configure `ADMIN_USERS` or 
 - `server.js` — HTTP and WebSocket server, game logic, authentication, persistence, leaderboards, and replay storage.
 - `scripts/check.js` — syntax and key-feature preflight checks.
 
-BVForge keeps the classic Minesweeper look deliberately: familiar bevels, clear board cells, and compact game-first screens rather than a modern dashboard.
+BVForge keeps the classic Minesweeper look deliberately: familiar bevels, clear board cells, and compact game-first screens rather than a modern dashboard. The compact menu is the default; advanced sections are opt-in. Number palettes keep the familiar 1–8 color meanings, and the customization screen previews each palette before it is equipped.
