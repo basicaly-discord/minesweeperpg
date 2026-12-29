@@ -42,6 +42,7 @@ const publicProfile = html.slice(html.indexOf("function showPlayerWindow"), html
 const ownProfile = html.slice(html.indexOf('} else if (tab === "profile" && viewed)'), html.indexOf('} else if (tab === "quests")'));
 const removedProfileClutter = ["Profile link:", "Public profile:", "Joined:", "Duels lost", "Current streak", "Best streak", "Deepest floor", "Achievements", "Trophies", "Gear score"];
 check("public and personal profiles stay free of the nine clutter items", removedProfileClutter.every((label) => !publicProfile.includes(label) && !ownProfile.includes(label)));
+check("profile trophy case does not repeat an aggregate trophy count", !publicProfile.includes("trophyTotal") && !ownProfile.includes("trophyTotal"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
 check("number palettes show an 1–8 color preview", html.includes('class="number-preview nc-') && html.includes('aria-label="Number color preview"'));
