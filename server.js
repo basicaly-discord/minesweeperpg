@@ -1044,7 +1044,7 @@ function finishSolo(u, g, won) {
     }
     const trophies = official ? checkTrophies(u) : [];
     send(u.id, {
-      t: "win_popup", mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps,
+      t: "win_popup", result: "Cleared", replayId: (u.replays || []).find(r => Number(r.gameId) === Number(g.gameId))?.id || null, mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps,
       leftClicks: g.leftClicks || 0, rightClicks: g.rightClicks || 0, chords: g.chords || 0,
       gameId: g.gameId || null, created: g.ended, w: g.w, h: g.h, m: g.m,
       gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, reducedRewards: g.assisted, trophies,
