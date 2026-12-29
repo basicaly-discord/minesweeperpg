@@ -50,7 +50,8 @@ check("profile stats respect server privacy values", server.includes("hideStats 
 check("profile trophy case remains available", publicProfile.includes("profile-trophy-case") && ownProfile.includes("profile-trophy-case"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
-check("uploaded sprite sheets have explicit server routes", server.includes('"/assets/tiles.png": "tiles.png"') && server.includes('"/assets/smileys.png": "smileys.png"') && html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,"));
+check("uploaded sprite sheets are embedded and have server fallback routes", html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,") && html.includes("--bv-smileys-sprite:url(\"data:image/png;base64,") && server.includes('"/assets/tiles.png": "tiles.png"') && server.includes('"/assets/smileys.png": "smileys.png"'));
+check("standalone sprite PNGs are committed", fs.existsSync("assets/tiles.png") && fs.existsSync("assets/smileys.png"));
 check("bitmap glyph pseudo-elements only target numbered cells", !html.includes(".cell.open::after") && html.includes(".cell.open.n1::after"));
 check("alternate pixel styles use distinct glyph generation", ["pixelthin","pixelwide","pixelbold","pixelxl"].every(id => html.includes('style==="' + id + '"')));
 check("number font options include visual previews", html.includes("number-font-preview") && html.includes("fontPreview(id)"));
@@ -59,7 +60,7 @@ check("replay bitmap URLs use safe single-quoted CSS url syntax", html.includes(
 check("legacy sprite themes are no longer offered or unlocked", !server.includes("winmine20") && !server.includes("winmine98") && !html.includes("sprite-preview"));
 check("number palettes show an 1–8 color preview", html.includes('class="number-preview nc-') && html.includes('aria-label="Number color preview"'));
 check("Windows 98 palette is available by default", /numColor: new Set\(\["classic", "windows98", "xpclassic", "classicbold"\]\)/.test(server));
-check("board and replay use the selected sprite theme class", html.includes('bs-${me.boardStyle || "classic"}') && html.includes('bs-${me?.boardStyle||"classic"}'));
+check("live board uses classic pixel tiles and replay keeps its board class", html.includes("pixel-board bs-classic") && html.includes('replay-board bs-${me?.boardStyle||"classic"}'));
 for (const palette of ["classic", "contrast", "muted", "ocean", "warm", "windows98", "xpclassic", "classicbold"]) {
   check(palette + " palette defines all eight number colors", [1,2,3,4,5,6,7,8].every((n) => html.includes(".nc-" + palette + " .n" + n)));
 }
