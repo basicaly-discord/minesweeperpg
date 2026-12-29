@@ -996,7 +996,7 @@ button,select{user-select:none;-webkit-user-select:none}
             </div>
             <div class="row" style="justify-content:space-between;margin-top:8px">
               <span id="info"></span>
-              <span><button id="helpbtn">Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> <button id="fit">Fit</button> <span class="amt" data-icon="zoom">Zoom</span> <input id="zoom" type="range" min="18" max="48" value="26"></span>
+              <span><button id="helpbtn">Help</button> <button id="radar" class="btn-info">Radar</button> <button id="flagmode" class="btn-warn">Flag mode</button> <button id="fit">Fit</button> <span class="amt" data-icon="zoom">Zoom</span> <input id="zoom" type="range" min="12" max="48" value="26"></span>
             </div>
           </div>
           <div class="sunk" id="chat-wrap" style="margin-top:8px">
@@ -1010,7 +1010,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.69 · Update log</button></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.70 · Update log</button></footer>
   </div>
 </div>
 
@@ -1036,8 +1036,14 @@ $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "Update history";
   $("modal-body").innerHTML = `
     <div class="sunk" style="padding:10px;margin-bottom:8px">
-      <strong>BVForge v2.1.69</strong>
+      <strong>BVForge v2.1.70</strong>
       <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Zoom control now matches the smaller board sizes used by auto-fit.</li>
+      </ul>
+    </div>
+    <div class="sunk" style="padding:10px;margin-bottom:8px">
+      <strong>BVForge v2.1.69</strong>
       <ul style="margin:8px 0 0;padding-left:20px">
         <li>Prevented duplicate reveal requests while a square is waiting for the server.</li>
         <li>Pending squares recover automatically if an update is delayed.</li>
