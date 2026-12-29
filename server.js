@@ -1630,6 +1630,19 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
+  // Explicit allowlist for the two small game sprite sheets.
+  const spriteFiles = { "/assets/tiles.png": "tiles.png", "/assets/smileys.png": "smileys.png" };
+  if (req.method === "GET" && spriteFiles[routePath]) {
+    const assetPath = path.join(__dirname, "assets", spriteFiles[routePath]);
+    try {
+      const image = fs.readFileSync(assetPath);
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Length": image.length, "Cache-Control": "no-cache" });
+      return res.end(image);
+    } catch {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end("Sprite not found");
+    }
+  }
   if (req.method === "GET" && routePath === "/play/google992d1737a67504a2.html") {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));

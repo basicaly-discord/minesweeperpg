@@ -50,7 +50,7 @@ check("profile stats respect server privacy values", server.includes("hideStats 
 check("profile trophy case remains available", publicProfile.includes("profile-trophy-case") && ownProfile.includes("profile-trophy-case"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
-check("board numbers use crisp sprite-free bitmap glyphs", html.includes("encodeURIComponent(svg)") && html.includes("-webkit-mask:var(--pixel-mask)") && !html.includes("general-sprites.png"));
+check("uploaded sprite sheets have explicit server routes", server.includes('"/assets/tiles.png": "tiles.png"') && server.includes('"/assets/smileys.png": "smileys.png"') && html.includes("/assets/tiles.png?v=2.1.82"));
 check("bitmap glyph pseudo-elements only target numbered cells", !html.includes(".cell.open::after") && html.includes(".cell.open.n1::after"));
 check("alternate pixel styles use distinct glyph generation", ["pixelthin","pixelwide","pixelbold","pixelxl"].every(id => html.includes('style==="' + id + '"')));
 check("number font options include visual previews", html.includes("number-font-preview") && html.includes("fontPreview(id)"));
