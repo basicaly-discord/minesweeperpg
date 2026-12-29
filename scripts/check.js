@@ -50,7 +50,7 @@ check("customization remains visible in compact navigation", !/\$\("style-btn"\)
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
 check("number palettes show an 1–8 color preview", html.includes('class="number-preview nc-') && html.includes('aria-label="Number color preview"'));
 check("Windows 98 palette is available by default", /numColor: new Set\(\["classic", "windows98", "xpclassic", "classicbold"\]\)/.test(server));
-check("uploaded Minesweeper sprite sheet is served from its asset route", /general-sprites\\.png/.test(server) && server.includes('"Content-Type": "image/png"'));
+check("uploaded Minesweeper sprite sheet is served from its asset route", server.includes("/assets/minesweeper/general-sprites.png") && server.includes('"Content-Type": "image/png"'));
 check("classic Windows sprite themes are registered and unlocked", ["winmine20","winmine29","winmine98","winmine2000","winmineMono"].every((id) => server.includes(id)));
 check("board and replay use the selected sprite theme class", html.includes('bs-${me.boardStyle || "classic"}') && html.includes('bs-${me?.boardStyle||"classic"}'));
 check("sprite themes use the uploaded atlas for covered, numbered, flagged, and mined cells", html.includes('url("/assets/minesweeper/general-sprites.png")') && html.includes(".open.n8") && html.includes(".open.mine") && html.includes(".flag"));
