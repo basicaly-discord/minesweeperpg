@@ -50,7 +50,7 @@ check("profile stats respect server privacy values", server.includes("hideStats 
 check("profile trophy case remains available", publicProfile.includes("profile-trophy-case") && ownProfile.includes("profile-trophy-case"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
-check("uploaded sprite sheets are embedded and have server fallback routes", html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,") && html.includes("--bv-smileys-sprite:url(\"data:image/png;base64,") && server.includes('"/assets/tiles.png": "tiles.png"') && server.includes('"/assets/smileys.png": "smileys.png"'));
+check("uploaded board sprite sheet is embedded and served", html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,") && server.includes('"/assets/tiles.png": "tiles.png"'));
 check("standalone sprite PNGs are committed", fs.existsSync("assets/tiles.png") && fs.existsSync("assets/smileys.png"));
 check("bitmap glyph pseudo-elements only target numbered cells", !html.includes(".cell.open::after") && html.includes(".cell.open.n1::after"));
 check("alternate pixel styles use distinct glyph generation", ["pixelthin","pixelwide","pixelbold","pixelxl"].every(id => html.includes('style==="' + id + '"')));
@@ -81,9 +81,10 @@ check("buttons do not scale on press", !html.includes("scale(.97)"));
 check("buttons do not shift on press", !html.includes("translateY(1px)"));
 process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
 
-check("live board uses uploaded pixel-art sprites", html.includes("pixel-board bs-classic") && html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,") && html.includes("#board .cell.open.n1"));
+check("live board number glyphs stay color-tintable", html.includes("pixel-board bs-classic") && html.includes("#board.nf-courier .cell.open.n1::after") && !html.includes("color:transparent!important;font-size:0!important;"));
+check("number palettes still style actual board number elements", [".nc-classic .n1{color:",".nc-ocean .n1{color:",".nc-warm .n1{color:"].every(s => html.includes(s)));
 
-check("smiley states use the uploaded four-frame sprite sheet", html.includes("--bv-smileys-sprite:url(\"data:image/png;base64,") && ["face-normal","face-surprised","face-lost","face-won"].every(k => html.includes("#smiley."+k)));
+check("all four newly uploaded smiley tiles are embedded and mapped", ["normal","surprised","lost","won"].every(k => html.includes("--bv-smiley-"+k+":url(\"data:image/png;base64,") && html.includes("#smiley.face-"+k)));
 check("only the classic board style is offered", (server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0].includes("classic:") && !/\n\s*(flat|checker|rounded|slate|blueprint):/.test((server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0]));
 check("live board class is pinned to the classic pixel board", html.includes("pixel-board bs-classic"));
 check("footer and package versions remain synchronized", footerVersion === pkg.version);
