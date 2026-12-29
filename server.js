@@ -160,12 +160,7 @@ const THEMES = {
 const NIGHT = new Set(Object.entries(THEMES).filter(([, t]) => t[11]).map(([id]) => id));
 
 const BOARD_STYLES = {
-  classic:    { name: "Classic Bevel", desc: "Standard raised 3D squares" },
-  flat:       { name: "Flat Minimal", desc: "Clean modern borders without bevels" },
-  checker:    { name: "Checker Grid", desc: "Subtle alternating squares" },
-  rounded:    { name: "Soft Tiles", desc: "Slightly rounded tactile tiles with gap" },
-  slate:      { name: "Tactile Slate", desc: "Crisp recessed framing and heavier borders" },
-  blueprint:  { name: "Blueprint", desc: "Architectural gridlines on open squares" },
+  classic: { name: "Classic Bevel", desc: "The familiar raised Minesweeper squares" },
 };
 const NUM_FONTS = {
   courier:    { name: "Pixel Classic", desc: "Original chunky 5×7 bitmap numerals" },
