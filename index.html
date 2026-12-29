@@ -830,7 +830,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.37</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.38</span></footer>
   </div>
 </div>
 
@@ -1435,12 +1435,14 @@ ${(me.blockedUsers||[]).map(id=>{const p=data.friends?.find(x=>x.id===id);return
   if (focus && $(focus.id)) { $(focus.id).focus(); try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
 }
 
-$("modes").innerHTML = `<b>Mode:</b><select id="mode" aria-label="Game mode"></select>`;
+$("modes").innerHTML = `<b>Mode:</b><select id="mode" aria-label="Game mode"></select><button id="mode-start" class="btn-go" type="button">Start game</button>`;
 $("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-go">Start</button></div>
   <div class="row" data-catbox="dungeon"><label for="dungeon-difficulty"><b>Difficulty:</b></label><select id="dungeon-difficulty" aria-label="Dungeon difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
   <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
 function newSolo(mode) { lastMode = mode; drawn = ""; closeWinPopup(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
+$("mode-start").addEventListener("click", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) { setIntroDone(); newSolo(selected); } else if (selected === "daily") { if (data.dailyPlayed || confirm("Start today board? Timer starts right away.")) send("daily"); } else { playCat = selected; drawModes(); if (selected === "dungeon") send("dungeon"); } });
+$("mode").addEventListener("change", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) lastMode = selected; });
 $("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };
 $("welcome-modes").onclick = () => { setIntroDone(); drawModes(); };
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; }

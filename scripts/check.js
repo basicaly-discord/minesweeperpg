@@ -37,6 +37,8 @@ check("keyboard controls exist", html.includes('e.key.toLowerCase()==="f"') && h
 check("board accessibility labels exist", html.includes('role","grid"') && html.includes("aria-activedescendant"));
 check("WebSocket reconnect backoff is bounded", html.includes("function scheduleReconnect") && html.includes("Math.min(15000"));
 check("mobile and focus styling exists", html.includes("@media(max-width:600px)") && html.includes(":focus-visible"));
+check("visible game mode selector has a working Start game button", html.includes('id="mode-start"') && html.includes('$("mode-start").addEventListener("click"'));
+check("Start game launches the selected standard mode", html.includes("newSolo(selected)") && html.includes('$("mode").value'));
 
 const publicProfile = html.slice(html.indexOf("function showPlayerWindow"), html.indexOf('addEventListener("popstate"'));
 const ownProfile = html.slice(html.indexOf('} else if (tab === "profile" && viewed)'), html.indexOf('} else if (tab === "quests")'));
