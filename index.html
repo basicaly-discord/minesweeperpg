@@ -744,7 +744,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.42</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.43</span></footer>
   </div>
 </div>
 
@@ -1271,7 +1271,7 @@ function drawPanel() {
   } else if (tab === "styles") {
     const cosmeticSection = (kind, title) => {
       const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
-      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}${kind === "boardStyle" && id.startsWith("winmine") ? `<div class="sprite-preview bs-${id}" aria-label="Actual Minesweeper sprite preview"><i class="cell"></i><i class="cell open n1">1</i><i class="cell flag"></i><i class="cell open mine"></i></div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
+      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
     };
     const swatches = (t) => `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>`;
     const secs = { themes: "Themes", board: "Board", numbers: "Numbers", names: "Name font" };
