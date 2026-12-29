@@ -879,7 +879,7 @@ function dungeonReplayFloor(run, g, result) {
     frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated
   };
 }
-function endRun(u, run) {
+function endRun(u, run, abandoned = false) {
   if (run.game && run.game.status !== "won") {
     run.game.ended ||= Date.now();
     run.cellsOpened += run.game.cellsOpened || 0;
@@ -901,6 +901,11 @@ function endRun(u, run) {
     publishReplay(u, replay);
   }
   runs.delete(u.id);
+  // Restarting is an abandonment, not a way to bank chest/floor gold and reroll.
+  if (abandoned && run.loot > 0) {
+    u.gold = Math.max(0, u.gold - run.loot);
+    run.loot = 0;
+  }
   if (!run.assisted) {
     u.deepest = Math.max(u.deepest, run.floor - 1);
     u.seasonDeepest = Math.max(u.seasonDeepest, run.floor - 1);
@@ -1340,7 +1345,7 @@ const handlers = {
   async dungeon(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     let run = runs.get(u.id);
-    if (msg.restart && run) { endRun(u, run); run = null; }
+    if (msg.restart && run) { endRun(u, run, true); run = null; }
     if (!run) {
       const difficulty = ["easy", "normal", "hard", "nightmare"].includes(msg.difficulty) ? msg.difficulty : (u.dungeonDifficulty || "normal");
       u.dungeonDifficulty = difficulty;
