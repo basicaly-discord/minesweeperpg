@@ -100,7 +100,7 @@ input[type=number]{width:68px}
 #panel .cards{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 #game{max-width:100%}
 .scroll{max-width:100%}
-@media(max-width:860px){.layout{grid-template-columns:1fr}}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.sidebar{position:static}.sidebar>.packet:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.sidebar>.packet:first-child .packet-title{grid-column:1/-1}.sidebar>.packet:first-child button{width:100%;min-width:0;margin:0;justify-content:center;padding:5px 3px}.sidebar>.packet:first-child button span{overflow-wrap:anywhere;text-align:center}.sidebar>.packet:not(:first-child){margin-top:5px}}
 .sidebar{display:flex;flex-direction:column;gap:8px}
 .packet{
   background:var(--win);
@@ -248,17 +248,16 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 #board.nf-terminal,.replay-board.nf-terminal .cell{font-family:Consolas,"Lucida Console",monospace}
 #board.nf-rounded,.replay-board.nf-rounded .cell{font-family:Trebuchet MS,Verdana,sans-serif}
 
-.nc-classic .n1{color:#0000ff}.nc-classic .n2{color:#008000}.nc-classic .n3{color:#ff0000}.nc-classic .n4{color:#000080}.nc-classic .n5{color:#800000}.nc-classic .n6{color:#008080}.nc-classic .n7{color:#000000}.nc-classic .n8{color:#555555}
-.nc-contrast .n1{color:#0033cc}.nc-contrast .n2{color:#006600}.nc-contrast .n3{color:#cc0000}.nc-contrast .n4{color:#660099}.nc-contrast .n5{color:#b34700}.nc-contrast .n6{color:#006677}.nc-contrast .n7{color:#000000}.nc-contrast .n8{color:#333333}
-.nc-muted .n1{color:#4b6b84}.nc-muted .n2{color:#4f735a}.nc-muted .n3{color:#945252}.nc-muted .n4{color:#5e5478}.nc-muted .n5{color:#856347}.nc-muted .n6{color:#467070}.nc-muted .n7{color:#2d3748}.nc-muted .n8{color:#666666}
-.nc-ocean .n1{color:#0077b6}.nc-ocean .n2{color:#0096c7}.nc-ocean .n3{color:#023e8a}.nc-ocean .n4{color:#1d3557}.nc-ocean .n5{color:#005f73}.nc-ocean .n6{color:#0a9396}.nc-ocean .n7{color:#001219}.nc-ocean .n8{color:#4a5568}
+.nc-classic .n1{color:#0000ff}.nc-classic .n2{color:#008000}.nc-classic .n3{color:#ff0000}.nc-classic .n4{color:#000080}.nc-classic .n5{color:#800000}.nc-classic .n6{color:#008080}.nc-classic .n7{color:#000000}.nc-classic .n8{color:#808080}
+.nc-contrast .n1{color:#0033cc}.nc-contrast .n2{color:#006600}.nc-contrast .n3{color:#cc0000}.nc-contrast .n4{color:#000066}.nc-contrast .n5{color:#660000}.nc-contrast .n6{color:#005f5f}.nc-contrast .n7{color:#000000}.nc-contrast .n8{color:#333333}
+.nc-muted .n1{color:#496a9b}.nc-muted .n2{color:#52744e}.nc-muted .n3{color:#a34c4c}.nc-muted .n4{color:#515a83}.nc-muted .n5{color:#80534d}.nc-muted .n6{color:#4e7774}.nc-muted .n7{color:#353535}.nc-muted .n8{color:#707070}
+.nc-ocean .n1{color:#0077b6}.nc-ocean .n2{color:#00875a}.nc-ocean .n3{color:#d62839}.nc-ocean .n4{color:#1d3557}.nc-ocean .n5{color:#7f1d1d}.nc-ocean .n6{color:#0a7a78}.nc-ocean .n7{color:#001219}.nc-ocean .n8{color:#52616b}
 .nc-mono .n1,.nc-mono .n2,.nc-mono .n3,.nc-mono .n4,.nc-mono .n5,.nc-mono .n6,.nc-mono .n7,.nc-mono .n8{color:#000000}
-.nc-warm .n1{color:#9a3412}.nc-warm .n2{color:#65a30d}.nc-warm .n3{color:#b91c1c}.nc-warm .n4{color:#7c2d12}.nc-warm .n5{color:#991b1b}.nc-warm .n6{color:#b45309}.nc-warm .n7{color:#292524}.nc-warm .n8{color:#57534e}
-/* Classic Minesweeper mapping: 1 blue, 2 green, 3 red, 4 navy, 5 maroon, 6 teal, 7 black, 8 gray. */
+.nc-warm .n1{color:#1d4ed8}.nc-warm .n2{color:#4d7c0f}.nc-warm .n3{color:#b91c1c}.nc-warm .n4{color:#1e3a8a}.nc-warm .n5{color:#7f1d1d}.nc-warm .n6{color:#0f766e}.nc-warm .n7{color:#292524}.nc-warm .n8{color:#57534e}
+/* The standard Windows Minesweeper mapping: blue, green, red, navy, maroon, teal, black, gray. */
 .nc-windows98 .n1{color:#0000ff}.nc-windows98 .n2{color:#008000}.nc-windows98 .n3{color:#ff0000}.nc-windows98 .n4{color:#000080}.nc-windows98 .n5{color:#800000}.nc-windows98 .n6{color:#008080}.nc-windows98 .n7{color:#000000}.nc-windows98 .n8{color:#808080}
-.nc-xpclassic .n1{color:#0000ff}.nc-xpclassic .n2{color:#008000}.nc-xpclassic .n3{color:#ff0000}.nc-xpclassic .n4{color:#000080}.nc-xpclassic .n5{color:#800000}.nc-xpclassic .n6{color:#008080}.nc-xpclassic .n7{color:#000000}.nc-xpclassic .n8{color:#808080}
-.nc-xpclassic .cell{font-weight:800}
-.nc-classicbold .n1{color:#0000ff}.nc-classicbold .n2{color:#008000}.nc-classicbold .n3{color:#ff0000}.nc-classicbold .n4{color:#000080}.nc-classicbold .n5{color:#800000}.nc-classicbold .n6{color:#008080}.nc-classicbold .n7{color:#000000}.nc-classicbold .n8{color:#808080}
+.nc-xpclassic .n1{color:#2855b5}.nc-xpclassic .n2{color:#347a43}.nc-xpclassic .n3{color:#c13e3e}.nc-xpclassic .n4{color:#354b86}.nc-xpclassic .n5{color:#85413d}.nc-xpclassic .n6{color:#347c7a}.nc-xpclassic .n7{color:#202020}.nc-xpclassic .n8{color:#777777}
+.nc-classicbold .n1{color:#0000e6}.nc-classicbold .n2{color:#007500}.nc-classicbold .n3{color:#e60000}.nc-classicbold .n4{color:#000080}.nc-classicbold .n5{color:#800000}.nc-classicbold .n6{color:#007777}.nc-classicbold .n7{color:#000000}.nc-classicbold .n8{color:#666666}
 .nc-classicbold .cell{font-weight:900;text-shadow:0 0 .35px currentColor}
 
 .tf-default{font-family:inherit}
@@ -295,6 +294,7 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 .tier-bronze{border-left:4px solid #b45309}.tier-silver{border-left:4px solid #64748b}.tier-gold{border-left:4px solid #d97706}.tier-platinum{border-left:4px solid #2563eb}
 .badge-pill{display:inline-block;font-size:10px;font-weight:700;padding:1px 5px;border:1px solid #666;background:#e6e2da;color:#000000;margin-top:4px}
 .swatch{display:flex;height:14px;margin:4px 0;border:1px solid #444}.swatch i{flex:1}
+.number-preview{display:flex;gap:5px;align-items:center;margin:7px 0;padding:5px 7px;width:max-content;max-width:100%;background:#f0f0f0;border:1px solid #999}.number-preview span{min-width:15px;text-align:center;font:700 16px/1.1 "Courier New",monospace}
 .grid-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin:4px 0}
 .pick-btn{padding:5px;justify-content:center;flex-direction:column;gap:2px}
 .pick-btn.on{outline:2px solid #0a246a}
@@ -727,7 +727,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.26</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.27</span></footer>
   </div>
 </div>
 
@@ -928,7 +928,7 @@ let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleS
 let introOpen = store.get("ms_intro_done") !== "1";
 function setIntroDone(){ introOpen=false; store.set("ms_intro_done","1"); document.body.classList.remove("ms-first-run"); $("welcome-card").hidden=true; $("modes").hidden=false; $("controls").hidden=false; $("help").hidden=false; }
 const groupOf = (t) => Object.keys(GROUPS).find((g) => GROUPS[g].some((x) => x[0] === t));
-function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && (me.isAdmin || me.won >= 5); }
+function isFull() { const pref = store.get("ms_menu"); return pref ? pref === "full" : !!me && me.isAdmin; }
 function chatOpen() { return store.get("ms_chat_open") === "1"; }
 function helpOpen() { const pref = store.get("ms_help"); return pref ? pref === "1" : !isFull(); }
 
@@ -936,8 +936,7 @@ function drawLayout() {
   document.body.classList.toggle("ms-first-run", introOpen);
   $("welcome-card").hidden = !introOpen; $("modes").hidden = introOpen; $("controls").hidden = introOpen; if(introOpen) $("help").hidden = true;
   const full = isFull();
-  $("menu-label").textContent = full ? "Fewer options" : "More options";
-  $("style-btn").hidden = !full;
+  $("menu-label").textContent = full ? "Hide advanced sections" : "Show advanced sections";
   $("helpbtn").classList.toggle("on", helpOpen()); $("help").hidden = !helpOpen();
   $("radar").hidden = !full;
   $("ch-club").hidden = !full && !me?.club;
@@ -1255,7 +1254,7 @@ function drawPanel() {
   } else if (tab === "styles") {
     const cosmeticSection = (kind, title) => {
       const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
-      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small><br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
+      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
     };
     const swatches = (t) => `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>`;
     const secs = { themes: "Themes", board: "Board", numbers: "Numbers", names: "Name font" };
