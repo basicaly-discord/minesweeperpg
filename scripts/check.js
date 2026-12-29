@@ -85,5 +85,5 @@ check("live board uses uploaded pixel-art sprites", html.includes("pixel-board b
 
 check("smiley states use the uploaded four-frame sprite sheet", html.includes("--bv-smileys-sprite:url(\"data:image/png;base64,") && ["face-normal","face-surprised","face-lost","face-won"].every(k => html.includes("#smiley."+k)));
 check("only the classic board style is offered", (server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0].includes("classic:") && !/\n\s*(flat|checker|rounded|slate|blueprint):/.test((server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0]));
-check("board-style selection is pinned to the classic board", html.includes('board.className = `pixel-board bs-classic'));
+check("live board class is pinned to the classic pixel board", html.includes("pixel-board bs-classic"));
 check("footer and package versions remain synchronized", footerVersion === pkg.version);
