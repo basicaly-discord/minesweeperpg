@@ -1207,13 +1207,16 @@ function leaveDuel(uid) {
 function leaderboard(type) {
   const sid = season().id, users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now()), cur = users.filter((u) => u.season === sid);
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
-  const top = (list, val, asc) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
-    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u) }));
+  const replayFor = (u, mode, daily = false) => (u.replays || [])
+    .filter((r) => r.result === "Won" && !r.assisted && (daily ? r.mode === "Daily" : r.mode === mode))
+    .sort((a, b) => Number(a.time) - Number(b.time))[0]?.gameId || null;
+  const top = (list, val, asc, replayMode = null, daily = false) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
+    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u), gameId: replayMode ? replayFor(u, replayMode) : daily ? replayFor(u, "", true) : null }));
   const [scope, mode] = type.split(":");
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
-  if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true);
-  if (scope === "alltime" && MODES[mode]) return top(users, (u) => u.best[mode], true);
-  if (scope === "daily") return top(users.filter((u) => u.dailyDay === dayId()), (u) => u.dailyTime, true);
+  if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true, mode);
+  if (scope === "alltime" && MODES[mode]) return top(users, (u) => u.best[mode], true, mode);
+  if (scope === "daily") return top(users.filter((u) => u.dailyDay === dayId()), (u) => u.dailyTime, true, null, true);
   const simple = { dungeon: (u) => (u.season === sid ? u.seasonDeepest : 0), deepest: (u) => u.deepest, wins: (u) => u.won, duels: (u) => u.duelsWon, streak: (u) => u.bestStreak, speed: (u) => u.bestBvs, level: (u) => u.level, gold: (u) => u.gold, gems: (u) => u.gems, cells: (u) => u.cellsTotal, achievements: (u) => u.ach.length, trophies: (u) => u.trophies.length, gear: gearScore };
   if (Object.hasOwn(simple, scope)) return top(users, simple[scope]);
   if (scope === "clubs") return Object.values(db.clubs).map((c) => ({ name: `[${c.tag}] ${c.name} (${c.members.length})`, value: c.season === sid ? c.points : 0 })).sort((a, b) => b.value - a.value).slice(0, 25);

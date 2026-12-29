@@ -918,6 +918,7 @@ button,select{user-select:none;-webkit-user-select:none}
   .dot{border:1px solid CanvasText}
 }
 
+.replay-board{position:relative}.replay-cursor{position:absolute;z-index:5;width:22px;height:28px;pointer-events:none;transform:translate(-2px,-2px);filter:drop-shadow(1px 1px 0 #111)}.replay-cursor svg{display:block;width:100%;height:100%}.replay-cursor[data-action="flag"]{filter:drop-shadow(1px 1px 0 #111) drop-shadow(0 0 2px #b8860b)}.link-btn{border:0;background:transparent;color:var(--link,#0645ad);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:2px 4px}.link-btn:hover{background:rgba(6,69,173,.08)}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -1008,7 +1009,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span class="app-version">BVForge v2.1.63</span></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span class="app-version">BVForge v2.1.64</span></footer>
   </div>
 </div>
 
@@ -1594,7 +1595,7 @@ function drawPanel() {
       "Skill": { speed: "Best 3BV/s", streak: "Win Streak", rating: "Duel Rating", duels: "Duel Wins" },
       "Totals": { wins: "Most Wins", level: "Level", trophies: "Trophies", achievements: "Achievements", deepest: "All-time Depth", cells: "Squares Opened", gold: "Richest", gems: "Gems", gear: "Gear", clubs: "Clubs" },
     };
-    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select></div>` + table(["#", "Player", /:|daily/.test(boardType) ? "Seconds" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.value}</td></tr>`).join(""));
+    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select></div><p class="muted"><small>Competitive boards rank verified, unassisted results. Select a time to watch its recorded run when a replay is available.</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch this leaderboard run">${Number(r.value).toFixed(2)}s ▶</button>` : esc(r.value)}</td></tr>`).join(""));
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
     const STAT_ICONS = { "Games won": "trophy", "Win rate": "check", Streak: "streak", "Duel rating": "rank", Duels: "swords", "Best Beginner": "clock", "Best Intermediate": "clock", "Best Expert": "clock", "Best 3BV/s": "speed", "Deepest floor": "door", "Squares opened": "grid", Achievements: "rank", Trophies: "trophy" };
@@ -1683,7 +1684,7 @@ function openReplay(r) {
  const source=r,allFloors=Array.isArray(r.floors)?r.floors:[];if(allFloors.length){const selected=allFloors.find(f=>Number(f.floor)===Number(r.selectedFloor))||allFloors[allFloors.length-1];r={...source,...selected,mode:source.mode+" · Floor "+selected.floor,result:selected.result||source.result,gameId:source.gameId,floors:allFloors,selectedFloor:selected.floor};}
  const modal=$("modal"),body=$("modal-body"),frames=r.frames||[]; $("play").hidden=true; $("subnav").hidden=true; if(modal.parentElement!==$("panel"))$("panel").appendChild(modal);
  let frame=0,playing=false,speed=1;
- body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b></div><p><small>Run #${r.gameId || "local"} · ${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mines${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move">|◀</button><button id="replay-prev">◀ Step</button><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-next">Step ▶</button><button id="replay-end" title="Last move">▶|</button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
+ body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b></div><p><small>Run #${r.gameId || "local"} · ${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mines${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"><div id="replay-cursor" class="replay-cursor" aria-label="Recorded cursor" hidden><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M2 1v22l6-6 4 10 4-2-4-9h9z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/></svg></div></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move">|◀</button><button id="replay-prev">◀ Step</button><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-next">Step ▶</button><button id="replay-end" title="Last move">▶|</button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
  const board=body.querySelector("#replay-board");
  board.style.gridTemplateColumns=`repeat(${r.w},var(--cell))`;
  board.className=`replay-board bs-${me?.boardStyle||"classic"} nf-${me?.numFont||"courier"} nc-${me?.numColor||"classic"}`;
@@ -1701,6 +1702,16 @@ function openReplay(r) {
    return `<div class="${cls}" data-i="${i}" style="${o&&n?`--pixel-mask:${pixelMask(n,me?.numFont||"courier").mask}`:""}">${o&&n?String(n):bo?"✹":""}</div>`;
   }).join("");
   body.querySelector("#replay-progress").textContent=`Move ${frame+1}/${frames.length} · ${(st.at/1000).toFixed(2)}s · ${st.action==="flag"?"Flag":st.action==="chord"?"Chord":"Reveal"}`;
+  const cursor=body.querySelector("#replay-cursor");
+  if(cursor){
+   const cell=board.querySelector(`.cell[data-i="${st.pressed}"]`);
+   if(cell && st.pressed>=0){
+    cursor.hidden=false;
+    cursor.style.left=(cell.offsetLeft+cell.offsetWidth*.52)+"px";
+    cursor.style.top=(cell.offsetTop+cell.offsetHeight*.55)+"px";
+    cursor.dataset.action=st.action||"reveal";
+   }else cursor.hidden=true;
+  }
   body.querySelector("#replay-range").value=frame;
  };
  const stop=()=>{if(replayTimer)clearInterval(replayTimer);replayTimer=null;playing=false;const b=body.querySelector("#replay-play");if(b)b.textContent="▶ Play";};
@@ -1881,6 +1892,10 @@ function clearPfpEditor() {
   if ($("pfp-file")) $("pfp-file").value = "";
   if ($("pfp-adjust")) $("pfp-adjust").hidden = true;
 }
+document.addEventListener("click", (e) => {
+  const run = e.target.closest("[data-run]");
+  if (run) { e.preventDefault(); send("game_get", { id: run.dataset.run }); }
+});
 document.addEventListener("change", (e) => {
   if (e.target.id !== "pfp-file") return;
   const file = e.target.files?.[0]; if (!file) return;
