@@ -654,10 +654,11 @@ button{min-height:28px}
 .replay-board .cell.open.n3::after,.replay-board .cell.open.n4::after,
 .replay-board .cell.open.n5::after,.replay-board .cell.open.n6::after,
 .replay-board .cell.open.n7::after,.replay-board .cell.open.n8::after{
-  content:"";position:absolute;width:9px;height:15px;left:50%;top:50%;
+  content:"";position:absolute;width:calc(var(--cell)*.52);height:calc(var(--cell)*.72);left:50%;top:50%;
   transform:translate(-50%,-50%);background:currentColor;
   -webkit-mask:var(--pixel-mask) center/100% 100% no-repeat;
   mask:var(--pixel-mask) center/100% 100% no-repeat;
+  image-rendering:pixelated;
 }
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
@@ -749,7 +750,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.44</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.45</span></footer>
   </div>
 </div>
 
@@ -1364,8 +1365,25 @@ $("mode-start").addEventListener("click", () => { const selected = $("mode").val
 $("mode").addEventListener("change", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) lastMode = selected; });
 $("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };
 $("welcome-modes").onclick = () => { setIntroDone(); drawModes(); };
-const PIXEL_DIGITS={1:["010","110","010","010","111"],2:["110","001","010","100","111"],3:["110","001","010","001","110"],4:["101","101","111","001","001"],5:["111","100","110","001","110"],6:["011","100","110","101","010"],7:["111","001","010","010","010"],8:["010","101","010","101","010"]};
-function pixelMask(n){const rows=PIXEL_DIGITS[n];if(!rows)return "";const rects=[];rows.forEach((row,y)=>[...row].forEach((bit,x)=>{if(bit==="1")rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);}));return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 5' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E")`;}
+/* Hand-drawn 5x7 bitmap numerals, matching the chunky Windows Minesweeper glyph style. */
+const PIXEL_DIGITS={
+  1:["00100","01100","00100","00100","00100","00100","01110"],
+  2:["01110","10001","00001","00010","00100","01000","11111"],
+  3:["11110","00001","00001","01110","00001","00001","11110"],
+  4:["00010","00110","01010","10010","11111","00010","00010"],
+  5:["11111","10000","10000","11110","00001","00001","11110"],
+  6:["01111","10000","10000","11110","10001","10001","01110"],
+  7:["11111","00001","00010","00100","00100","00100","00100"],
+  8:["01110","10001","10001","01110","10001","10001","01110"]
+};
+function pixelMask(n){
+  const rows=PIXEL_DIGITS[n];if(!rows)return "";
+  const rects=[];
+  rows.forEach((row,y)=>[...row].forEach((bit,x)=>{
+    if(bit==="1")rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+  }));
+  return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E")`;
+}
 function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; if(n)c.style.setProperty("--pixel-mask",pixelMask(n)); else c.style.removeProperty("--pixel-mask"); }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
 const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
