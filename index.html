@@ -215,9 +215,9 @@ th{background:#d4d0c8;font-weight:700;color:#000000}
 }
 #board .cell.mine,.replay-board .cell.mine{
   background-color:#d8d5ce !important;
-  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2016%2016%27%20shape-rendering%3D%27crispEdges%27%3E%3Crect%20x%3D%277%27%20y%3D%270%27%20width%3D%272%27%20height%3D%2716%27%20fill%3D%27%2523000%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%277%27%20width%3D%2716%27%20height%3D%272%27%20fill%3D%27%2523000%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%2712%27%20height%3D%2712%27%20fill%3D%27%2523000%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%273%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%2523fff%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%20fill%3D%27%2523fff%27%2F%3E%3C%2Fsvg%3E") !important;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cg%20stroke%3D'%23171717'%20stroke-width%3D'2.1'%20stroke-linecap%3D'round'%3E%3Cpath%20d%3D'M12%201.5v4M12%2018.5v4M1.5%2012h4M18.5%2012h4M4.6%204.6l2.9%202.9m9%209%202.9%202.9m0-14.8-2.9%202.9m-9%209-2.9%202.9'%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'7.1'%20fill%3D'%23171717'%2F%3E%3Cpath%20d%3D'M8%209.1a4.7%204.7%200%200%201%205.8-3.2%204.7%204.7%200%200%200-3.1%202.3c-.5.8-1.5%201.2-2.7.9z'%20fill%3D'%23fff'%20opacity%3D'.95'%2F%3E%3Ccircle%20cx%3D'9.1'%20cy%3D'9.3'%20r%3D'1.05'%20fill%3D'%23fff'%2F%3E%3C%2Fsvg%3E") !important;
   background-position:center !important;
-  background-size:72% !important;
+  background-size:82% !important;
   background-repeat:no-repeat !important;
 }
 #board .cell.boom,.replay-board .cell.boom{
@@ -1010,7 +1010,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.70 · Update log</button></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.71 · Update log</button></footer>
   </div>
 </div>
 
@@ -1035,6 +1035,15 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "Update history";
   $("modal-body").innerHTML = `
+    <div class="sunk" style="padding:10px;margin-bottom:8px">
+      <strong>BVForge v2.1.71</strong>
+      <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Redesigned mine icons with clean, centered shading and evenly spaced fuses.</li>
+        <li>Fixed the mine artwork's malformed SVG color encoding.</li>
+        <li>Kept the same mine design in live boards and replays.</li>
+      </ul>
+    </div>
     <div class="sunk" style="padding:10px;margin-bottom:8px">
       <strong>BVForge v2.1.70</strong>
       <small style="display:block;margin-top:3px">Latest update</small>
