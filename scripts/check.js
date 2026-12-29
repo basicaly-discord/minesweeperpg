@@ -81,7 +81,7 @@ check("buttons do not scale on press", !html.includes("scale(.97)"));
 check("buttons do not shift on press", !html.includes("translateY(1px)"));
 process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
 
-check("live board number glyphs stay color-tintable", html.includes("pixel-board bs-classic") && html.includes("#board.nf-courier .cell.open.n1::after") && !html.includes("color:transparent!important;font-size:0!important;"));
+check("live board number glyphs stay color-tintable", html.includes("pixel-board bs-classic") && html.includes("#board.nf-courier .cell.open.n1::after") && html.includes("background:currentColor;") && !html.includes("color:transparent!important;font-size:0!important;") && !html.includes("::after{display:none!important}"));
 check("number palettes still style actual board number elements", [".nc-classic .n1{color:",".nc-ocean .n1{color:",".nc-warm .n1{color:"].every(s => html.includes(s)));
 
 check("all four newly uploaded smiley tiles are embedded and mapped", ["normal","surprised","lost","won"].every(k => html.includes("--bv-smiley-"+k+":url(\"data:image/png;base64,") && html.includes("#smiley.face-"+k)));
