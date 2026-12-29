@@ -72,7 +72,8 @@ There is no built-in default administrator username. Configure `ADMIN_USERS` or 
 
 ## Project files
 
-- `index.html` — frontend, styles, gameplay controls, profile, settings, and replay views.
+- `index.html` — frontend, styles, gameplay controls, profile, settings, replay views, and embedded pixel-art sprite sheets.
+- `assets/` — standalone copies of the uploaded PNG sprite sheets, also served by the server.
 - `server.js` — HTTP and WebSocket server, game logic, authentication, persistence, leaderboards, and replay storage.
 - `scripts/check.js` — syntax and key-feature preflight checks.
 
