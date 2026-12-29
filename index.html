@@ -1010,7 +1010,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.67 · Update log</button></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.68 · Update log</button></footer>
   </div>
 </div>
 
@@ -1036,8 +1036,15 @@ $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "Update history";
   $("modal-body").innerHTML = `
     <div class="sunk" style="padding:10px;margin-bottom:8px">
-      <strong>BVForge v2.1.67</strong>
+      <strong>BVForge v2.1.68</strong>
       <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Replay cursor now travels to the next square before the click registers visually.</li>
+        <li>The cursor presses down as it arrives, then releases.</li>
+      </ul>
+    </div>
+    <div class="sunk" style="padding:10px;margin-bottom:8px">
+      <strong>BVForge v2.1.67</strong>
       <ul style="margin:8px 0 0;padding-left:20px">
         <li>Replay cursor glides between recorded clicks.</li>
         <li>Cursor travel time follows the time between moves.</li>
@@ -1719,7 +1726,7 @@ function openReplay(r) {
   const st=states[frame];if(!st)return;
   board.innerHTML=Array.from({length:r.w*r.h},(_,i)=>{
    const o=st.opened.has(i),fl=st.flags.has(i),bo=st.boom.has(i),n=r.nums?.[i]||0;
-   const cls=["cell",o?"open":"",fl?"flag":"",bo?"boom":"",o&&n?"n"+n:"",i===st.pressed?"replay-pressed":""].filter(Boolean).join(" ");
+   const cls=["cell",o?"open":"",fl?"flag":"",bo?"boom":"",o&&n?"n"+n:""].filter(Boolean).join(" ");
    return `<div class="${cls}" data-i="${i}" style="${o&&n?`--pixel-mask:${pixelMask(n,me?.numFont||"courier").mask}`:""}">${o&&n?String(n):bo?"✹":""}</div>`;
   }).join("");
   body.querySelector("#replay-progress").textContent=`Move ${frame+1}/${frames.length} · ${(st.at/1000).toFixed(2)}s · ${st.action==="flag"?"Flag":st.action==="chord"?"Chord":"Reveal"}`;
@@ -1736,8 +1743,18 @@ function openReplay(r) {
     cursorEl.style.left=previous.x+"px";cursorEl.style.top=previous.y+"px";
     const delta=Math.max(0,st.at-previous.at);
     const duration=delta/(playing?speed:1);
-    if(duration>0)cursorEl.animate([{left:previous.x+"px",top:previous.y+"px"},{left:x+"px",top:y+"px"}],{duration,easing:"linear",fill:"forwards"});
-    else {cursorEl.style.left=x+"px";cursorEl.style.top=y+"px";}
+    if(duration>0){
+     const travel=cursorEl.animate([
+      {left:previous.x+"px",top:previous.y+"px",transform:"scale(1)"},
+      {left:x+"px",top:y+"px",transform:"scale(1)",offset:.88},
+      {left:x+"px",top:y+"px",transform:"scale(.82)",offset:.94},
+      {left:x+"px",top:y+"px",transform:"scale(1)"}
+     ],{duration,easing:"linear",fill:"forwards"});
+     if(cell)travel.finished.then(()=>{if(cursorFrame===frame)cell.classList.add("replay-pressed");}).catch(()=>{});
+    }else{
+     cursorEl.style.left=x+"px";cursorEl.style.top=y+"px";
+     if(cell)cell.classList.add("replay-pressed");
+    }
    }else{cursorEl.style.left=x+"px";cursorEl.style.top=y+"px";}
    cursorEl.dataset.action=st.action||"reveal";
    cursorLast={x,y,at:st.at};cursorFrame=frame;
