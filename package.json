@@ -1,6 +1,6 @@
 {
   "name": "bvforge",
-  "version": "2.1.59",
+  "version": "2.1.60",
   "private": true,
   "description": "BVForge Minesweeper community server",
   "main": "server.js",

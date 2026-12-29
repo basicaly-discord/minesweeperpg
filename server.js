@@ -18,6 +18,8 @@ const ADMIN_USERS = new Set(
 );
 const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
+const TRUST_PROXY = process.env.TRUST_PROXY === "true";
+const MAX_CONNECTIONS_PER_IP = 8;
 
 /* ---------------- storage ---------------- */
 const db = { users: {}, clubs: {}, modLog: [], games: {}, nextGameId: 1, nextPublicUserId: 1 };
@@ -423,8 +425,8 @@ function pay(u, cost) {
 
 function newUser(name, pass) {
   const salt = crypto.randomBytes(16).toString("hex");
-  const isFirst = Object.keys(db.users).length === 0;
-  const isAdmin = isFirst || ADMIN_USERS.has(name.toLowerCase());
+  // Never grant administrator privileges based on registration order.
+  const isAdmin = ADMIN_USERS.has(name.toLowerCase());
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
@@ -634,6 +636,7 @@ const pairCount = new Map();
 let chatSeq = 1;
 const chatLog = { global: [] };
 const dmLog = new Map();
+const dmLastSent = new Map();
 let duelsLocked = false;
 
 const send = (uid, msg) => {
@@ -901,10 +904,13 @@ function endRun(u, run, abandoned = false) {
     publishReplay(u, replay);
   }
   runs.delete(u.id);
-  // Restarting is an abandonment, not a way to bank chest/floor gold and reroll.
-  if (abandoned && run.loot > 0) {
-    u.gold = Math.max(0, u.gold - run.loot);
-    run.loot = 0;
+  // An abandoned run must not retain any rewards or progression earned inside it.
+  if (abandoned && run.accountSnapshot) {
+    for (const key of Object.keys(u)) delete u[key];
+    Object.assign(u, structuredClone(run.accountSnapshot));
+    touch(u);
+    toast(u.id, "Run abandoned. All rewards and progression from this run were rolled back.");
+    return;
   }
   if (!run.assisted) {
     u.deepest = Math.max(u.deepest, run.floor - 1);
@@ -1350,7 +1356,7 @@ const handlers = {
       const difficulty = ["easy", "normal", "hard", "nightmare"].includes(msg.difficulty) ? msg.difficulty : (u.dungeonDifficulty || "normal");
       u.dungeonDifficulty = difficulty;
       const ds = dungeonStat(u, difficulty), officialSnapshot = snapshotDungeonLeaderboard(u, difficulty); ds.runs++;
-      run = { gameId: await reserveGameId(), floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, clubPointsCounted: {}, cellsOpened: 0 };
+      run = { gameId: await reserveGameId(), floor: 1, difficulty, hearts: DUNGEON_DIFFICULTIES[difficulty].hearts + Math.ceil(u.gear.helmet / 2), relics: [], choices: [], doors: [], shop: false, loot: 0, assisted: false, officialSnapshot, accountSnapshot: structuredClone(u), clubPointsCounted: {}, cellsOpened: 0 };
       runs.set(u.id, run); enterRoom(u, run, "cavern"); sendMe(u);
     }
     games.set(u.id, run.game); sendGame(u.id);
@@ -1454,9 +1460,12 @@ const handlers = {
   },
   dm(u, msg) {
     if (u.mutedUntil && u.mutedUntil > Date.now()) return toast(u.id, "You are muted.");
+    const now = Date.now(), lastDM = dmLastSent.get(u.id) || 0;
+    if (now - lastDM < 750) return toast(u.id, "Please wait before sending another direct message.");
     const target = db.users[msg.toId]; if (!target) return toast(u.id, "Player not found.");
     if (target.allowDMs === false || (target.blockedUsers || []).includes(u.id) || (u.blockedUsers || []).includes(target.id)) return toast(u.id, "You cannot message this player.");
     const text = clean(msg.text, 240); if (!text) return;
+    dmLastSent.set(u.id, now);
     const key = [u.id, target.id].sort().join(":");
     const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
     const arr = dmLog.get(key) || [];
@@ -1556,12 +1565,12 @@ function limited(ip) {
 }
 
 function authenticate(ws, msg, ip) {
+  if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
   let u, token = String(msg.token || "");
   if (msg.t === "resume") {
     const [id, secret] = token.split("."); u = Object.hasOwn(db.users, id) ? db.users[id] : null;
     if (!u || !secret || u.tokenHash !== sha(secret)) return ws.send(JSON.stringify({ t: "logout" }));
   } else {
-    if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
     const name = clean(msg.name, 16), pass = String(msg.pass || "").slice(0, 100);
     const fail = (text) => ws.send(JSON.stringify({ t: "toast", text }));
     u = Object.values(db.users).find((x) => x.name.toLowerCase() === name.toLowerCase());
@@ -1626,7 +1635,11 @@ wss.on("connection", (ws, req) => {
     try { originHost = new URL(origin).host; } catch {}
     if (!host || originHost !== host) { ws.close(1008, "Origin not allowed"); return; }
   }
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").pop().trim();
+  const forwarded = TRUST_PROXY ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() : "";
+  const ip = forwarded || req.socket.remoteAddress || "unknown";
+  const sameIpConnections = [...wss.clients].filter((client) => client.clientIp === ip).length;
+  if (sameIpConnections >= MAX_CONNECTIONS_PER_IP) { ws.close(1008, "Too many connections from this network"); return; }
+  ws.clientIp = ip;
   let tokens = 160, last = Date.now(), badMessages = 0;
   ws.alive = true; ws.on("pong", () => (ws.alive = true)); ws.on("error", () => {});
   ws.on("message", (raw) => {
