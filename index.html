@@ -855,6 +855,13 @@ td{overflow-wrap:anywhere}
 .pick-btn{min-width:0;overflow-wrap:anywhere}
 .pfp{flex:0 0 auto}
 .pfp img{image-rendering:auto}
+.dungeon-summary{border:1px solid #888;background:#e6e2da;padding:7px 9px;margin-bottom:8px;color:#111}
+.dungeon-summary-top,.dungeon-summary-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.dungeon-progress{height:7px;background:#b8b4ac;border:1px solid #777;margin:6px 0}
+.dungeon-progress i{display:block;height:100%;background:#0a246a}
+.dungeon-options{margin:6px 0 0;gap:6px}
+.dungeon-choice{text-align:left;display:flex;align-items:center;gap:8px;min-width:190px;flex:1}
+.dungeon-choice span{min-width:0}
 .flag-svg{object-fit:cover}
 .stat-grid>*{min-width:0}
 .cards{align-items:stretch}
@@ -1766,12 +1773,18 @@ function drawDungeon(run) {
   const box = $("relics"); box.hidden = !run;
   if (!run) return;
   const title = (icon, text) => `<b class="amt">${ICONS[icon]}${text}</b>`;
-  const option = (attr, id, icon, name, text) => `<button ${attr}="${id}" style="text-align:left">${ICONS[icon]}<span><b>${esc(name)}</b>${text ? `<br><small>${text}</small>` : ""}</span></button>`;
-  if (game.status === "lost") box.innerHTML = `${title("heart", "Your run is over.")} ${esc(({easy:"Easy",normal:"Normal",hard:"Hard",nightmare:"Nightmare"})[run.difficulty] || "Normal")} difficulty · reached floor ${run.floor}. Tap the face to try again.`;
-  else if (run.choices.length) box.innerHTML = `${title("gems", "Floor cleared! Step 1: pick a relic")}<div class="row" style="margin:6px 0 0">${run.choices.map((c) => { const [name, ...text] = c.text.split(": "); return option("data-relic", c.id, RELIC_ICONS[c.id] || "gems", name, decorateText(esc(text.join(": ")))); }).join("")}</div>`;
-  else if (run.doors.length) box.innerHTML = `${title("door", `Step 2: choose the door to floor ${run.floor}`)}<div class="row" style="margin:6px 0 0">${run.doors.map((d) => option("data-door", d.id, ROOM_ICONS[d.id], d.name, esc(d.text))).join("")}</div>`;
-  else if (run.shop) box.innerHTML = `${title("cart", "Merchant")} You have ${amount("gold", me.gold)}<div class="row" style="margin:6px 0 0">${run.shop.map((w) => option("data-ware", w.id, w.id === "heart" ? "heart" : w.id === "radar" ? "radar" : "shield", w.name, amount("gold", w.price))).join("")}<button data-ware="leave" class="btn-go">${ICONS.door}Continue</button></div>`;
-  else box.innerHTML = `${title(ROOM_ICONS[run.room.id], `Floor ${run.floor}: ${esc(run.room.name)}`)} <span class="badge-pill">${esc(({easy:"EASY",normal:"NORMAL",hard:"HARD",nightmare:"NIGHTMARE"})[run.difficulty] || "NORMAL")}</span> <small>${esc(run.room.text)}</small>${run.goal ? `<br>${title("check", "Bonus goal:")} ${esc(run.goal.text)}` : ""}<br><small>Hidden loot: <span class="key l-chest"></span> gold <span class="key l-potion"></span> heart <span class="key l-gem"></span> gem <span class="key l-scroll"></span> radar</small>`;
+  const option = (attr, id, icon, name, text) => `<button class="dungeon-choice" ${attr}="${id}">${ICONS[icon]}<span><b>${esc(name)}</b>${text ? `<br><small>${text}</small>` : ""}</span></button>`;
+  const difficulty = esc(({easy:"Easy",normal:"Normal",hard:"Hard",nightmare:"Nightmare"})[run.difficulty] || "Normal");
+  const bossProgress = run.nextBoss === "Boss floor"
+    ? "Boss floor"
+    : `Boss in ${run.nextBoss} floor${run.nextBoss === 1 ? "" : "s"}`;
+  const progress = run.nextBoss === "Boss floor" ? 100 : Math.round(((5 - run.nextBoss) / 5) * 100);
+  const summary = `<div class="dungeon-summary"><div class="dungeon-summary-top"><b>${difficulty} · Floor ${run.floor}</b><span>${title("heart", `${Math.max(0, run.hearts)} hearts`)}</span></div><div class="dungeon-progress"><i style="width:${progress}%"></i></div><div class="dungeon-summary-bottom"><small>${bossProgress}</small><small>${run.lootFound || 0}/${run.lootTotal || 0} loot found · ${amount("gold", run.loot)} earned</small></div></div>`;
+  if (game.status === "lost") box.innerHTML = summary + `${title("heart", "Your run is over.")} You reached floor ${run.floor}. Tap the face to start another run.`;
+  else if (run.choices.length) box.innerHTML = summary + `${title("gems", "Floor cleared — choose one relic")}<div class="row dungeon-options">${run.choices.map((c) => { const [name, ...text] = c.text.split(": "); return option("data-relic", c.id, RELIC_ICONS[c.id] || "gems", name, decorateText(esc(text.join(": ")))); }).join("")}</div>`;
+  else if (run.doors.length) box.innerHTML = summary + `${title("door", `Choose a route for floor ${run.floor}`)}<div class="row dungeon-options">${run.doors.map((d) => option("data-door", d.id, ROOM_ICONS[d.id], d.name, esc(d.text))).join("")}</div>`;
+  else if (run.shop) box.innerHTML = summary + `${title("cart", "Merchant")} You have ${amount("gold", me.gold)}<div class="row dungeon-options">${run.shop.map((w) => option("data-ware", w.id, w.id === "heart" ? "heart" : w.id === "radar" ? "radar" : "shield", w.name, amount("gold", w.price))).join("")}<button data-ware="leave" class="btn-go">${ICONS.door}Continue</button></div>`;
+  else box.innerHTML = summary + `${title(ROOM_ICONS[run.room.id], `Floor ${run.floor}: ${esc(run.room.name)}`)} <small>${esc(run.room.text)}</small>${run.goal ? `<br>${title("check", "Bonus goal:")} ${esc(run.goal.text)}` : ""}<br><small>Hidden loot: <span class="key l-chest"></span> gold <span class="key l-potion"></span> heart <span class="key l-gem"></span> gem <span class="key l-scroll"></span> radar</small>`;
 }
 function drawDuel() {
   const r = duel.result; $("duel").hidden = false;

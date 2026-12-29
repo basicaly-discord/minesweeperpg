@@ -716,6 +716,8 @@ function view(g, run, partial = false) {
     run: run && {
       floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot, difficulty: run.difficulty,
       room: { id: run.room, ...ROOMS[run.room] }, goal: run.goal,
+      lootFound: g.got?.size || 0, lootTotal: g.loot?.size || 0,
+      nextBoss: run.floor % 5 === 0 ? "Boss floor" : 5 - (run.floor % 5),
       doors: run.doors.map((id) => ({ id, ...ROOMS[id] })),
       shop: run.shop ? Object.entries(WARES).map(([id, w]) => ({ id, ...w })) : null,
     },
@@ -1565,8 +1567,9 @@ function authenticate(ws, msg, ip) {
       if (!IP_HASH_SECRET) return fail("Registration is temporarily unavailable. Please try again later.");
       if (!ip || ip === "unknown") return fail("Could not verify your network. Please try again.");
       const ipFingerprint = crypto.createHmac("sha256", IP_HASH_SECRET).update(ip).digest("hex");
-      if (Object.values(db.users).some((account) => account.ipFingerprint === ipFingerprint))
-        return fail("Only one account can be registered from this network.");
+      const accountsFromNetwork = Object.values(db.users).filter((account) => account.ipFingerprint === ipFingerprint).length;
+      if (accountsFromNetwork >= 2)
+        return fail("This network has reached its limit of 2 accounts.");
       u = newUser(name, pass);
       u.ipFingerprint = ipFingerprint;
       db.users[u.id] = u;
