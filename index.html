@@ -1008,7 +1008,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span class="app-version">BVForge v2.1.62</span></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span class="app-version">BVForge v2.1.63</span></footer>
   </div>
 </div>
 
@@ -1809,21 +1809,45 @@ function flag(i) {
   const on = cell.classList.toggle("flag"); game.flags = on ? game.flags.concat(i) : game.flags.filter((x) => x !== i);
   counter(); beep(on ? 300 : 220, 35); send("flag", { i });
 }
-let hover = -1, hold = null, held = false, lastTouch = 0;
-const idx = (e) => (e.target.dataset.i === undefined ? -1 : Number(e.target.dataset.i));
+let hover = -1, hold = null, held = false, lastTouch = 0, touchClickBlocked = false;
+const idx = (e) => { const cell = e.target instanceof Element ? e.target.closest("[data-i]") : null; return cell && $("board").contains(cell) ? Number(cell.dataset.i) : -1; };
 $("board").addEventListener("contextmenu", (e) => e.preventDefault());
 $("board").addEventListener("pointerover", (e) => (hover = idx(e)));
 $("board").addEventListener("pointerleave", () => (hover = -1));
 $("board").addEventListener("pointerdown", (e) => {
   const i = idx(e); if (i < 0) return;
-  if (e.pointerType === "touch") { lastTouch = Date.now(); held = false; hold = setTimeout(() => { held = true; if (!e.target.classList.contains("open")) { flag(i); navigator.vibrate?.(30); } }, 300); }
-  else if (e.button === 2) act(i, "right");
-  else if (e.button === 0) { $("smiley").innerHTML = ICONS.oh; if (binds.fast === "on") act(i, "left"); else if (!e.target.classList.contains("open")) e.target.classList.add("down"); }
+  const cell = $("board").children[i];
+  // Keep receiving the matching release even if the pointer slips outside the square.
+  try { cell.setPointerCapture(e.pointerId); } catch {}
+  if (e.pointerType === "touch") {
+    lastTouch = Date.now(); held = false; touchClickBlocked = false;
+    clearTimeout(hold);
+    hold = setTimeout(() => { held = true; touchClickBlocked = true; if (!cell.classList.contains("open")) { flag(i); navigator.vibrate?.(30); } }, 300);
+  } else if (e.button === 2) act(i, "right");
+  else if (e.button === 0) {
+    $("smiley").innerHTML = ICONS.oh;
+    if (binds.fast === "on") act(i, "left");
+    else if (!cell.classList.contains("open")) cell.classList.add("down");
+  }
 });
-$("board").addEventListener("pointerup", (e) => { clearTimeout(hold); const i = idx(e); if (i >= 0 && e.button === 0 && e.pointerType !== "touch" && binds.fast !== "on") act(i, "left"); });
-$("board").addEventListener("pointercancel", () => clearTimeout(hold));
-$("board").addEventListener("click", (e) => { const i = idx(e); if (i >= 0 && Date.now() - lastTouch < 1000 && !held) act(i, "left"); });
-document.addEventListener("pointerup", () => { document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down")); if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile; });
+$("board").addEventListener("pointerup", (e) => {
+  clearTimeout(hold);
+  const i = idx(e);
+  if (i >= 0 && e.button === 0 && e.pointerType !== "touch" && binds.fast !== "on") act(i, "left");
+});
+$("board").addEventListener("pointercancel", () => { clearTimeout(hold); held = false; document.querySelectorAll(".cell.down").forEach(c => c.classList.remove("down")); });
+$("board").addEventListener("click", (e) => {
+  const i = idx(e);
+  if (i >= 0 && Date.now() - lastTouch < 1000) {
+    if (!held && !touchClickBlocked) act(i, "left");
+    touchClickBlocked = false;
+  }
+});
+document.addEventListener("pointerup", () => {
+  clearTimeout(hold);
+  document.querySelectorAll(".cell.down").forEach((c) => c.classList.remove("down"));
+  if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile;
+});
 $("board").addEventListener("focusin",e=>{const i=idx(e);if(i>=0){keyboardCell=i;for(let n=0;n<$("board").children.length;n++)$("board").children[n].tabIndex=n===i?0:-1;}});
 $("board").addEventListener("keydown",e=>{
 if(!game||!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Enter"," ","f","F","c","C"].includes(e.key))return;
