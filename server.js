@@ -182,6 +182,9 @@ const NUM_COLORS = {
   ocean:      { name: "Cobalt & Teal", desc: "Cool blues, teals, and slate" },
   mono:       { name: "Monochrome", desc: "Ink-only minimalist hierarchy" },
   warm:       { name: "Amber & Rust", desc: "Warm terracotta and charcoal" },
+  windows98:  { name: "Windows 98", desc: "Original Minesweeper number colors" },
+  xpclassic:  { name: "XP Classic", desc: "Classic Minesweeper colors with heavier digits" },
+  classicbold:{ name: "Classic Bold", desc: "Traditional number colors with bold digits" },
 };
 const TEXT_FONTS = {
   default:    { name: "Standard", desc: "Default UI font" },
@@ -365,7 +368,7 @@ function unlockedCosmetics(u) {
   const out = {
     boardStyle: new Set(["classic"]),
     numFont: new Set(["courier"]),
-    numColor: new Set(["classic"]),
+    numColor: new Set(["classic", "windows98", "xpclassic", "classicbold"]),
     textFont: new Set(["default"]),
   };
   for (const a of ACH) {
