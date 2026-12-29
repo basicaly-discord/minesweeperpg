@@ -637,29 +637,54 @@ button{min-height:28px}
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,#winpop,#win-dim,footer{display:none!important}body{background:#fff;padding:0}.win{border:0;max-width:none}}
  .run-tutorial{margin-top:8px;max-width:100%;line-height:1.5}.run-tutorial p{margin:6px 0}
 
-/* 3x5 bitmap glyphs: pixel-shaped Minesweeper numbers, generated inline with CSS masks. */
-#board .cell.open.n1,#board .cell.open.n2,#board .cell.open.n3,
-#board .cell.open.n4,#board .cell.open.n5,#board .cell.open.n6,
-#board .cell.open.n7,#board .cell.open.n8,
-.replay-board .cell.open.n1,.replay-board .cell.open.n2,
-.replay-board .cell.open.n3,.replay-board .cell.open.n4,
-.replay-board .cell.open.n5,.replay-board .cell.open.n6,
-.replay-board .cell.open.n7,.replay-board .cell.open.n8{
+/* Bitmap numerals: these selectors apply only to the pixel-number families. */
+#board.nf-courier .cell.open.n1,#board.nf-courier .cell.open.n2,#board.nf-courier .cell.open.n3,
+#board.nf-courier .cell.open.n4,#board.nf-courier .cell.open.n5,#board.nf-courier .cell.open.n6,
+#board.nf-courier .cell.open.n7,#board.nf-courier .cell.open.n8,
+#board.nf-pixelwide .cell.open.n1,#board.nf-pixelwide .cell.open.n2,#board.nf-pixelwide .cell.open.n3,
+#board.nf-pixelwide .cell.open.n4,#board.nf-pixelwide .cell.open.n5,#board.nf-pixelwide .cell.open.n6,
+#board.nf-pixelwide .cell.open.n7,#board.nf-pixelwide .cell.open.n8,
+#board.nf-pixelbold .cell.open.n1,#board.nf-pixelbold .cell.open.n2,#board.nf-pixelbold .cell.open.n3,
+#board.nf-pixelbold .cell.open.n4,#board.nf-pixelbold .cell.open.n5,#board.nf-pixelbold .cell.open.n6,
+#board.nf-pixelbold .cell.open.n7,#board.nf-pixelbold .cell.open.n8,
+#board.nf-pixelthin .cell.open.n1,#board.nf-pixelthin .cell.open.n2,#board.nf-pixelthin .cell.open.n3,
+#board.nf-pixelthin .cell.open.n4,#board.nf-pixelthin .cell.open.n5,#board.nf-pixelthin .cell.open.n6,
+#board.nf-pixelthin .cell.open.n7,#board.nf-pixelthin .cell.open.n8,
+#board.nf-pixelxl .cell.open.n1,#board.nf-pixelxl .cell.open.n2,#board.nf-pixelxl .cell.open.n3,
+#board.nf-pixelxl .cell.open.n4,#board.nf-pixelxl .cell.open.n5,#board.nf-pixelxl .cell.open.n6,
+#board.nf-pixelxl .cell.open.n7,#board.nf-pixelxl .cell.open.n8,
+.replay-board.nf-courier .cell.open.n1,.replay-board.nf-courier .cell.open.n2,.replay-board.nf-courier .cell.open.n3,
+.replay-board.nf-courier .cell.open.n4,.replay-board.nf-courier .cell.open.n5,.replay-board.nf-courier .cell.open.n6,
+.replay-board.nf-courier .cell.open.n7,.replay-board.nf-courier .cell.open.n8,
+.replay-board.nf-pixelwide .cell.open.n1,.replay-board.nf-pixelwide .cell.open.n2,.replay-board.nf-pixelwide .cell.open.n3,
+.replay-board.nf-pixelwide .cell.open.n4,.replay-board.nf-pixelwide .cell.open.n5,.replay-board.nf-pixelwide .cell.open.n6,
+.replay-board.nf-pixelwide .cell.open.n7,.replay-board.nf-pixelwide .cell.open.n8,
+.replay-board.nf-pixelbold .cell.open.n1,.replay-board.nf-pixelbold .cell.open.n2,.replay-board.nf-pixelbold .cell.open.n3,
+.replay-board.nf-pixelbold .cell.open.n4,.replay-board.nf-pixelbold .cell.open.n5,.replay-board.nf-pixelbold .cell.open.n6,
+.replay-board.nf-pixelbold .cell.open.n7,.replay-board.nf-pixelbold .cell.open.n8,
+.replay-board.nf-pixelthin .cell.open.n1,.replay-board.nf-pixelthin .cell.open.n2,.replay-board.nf-pixelthin .cell.open.n3,
+.replay-board.nf-pixelthin .cell.open.n4,.replay-board.nf-pixelthin .cell.open.n5,.replay-board.nf-pixelthin .cell.open.n6,
+.replay-board.nf-pixelthin .cell.open.n7,.replay-board.nf-pixelthin .cell.open.n8,
+.replay-board.nf-pixelxl .cell.open.n1,.replay-board.nf-pixelxl .cell.open.n2,.replay-board.nf-pixelxl .cell.open.n3,
+.replay-board.nf-pixelxl .cell.open.n4,.replay-board.nf-pixelxl .cell.open.n5,.replay-board.nf-pixelxl .cell.open.n6,
+.replay-board.nf-pixelxl .cell.open.n7,.replay-board.nf-pixelxl .cell.open.n8{
   -webkit-text-fill-color:transparent!important;font-size:0!important;position:relative;
 }
-#board .cell.open.n1::after,#board .cell.open.n2::after,#board .cell.open.n3::after,
-#board .cell.open.n4::after,#board .cell.open.n5::after,#board .cell.open.n6::after,
-#board .cell.open.n7::after,#board .cell.open.n8::after,
-.replay-board .cell.open.n1::after,.replay-board .cell.open.n2::after,
-.replay-board .cell.open.n3::after,.replay-board .cell.open.n4::after,
-.replay-board .cell.open.n5::after,.replay-board .cell.open.n6::after,
-.replay-board .cell.open.n7::after,.replay-board .cell.open.n8::after{
-  content:"";position:absolute;width:calc(var(--cell)*.52);height:calc(var(--cell)*.72);left:50%;top:50%;
-  transform:translate(-50%,-50%);background:currentColor;
-  -webkit-mask:var(--pixel-mask) center/100% 100% no-repeat;
-  mask:var(--pixel-mask) center/100% 100% no-repeat;
+#board.nf-courier .cell.open.n1::after,#board.nf-courier .cell.open.n2::after,#board.nf-courier .cell.open.n3::after,
+#board.nf-courier .cell.open.n4::after,#board.nf-courier .cell.open.n5::after,#board.nf-courier .cell.open.n6::after,
+#board.nf-courier .cell.open.n7::after,#board.nf-courier .cell.open.n8::after,
+#board.nf-pixelwide .cell.open::after,#board.nf-pixelbold .cell.open::after,#board.nf-pixelthin .cell.open::after,#board.nf-pixelxl .cell.open::after,
+.replay-board.nf-courier .cell.open::after,.replay-board.nf-pixelwide .cell.open::after,
+.replay-board.nf-pixelbold .cell.open::after,.replay-board.nf-pixelthin .cell.open::after,.replay-board.nf-pixelxl .cell.open::after{
+  content:"";position:absolute;width:var(--digit-w,calc(var(--cell)*.52));height:var(--digit-h,calc(var(--cell)*.72));
+  left:50%;top:50%;transform:translate(-50%,-50%);background:currentColor;
+  -webkit-mask:var(--pixel-mask) center/100% 100% no-repeat;mask:var(--pixel-mask) center/100% 100% no-repeat;
   image-rendering:pixelated;
 }
+#board.nf-pixelwide,.replay-board.nf-pixelwide{--digit-w:calc(var(--cell)*.66);--digit-h:calc(var(--cell)*.78)}
+#board.nf-pixelbold,.replay-board.nf-pixelbold{--digit-w:calc(var(--cell)*.58);--digit-h:calc(var(--cell)*.76)}
+#board.nf-pixelthin,.replay-board.nf-pixelthin{--digit-w:calc(var(--cell)*.34);--digit-h:calc(var(--cell)*.76)}
+#board.nf-pixelxl,.replay-board.nf-pixelxl{--digit-w:calc(var(--cell)*.68);--digit-h:calc(var(--cell)*.82)}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -750,7 +775,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.45</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.46</span></footer>
   </div>
 </div>
 
@@ -1365,7 +1390,8 @@ $("mode-start").addEventListener("click", () => { const selected = $("mode").val
 $("mode").addEventListener("change", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) lastMode = selected; });
 $("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };
 $("welcome-modes").onclick = () => { setIntroDone(); drawModes(); };
-/* Hand-drawn 5x7 bitmap numerals, matching the chunky Windows Minesweeper glyph style. */
+/* Hand-authored 5×7 base glyphs; alternate families are rasterized from these
+   at different pixel densities so every option stays genuinely pixel-shaped. */
 const PIXEL_DIGITS={
   1:["00100","01100","00100","00100","00100","00100","01110"],
   2:["01110","10001","00001","00010","00100","01000","11111"],
@@ -1376,15 +1402,35 @@ const PIXEL_DIGITS={
   7:["11111","00001","00010","00100","00100","00100","00100"],
   8:["01110","10001","10001","01110","10001","10001","01110"]
 };
-function pixelMask(n){
-  const rows=PIXEL_DIGITS[n];if(!rows)return "";
-  const rects=[];
-  rows.forEach((row,y)=>[...row].forEach((bit,x)=>{
-    if(bit==="1")rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
-  }));
-  return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 7' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E")`;
+function pixelRows(n,style){
+  const base=PIXEL_DIGITS[n];if(!base)return null;
+  if(style==="pixelthin")return base.map(row=>{const bits=[...row];return bits.slice(1,4).join("");});
+  if(style==="pixelwide"||style==="pixelxl"){
+    const rows=base.map(row=>[...row].flatMap(bit=>[bit,bit]).join(""));
+    return rows.flatMap(row=>[row,row]);
+  }
+  if(style==="pixelbold"){
+    return base.map((row,y)=>[...row].map((bit,x)=>{
+      if(bit==="1")return "1";
+      return (base[y][x-1]==="1"||base[y][x+1]==="1"||(base[y-1]||"")[x]==="1"||(base[y+1]||"")[x]==="1")?"1":"0";
+    }).join(""));
+  }
+  return base;
 }
-function paintNumber([i, n]) { const c = $("board").children[i]; c.className = `cell open n${n}`; c.textContent = n || ""; if(n)c.style.setProperty("--pixel-mask",pixelMask(n)); else c.style.removeProperty("--pixel-mask"); }
+function pixelMask(n,style="courier"){
+  const rows=pixelRows(n,style);if(!rows)return "";
+  const width=rows[0].length,height=rows.length,rects=[];
+  rows.forEach((row,y)=>[...row].forEach((bit,x)=>{if(bit==="1")rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);}));
+  return {mask:`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E")`,width,height};
+}
+function setPixelMask(cell,n,style){
+  if(!n){cell.style.removeProperty("--pixel-mask");return;}
+  const glyph=pixelMask(n,style);cell.style.setProperty("--pixel-mask",glyph.mask);
+}
+function paintNumber([i,n]){
+  const c=$("board").children[i];c.className=`cell open n${n}`;c.textContent=n||"";
+  setPixelMask(c,n,me?.numFont||"courier");
+}
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; $("mines").textContent = String(Math.max(-99, game.m - flags)).padStart(3, "0"); }
 const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
 let replayTimer = null;
@@ -1409,7 +1455,7 @@ function openReplay(r) {
   board.innerHTML=Array.from({length:r.w*r.h},(_,i)=>{
    const o=st.opened.has(i),fl=st.flags.has(i),bo=st.boom.has(i),n=r.nums?.[i]||0;
    const cls=["cell",o?"open":"",fl?"flag":"",bo?"boom":"",o&&n?"n"+n:"",i===st.pressed?"replay-pressed":""].filter(Boolean).join(" ");
-   return `<div class="${cls}" data-i="${i}">${o&&n?String(n):bo?"✹":""}</div>`;
+   return `<div class="${cls}" data-i="${i}" style="${o&&n?`--pixel-mask:${pixelMask(n,me?.numFont||"courier").mask}`:""}">${o&&n?String(n):bo?"✹":""}</div>`;
   }).join("");
   body.querySelector("#replay-progress").textContent=`Move ${frame+1}/${frames.length} · ${(st.at/1000).toFixed(2)}s · ${st.action==="flag"?"Flag":st.action==="chord"?"Chord":"Reveal"}`;
   body.querySelector("#replay-range").value=frame;

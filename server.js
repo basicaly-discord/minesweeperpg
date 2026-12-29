@@ -168,7 +168,11 @@ const BOARD_STYLES = {
   blueprint:  { name: "Blueprint", desc: "Architectural gridlines on open squares" },
 };
 const NUM_FONTS = {
-  courier:    { name: "Classic Mono", desc: "Courier New monospace" },
+  courier:    { name: "Pixel Classic", desc: "Original chunky 5×7 bitmap numerals" },
+  pixelwide:  { name: "Pixel Wide", desc: "Broader 7×9 pixel numerals with open spacing" },
+  pixelbold:  { name: "Pixel Heavy", desc: "Thick, high-density arcade-style pixels" },
+  pixelthin:  { name: "Pixel Compact", desc: "Narrow 3×7 bitmap numerals for tight boards" },
+  pixelxl:    { name: "Pixel XL", desc: "Large detailed 7×9 pixel numerals" },
   sans:       { name: "Clean Sans", desc: "Bold geometric sans-serif" },
   serif:      { name: "Classic Serif", desc: "Georgia / editorial serif" },
   condensed:  { name: "Condensed", desc: "Compact Impact/Arial Narrow digits" },
@@ -367,7 +371,7 @@ function checkTrophies(u) {
 function unlockedCosmetics(u) {
   const out = {
     boardStyle: new Set(["classic"]),
-    numFont: new Set(["courier"]),
+    numFont: new Set(["courier", "pixelwide", "pixelbold", "pixelthin", "pixelxl"]),
     numColor: new Set(["classic", "windows98", "xpclassic", "classicbold"]),
     textFont: new Set(["default"]),
   };
