@@ -37,7 +37,6 @@ check("keyboard controls exist", html.includes('e.key.toLowerCase()==="f"') && h
 check("board accessibility labels exist", html.includes('role","grid"') && html.includes("aria-activedescendant"));
 check("WebSocket reconnect backoff is bounded", html.includes("function scheduleReconnect") && html.includes("Math.min(15000"));
 check("mobile and focus styling exists", html.includes("@media(max-width:600px)") && html.includes(":focus-visible"));
-process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
 
 const publicProfile = html.slice(html.indexOf("function showPlayerWindow"), html.indexOf('addEventListener("popstate"'));
 const ownProfile = html.slice(html.indexOf('} else if (tab === "profile" && viewed)'), html.indexOf('} else if (tab === "quests")'));
@@ -52,3 +51,9 @@ for (const palette of ["classic", "contrast", "muted", "ocean", "warm", "windows
 }
 check("obsolete duplicate README is removed", !fs.existsSync("README.txt"));
 check("duplicate quality workflow is removed", !fs.existsSync(".github/workflows/quality.yml"));
+
+const officialNumberColors = ["#0000ff", "#008000", "#ff0000", "#000080", "#800000", "#008080", "#000000", "#808080"];
+check("Windows 98 palette matches classic Minesweeper colors 1–8", officialNumberColors.every((color, i) => html.includes(".nc-windows98 .n" + (i + 1) + "{color:" + color + "}")));
+check("default Classic palette matches classic Minesweeper colors 1–8", officialNumberColors.every((color, i) => html.includes(".nc-classic .n" + (i + 1) + "{color:" + color + "}")));
+check("mobile navigation uses a compact three-column menu", html.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
+process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
