@@ -1010,7 +1010,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.68 · Update log</button></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.69 · Update log</button></footer>
   </div>
 </div>
 
@@ -1035,6 +1035,17 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "Update history";
   $("modal-body").innerHTML = `
+    <div class="sunk" style="padding:10px;margin-bottom:8px">
+      <strong>BVForge v2.1.69</strong>
+      <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Prevented duplicate reveal requests while a square is waiting for the server.</li>
+        <li>Pending squares recover automatically if an update is delayed.</li>
+        <li>Disconnected actions now give clear feedback instead of failing silently.</li>
+        <li>Hardened saved controls and pointer-cancel handling.</li>
+        <li>Board auto-fit now supports smaller screens.</li>
+      </ul>
+    </div>
     <div class="sunk" style="padding:10px;margin-bottom:8px">
       <strong>BVForge v2.1.68</strong>
       <small style="display:block;margin-top:3px">Latest update</small>
@@ -1215,7 +1226,9 @@ profileTitle.addEventListener("pointerup",()=>{profileDrag=null;});
 
 $("banner-close").onclick = () => ($("banner").hidden = true);
 
-const binds = Object.assign({ left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" }, JSON.parse(store.get("ms_binds") || "{}"));
+const defaultBinds = { left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" };
+let savedBinds = {}; try { savedBinds = JSON.parse(store.get("ms_binds") || "{}"); } catch { store.set("ms_binds", "{}"); }
+const binds = Object.assign(defaultBinds, savedBinds && typeof savedBinds === "object" && !Array.isArray(savedBinds) ? savedBinds : {});
 let ws, me, data, game, duel, tab = "play", lastMode = "beginner", chatCh = store.get("ms_ch") || "global", boardType = "alltime:beginner", clubList = [], rows = [];
 let adminData = { users: [], modLog: [], duelsLocked: false, textFonts: [] }, adminFilter = "", onlineFilter = "";
 let dmTarget = null; const dmThreads = new Map();
@@ -1326,7 +1339,7 @@ function openTab(t) {
   drawPanel();
 }
 
-const send = (t, extra = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t, ...extra }));
+const send = (t, extra = {}) => { if (!ws || ws.readyState !== WebSocket.OPEN) return false; try { ws.send(JSON.stringify({ t, ...extra })); return true; } catch { return false; } };
 function requestPlayerProfile(id) {
   const target = String(id || "").trim();
   if(!location.pathname.startsWith("/users/")) profileReturnPath=location.pathname;
@@ -1852,20 +1865,27 @@ function drawDuel() {
 function tick() { const s = !game || game.status === "ready" ? 0 : running ? (Date.now() - started) / 1000 : game.elapsed / 1000; $("time").textContent = String(Math.min(999, Math.max(0, Math.floor(s)))).padStart(3, "0"); }
 setInterval(() => running && tick(), 150);
 
+function validCellIndex(i) { return Number.isInteger(i) && !!game && i >= 0 && i < game.w * game.h && !!$("board").children[i]; }
 function act(i, button) {
-  if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
+  if (!game || game.status === "won" || game.status === "lost" || Date.now() < started || !validCellIndex(i)) return;
   const cell = $("board").children[i];
-  if (cell.classList.contains("open")) { if (binds.chord === button && cell.textContent) send("chord", { i }); return; }
+  if (cell.classList.contains("wait")) return;
+  if (cell.classList.contains("open")) { if (binds.chord === button && cell.textContent) { if (!send("chord", { i })) toast("Connection lost. Reconnecting…"); } return; }
   let action = binds[button]; if (flagMode && button === "left") action = action === "flag" ? "reveal" : "flag";
   if (action === "flag") return flag(i); if (cell.classList.contains("flag")) return;
-  cell.classList.add("wait"); send("reveal", { i });
+  if (!send("reveal", { i })) return toast("Connection lost. Reconnecting…");
+  cell.classList.add("wait");
+  const pendingCell = cell;
+  setTimeout(() => { if (pendingCell.isConnected && pendingCell.classList.contains("wait")) pendingCell.classList.remove("wait"); }, 2200);
 }
 function flag(i) {
-  if (!game || game.status === "won" || game.status === "lost" || Date.now() < started) return;
-  const cell = $("board").children[i]; if (cell.classList.contains("open") || game.run?.choices?.length) return;
+  if (!game || game.status === "won" || game.status === "lost" || Date.now() < started || !validCellIndex(i)) return;
+  const cell = $("board").children[i]; if (cell.classList.contains("open") || cell.classList.contains("wait") || game.run?.choices?.length) return;
   if (game.run?.room?.noFlags) return toast("The Frost Witch froze your flags!");
-  const on = cell.classList.toggle("flag"); game.flags = on ? game.flags.concat(i) : game.flags.filter((x) => x !== i);
-  counter(); beep(on ? 300 : 220, 35); send("flag", { i });
+  const on = !cell.classList.contains("flag");
+  if (!send("flag", { i })) return toast("Connection lost. Reconnecting…");
+  cell.classList.toggle("flag", on); game.flags = on ? game.flags.concat(i) : game.flags.filter((x) => x !== i);
+  counter(); beep(on ? 300 : 220, 35);
 }
 let hover = -1, hold = null, held = false, lastTouch = 0, touchClickBlocked = false;
 const idx = (e) => { const cell = e.target instanceof Element ? e.target.closest("[data-i]") : null; return cell && $("board").contains(cell) ? Number(cell.dataset.i) : -1; };
@@ -1893,7 +1913,7 @@ $("board").addEventListener("pointerup", (e) => {
   const i = idx(e);
   if (i >= 0 && e.button === 0 && e.pointerType !== "touch" && binds.fast !== "on") act(i, "left");
 });
-$("board").addEventListener("pointercancel", () => { clearTimeout(hold); held = false; document.querySelectorAll(".cell.down").forEach(c => c.classList.remove("down")); });
+$("board").addEventListener("pointercancel", () => { clearTimeout(hold); held = false; touchClickBlocked = true; document.querySelectorAll(".cell.down").forEach(c => c.classList.remove("down")); if (game && game.status !== "won" && game.status !== "lost") $("smiley").innerHTML = ICONS.smile; });
 $("board").addEventListener("click", (e) => {
   const i = idx(e);
   if (i >= 0 && Date.now() - lastTouch < 1000) {
@@ -2030,7 +2050,7 @@ $("radar").onclick = () => {
 };
 $("flagmode").onclick = () => { flagMode = !flagMode; $("flagmode").classList.toggle("on", flagMode); };
 const autoFit = () => store.get("ms_fit") !== "0";
-function setCell(px) { document.documentElement.style.setProperty("--cell", px + "px"); $("zoom").value = px; }
+function setCell(px) { const size = Math.max(12, Math.min(48, Number(px) || 28)); document.documentElement.style.setProperty("--cell", size + "px"); if ($("zoom")) $("zoom").value = size; }
 // picks the biggest square size that shows the whole board
 function fitBoard() {
   $("fit").classList.toggle("on", autoFit());
@@ -2038,7 +2058,7 @@ function fitBoard() {
   const gaps = $("board").classList.contains("bs-rounded") ? [2, 8] : [0, 0];
   const wide = $("game").parentElement.clientWidth - 24 - gaps[1], tall = innerHeight - $("head").offsetHeight - 60 - gaps[1];
   const px = Math.floor(Math.min((wide - gaps[0] * (game.w - 1)) / game.w, (tall - gaps[0] * (game.h - 1)) / game.h));
-  setCell(Math.max(16, Math.min(48, px)));
+  setCell(Math.max(12, Math.min(48, px)));
 }
 addEventListener("resize", fitBoard);
 $("zoom").oninput = () => { store.set("ms_fit", "0"); store.set("ms_zoom", $("zoom").value); setCell($("zoom").value); $("fit").classList.remove("on"); };
