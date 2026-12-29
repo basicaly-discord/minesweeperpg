@@ -905,7 +905,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.49</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.50</span></footer>
   </div>
 </div>
 
@@ -1559,7 +1559,9 @@ function pixelMask(n,style="courier"){
   const rows=pixelRows(n,style);if(!rows)return "";
   const width=rows[0].length,height=rows.length,rects=[];
   rows.forEach((row,y)=>[...row].forEach((bit,x)=>{if(bit==="1")rects.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);}));
-  return {mask:`url('data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}' shape-rendering='crispEdges'%3E${encodeURIComponent(rects.join(""))}%3C/svg%3E')`,width,height};
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${rects.join("")}</svg>`;
+  const encoded=encodeURIComponent(svg).replace(/'/g,"%27");
+  return {mask:`url('data:image/svg+xml,${encoded}')`,width,height};
 }
 function setPixelMask(cell,n,style){
   if(!n){cell.style.removeProperty("--pixel-mask");return;}
