@@ -79,3 +79,9 @@ check("buttons have no decorative transition animation", !html.includes("transit
 check("buttons do not scale on press", !html.includes("scale(.97)"));
 check("buttons do not shift on press", !html.includes("translateY(1px)"));
 process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
+
+check("live board uses pixel-art tile styling", html.includes("pixel-board bs-") && html.includes("#board.pixel-board .cell"));
+check("replay boards use pixel-art tile styling", html.includes('class="replay-board pixel-board '));
+check("smiley states are drawn with crisp square pixels", ["smile","win","lose","oh"].every(k => { const p=html.indexOf("  "+k+": `",html.indexOf("const ICONS =")); const e=html.indexOf("`,",p); return p>=0 && html.slice(p,e).includes("shape-rendering=\"crispEdges\"") && html.slice(p,e).includes("<rect"); }));
+check("flags and mines use crisp pixel SVG artwork", html.includes("shape-rendering%3D%27crispEdges%27") || html.includes("shape-rendering%3D%22crispEdges%22"));
+check("pixel board respects reduced-motion preference", html.includes("@media(prefers-reduced-motion:reduce)"));
