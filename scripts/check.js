@@ -54,6 +54,7 @@ check("uploaded Minesweeper sprite sheet is served from its asset route", /gener
 check("classic Windows sprite themes are registered and unlocked", ["winmine20","winmine29","winmine98","winmine2000","winmineMono"].every((id) => server.includes(id)));
 check("board and replay use the selected sprite theme class", html.includes('bs-${me.boardStyle || "classic"}') && html.includes('bs-${me?.boardStyle||"classic"}'));
 check("sprite themes use the uploaded atlas for covered, numbered, flagged, and mined cells", html.includes('url("/assets/minesweeper/general-sprites.png")') && html.includes(".open.n8") && html.includes(".open.mine") && html.includes(".flag"));
+check("monochrome theme uses its own lower atlas tile rows", html.includes(".bs-winmineMono .cell") && html.includes(" -398px") && html.includes(" -425px"));
 check("sprite theme cards show real tile previews", html.includes("Actual Minesweeper sprite preview") && html.includes("sprite-preview"));
 for (const palette of ["classic", "contrast", "muted", "ocean", "warm", "windows98", "xpclassic", "classicbold"]) {
   check(palette + " palette defines all eight number colors", [1,2,3,4,5,6,7,8].every((n) => html.includes(".nc-" + palette + " .n" + n)));
