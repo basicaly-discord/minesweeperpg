@@ -637,110 +637,109 @@ button{min-height:28px}
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,#winpop,#win-dim,footer{display:none!important}body{background:#fff;padding:0}.win{border:0;max-width:none}}
  .run-tutorial{margin-top:8px;max-width:100%;line-height:1.5}.run-tutorial p{margin:6px 0}
 
-/* Real Windows Minesweeper sprite-sheet themes. The atlas is the uploaded original sheet. */
+/* Real Windows Minesweeper sprite-sheet themes. Responsive to the board's 16–28px cell size. */
 .sprite-preview{display:flex;gap:2px;align-items:center;margin:8px 0 4px;padding:5px;background:#bdbdbd;border:2px solid;border-color:#fff #777 #777 #fff;width:max-content}
 .sprite-preview .cell{width:24px;height:24px;min-width:24px;padding:0;box-sizing:border-box}
 
-.bs-winmine20 .cell,.sprite-preview.winmine20 .cell{
+.bs-winmine20 .cell{
   border:0!important;border-radius:0!important;box-shadow:none!important;
   background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
-  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  background-size:4768.75% 4300%!important;background-repeat:no-repeat!important;
   image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
 }
-.bs-winmine20 .cell:not(.open):not(.flag){background-position:-21px -21px!important}
-.bs-winmine20 .cell.flag{background-position:-46.5px -21px!important}
-.bs-winmine20 .cell.open.n1{background-position:-21px -48px!important}
-.bs-winmine20 .cell.open.n2{background-position:-46.5px -48px!important}
-.bs-winmine20 .cell.open.n3{background-position:-72px -48px!important}
-.bs-winmine20 .cell.open.n4{background-position:-97.5px -48px!important}
-.bs-winmine20 .cell.open.n5{background-position:-123px -48px!important}
-.bs-winmine20 .cell.open.n6{background-position:-148.5px -48px!important}
-.bs-winmine20 .cell.open.n7{background-position:-174px -48px!important}
-.bs-winmine20 .cell.open.n8{background-position:-199.5px -48px!important}
-.bs-winmine20 .cell.open.mine{background-position:-148.5px -21px!important}
-.bs-winmine20 .cell.open.boom{background-position:-174px -21px!important}
+.bs-winmine20 .cell:not(.open):not(.flag){background-position:1.87416% 2.08333%!important}
+.bs-winmine20 .cell.flag{background-position:4.14993% 2.08333%!important}
+.bs-winmine20 .cell.open.n1{background-position:1.87416% 4.76190%!important}
+.bs-winmine20 .cell.open.n2{background-position:4.14993% 4.76190%!important}
+.bs-winmine20 .cell.open.n3{background-position:6.42570% 4.76190%!important}
+.bs-winmine20 .cell.open.n4{background-position:8.70147% 4.76190%!important}
+.bs-winmine20 .cell.open.n5{background-position:10.97724% 4.76190%!important}
+.bs-winmine20 .cell.open.n6{background-position:13.25301% 4.76190%!important}
+.bs-winmine20 .cell.open.n7{background-position:15.52878% 4.76190%!important}
+.bs-winmine20 .cell.open.n8{background-position:17.80455% 4.76190%!important}
+.bs-winmine20 .cell.open.mine{background-position:13.25301% 2.08333%!important}
+.bs-winmine20 .cell.open.boom{background-position:15.52878% 2.08333%!important}
 .bs-winmine20 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
 
-.bs-winmine29 .cell,.sprite-preview.winmine29 .cell{
+.bs-winmine29 .cell{
   border:0!important;border-radius:0!important;box-shadow:none!important;
   background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
-  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  background-size:4768.75% 4300%!important;background-repeat:no-repeat!important;
   image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
 }
-.bs-winmine29 .cell:not(.open):not(.flag){background-position:-21px -111px!important}
-.bs-winmine29 .cell.flag{background-position:-46.5px -111px!important}
-.bs-winmine29 .cell.open.n1{background-position:-21px -138px!important}
-.bs-winmine29 .cell.open.n2{background-position:-46.5px -138px!important}
-.bs-winmine29 .cell.open.n3{background-position:-72px -138px!important}
-.bs-winmine29 .cell.open.n4{background-position:-97.5px -138px!important}
-.bs-winmine29 .cell.open.n5{background-position:-123px -138px!important}
-.bs-winmine29 .cell.open.n6{background-position:-148.5px -138px!important}
-.bs-winmine29 .cell.open.n7{background-position:-174px -138px!important}
-.bs-winmine29 .cell.open.n8{background-position:-199.5px -138px!important}
-.bs-winmine29 .cell.open.mine{background-position:-148.5px -111px!important}
-.bs-winmine29 .cell.open.boom{background-position:-174px -111px!important}
+.bs-winmine29 .cell:not(.open):not(.flag){background-position:1.87416% 11.01190%!important}
+.bs-winmine29 .cell.flag{background-position:4.14993% 11.01190%!important}
+.bs-winmine29 .cell.open.n1{background-position:1.87416% 13.69048%!important}
+.bs-winmine29 .cell.open.n2{background-position:4.14993% 13.69048%!important}
+.bs-winmine29 .cell.open.n3{background-position:6.42570% 13.69048%!important}
+.bs-winmine29 .cell.open.n4{background-position:8.70147% 13.69048%!important}
+.bs-winmine29 .cell.open.n5{background-position:10.97724% 13.69048%!important}
+.bs-winmine29 .cell.open.n6{background-position:13.25301% 13.69048%!important}
+.bs-winmine29 .cell.open.n7{background-position:15.52878% 13.69048%!important}
+.bs-winmine29 .cell.open.n8{background-position:17.80455% 13.69048%!important}
+.bs-winmine29 .cell.open.mine{background-position:13.25301% 11.01190%!important}
+.bs-winmine29 .cell.open.boom{background-position:15.52878% 11.01190%!important}
 .bs-winmine29 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
 
-.bs-winmine98 .cell,.sprite-preview.winmine98 .cell{
+.bs-winmine98 .cell{
   border:0!important;border-radius:0!important;box-shadow:none!important;
   background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
-  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  background-size:4768.75% 4300%!important;background-repeat:no-repeat!important;
   image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
 }
-.bs-winmine98 .cell:not(.open):not(.flag){background-position:-21px -218px!important}
-.bs-winmine98 .cell.flag{background-position:-46.5px -218px!important}
-.bs-winmine98 .cell.open.n1{background-position:-21px -245px!important}
-.bs-winmine98 .cell.open.n2{background-position:-46.5px -245px!important}
-.bs-winmine98 .cell.open.n3{background-position:-72px -245px!important}
-.bs-winmine98 .cell.open.n4{background-position:-97.5px -245px!important}
-.bs-winmine98 .cell.open.n5{background-position:-123px -245px!important}
-.bs-winmine98 .cell.open.n6{background-position:-148.5px -245px!important}
-.bs-winmine98 .cell.open.n7{background-position:-174px -245px!important}
-.bs-winmine98 .cell.open.n8{background-position:-199.5px -245px!important}
-.bs-winmine98 .cell.open.mine{background-position:-148.5px -218px!important}
-.bs-winmine98 .cell.open.boom{background-position:-174px -218px!important}
+.bs-winmine98 .cell:not(.open):not(.flag){background-position:1.87416% 21.57738%!important}
+.bs-winmine98 .cell.flag{background-position:4.14993% 21.57738%!important}
+.bs-winmine98 .cell.open.n1{background-position:1.87416% 24.25595%!important}
+.bs-winmine98 .cell.open.n2{background-position:4.14993% 24.25595%!important}
+.bs-winmine98 .cell.open.n3{background-position:6.42570% 24.25595%!important}
+.bs-winmine98 .cell.open.n4{background-position:8.70147% 24.25595%!important}
+.bs-winmine98 .cell.open.n5{background-position:10.97724% 24.25595%!important}
+.bs-winmine98 .cell.open.n6{background-position:13.25301% 24.25595%!important}
+.bs-winmine98 .cell.open.n7{background-position:15.52878% 24.25595%!important}
+.bs-winmine98 .cell.open.n8{background-position:17.80455% 24.25595%!important}
+.bs-winmine98 .cell.open.mine{background-position:13.25301% 21.57738%!important}
+.bs-winmine98 .cell.open.boom{background-position:15.52878% 21.57738%!important}
 .bs-winmine98 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
 
-.bs-winmine2000 .cell,.sprite-preview.winmine2000 .cell{
+.bs-winmine2000 .cell{
   border:0!important;border-radius:0!important;box-shadow:none!important;
   background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
-  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  background-size:4768.75% 4300%!important;background-repeat:no-repeat!important;
   image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
 }
-.bs-winmine2000 .cell:not(.open):not(.flag){background-position:-21px -272px!important}
-.bs-winmine2000 .cell.flag{background-position:-46.5px -272px!important}
-.bs-winmine2000 .cell.open.n1{background-position:-21px -299px!important}
-.bs-winmine2000 .cell.open.n2{background-position:-46.5px -299px!important}
-.bs-winmine2000 .cell.open.n3{background-position:-72px -299px!important}
-.bs-winmine2000 .cell.open.n4{background-position:-97.5px -299px!important}
-.bs-winmine2000 .cell.open.n5{background-position:-123px -299px!important}
-.bs-winmine2000 .cell.open.n6{background-position:-148.5px -299px!important}
-.bs-winmine2000 .cell.open.n7{background-position:-174px -299px!important}
-.bs-winmine2000 .cell.open.n8{background-position:-199.5px -299px!important}
-.bs-winmine2000 .cell.open.mine{background-position:-148.5px -272px!important}
-.bs-winmine2000 .cell.open.boom{background-position:-174px -272px!important}
+.bs-winmine2000 .cell:not(.open):not(.flag){background-position:1.87416% 26.93452%!important}
+.bs-winmine2000 .cell.flag{background-position:4.14993% 26.93452%!important}
+.bs-winmine2000 .cell.open.n1{background-position:1.87416% 29.61310%!important}
+.bs-winmine2000 .cell.open.n2{background-position:4.14993% 29.61310%!important}
+.bs-winmine2000 .cell.open.n3{background-position:6.42570% 29.61310%!important}
+.bs-winmine2000 .cell.open.n4{background-position:8.70147% 29.61310%!important}
+.bs-winmine2000 .cell.open.n5{background-position:10.97724% 29.61310%!important}
+.bs-winmine2000 .cell.open.n6{background-position:13.25301% 29.61310%!important}
+.bs-winmine2000 .cell.open.n7{background-position:15.52878% 29.61310%!important}
+.bs-winmine2000 .cell.open.n8{background-position:17.80455% 29.61310%!important}
+.bs-winmine2000 .cell.open.mine{background-position:13.25301% 26.93452%!important}
+.bs-winmine2000 .cell.open.boom{background-position:15.52878% 26.93452%!important}
 .bs-winmine2000 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
 
-.bs-winmineMono .cell,.sprite-preview.winmineMono .cell{
+.bs-winmineMono .cell{
   border:0!important;border-radius:0!important;box-shadow:none!important;
   background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
-  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  background-size:4768.75% 4300%!important;background-repeat:no-repeat!important;
   image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
 }
-.bs-winmineMono .cell:not(.open):not(.flag){background-position:-21px -398px!important}
-.bs-winmineMono .cell.flag{background-position:-46.5px -398px!important}
-.bs-winmineMono .cell.open.n1{background-position:-21px -425px!important}
-.bs-winmineMono .cell.open.n2{background-position:-46.5px -425px!important}
-.bs-winmineMono .cell.open.n3{background-position:-72px -425px!important}
-.bs-winmineMono .cell.open.n4{background-position:-97.5px -425px!important}
-.bs-winmineMono .cell.open.n5{background-position:-123px -425px!important}
-.bs-winmineMono .cell.open.n6{background-position:-148.5px -425px!important}
-.bs-winmineMono .cell.open.n7{background-position:-174px -425px!important}
-.bs-winmineMono .cell.open.n8{background-position:-199.5px -425px!important}
-.bs-winmineMono .cell.open.mine{background-position:-148.5px -344px!important}
-.bs-winmineMono .cell.open.boom{background-position:-174px -344px!important}
+.bs-winmineMono .cell:not(.open):not(.flag){background-position:1.87416% 39.43452%!important}
+.bs-winmineMono .cell.flag{background-position:4.14993% 39.43452%!important}
+.bs-winmineMono .cell.open.n1{background-position:1.87416% 42.11310%!important}
+.bs-winmineMono .cell.open.n2{background-position:4.14993% 42.11310%!important}
+.bs-winmineMono .cell.open.n3{background-position:6.42570% 42.11310%!important}
+.bs-winmineMono .cell.open.n4{background-position:8.70147% 42.11310%!important}
+.bs-winmineMono .cell.open.n5{background-position:10.97724% 42.11310%!important}
+.bs-winmineMono .cell.open.n6{background-position:13.25301% 42.11310%!important}
+.bs-winmineMono .cell.open.n7{background-position:15.52878% 42.11310%!important}
+.bs-winmineMono .cell.open.n8{background-position:17.80455% 42.11310%!important}
+.bs-winmineMono .cell.open.mine{background-position:13.25301% 39.43452%!important}
+.bs-winmineMono .cell.open.boom{background-position:15.52878% 39.43452%!important}
 .bs-winmineMono .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
-
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -831,7 +830,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.35</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.36</span></footer>
   </div>
 </div>
 
