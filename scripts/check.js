@@ -81,7 +81,7 @@ check("buttons do not scale on press", !html.includes("scale(.97)"));
 check("buttons do not shift on press", !html.includes("translateY(1px)"));
 process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
 
-check("live board uses pixel-art tile styling", html.includes("pixel-board bs-") && html.includes("#board.pixel-board .cell"));
+check("live board uses uploaded pixel-art sprites", html.includes("pixel-board bs-classic") && html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,") && html.includes("#board .cell.open.n1"));
 
 check("smiley states use the uploaded four-frame sprite sheet", html.includes("--bv-smileys-sprite:url(\"data:image/png;base64,") && ["face-normal","face-surprised","face-lost","face-won"].every(k => html.includes("#smiley."+k)));
 check("only the classic board style is offered", (server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0].includes("classic:") && !/\n\s*(flat|checker|rounded|slate|blueprint):/.test((server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0]));
