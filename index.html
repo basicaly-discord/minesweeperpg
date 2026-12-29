@@ -449,6 +449,7 @@ body.night select:focus-visible,body.night a:focus-visible{
 #app-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-top:1px solid #777;background:var(--face);color:var(--ink);font:11px Tahoma,Arial,sans-serif}
 #app-footer span{white-space:nowrap}
 #app-footer .app-version{flex-basis:100%;text-align:center;padding-top:5px;border-top:1px solid #aaa;color:#555;font:10px Tahoma,Arial,sans-serif;letter-spacing:.2px}
+#version-log-button{border-left:0;border-right:0;border-bottom:0;background:transparent;cursor:pointer;text-decoration:underline;text-underline-offset:2px}#version-log-button:hover{color:var(--blue,#245b9b)}#version-log-button:focus-visible{outline:1px dotted currentColor;outline-offset:3px}
 .subnav{padding-bottom:3px;border-bottom:1px solid #777;margin-bottom:8px}
 .subnav button{min-height:32px}
 .packet button.on,.subnav button.on{box-shadow:inset 1px 1px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(0,0,0,.22)}
@@ -1009,7 +1010,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span class="app-version">BVForge v2.1.66</span></footer>
+    <footer id="app-footer"><span>BVForge</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="View update history">BVForge v2.1.67 · Update log</button></footer>
   </div>
 </div>
 
@@ -1031,6 +1032,24 @@ button,select{user-select:none;-webkit-user-select:none}
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+$("version-log-button").addEventListener("click", () => {
+  $("modal-title").textContent = "Update history";
+  $("modal-body").innerHTML = `
+    <div class="sunk" style="padding:10px;margin-bottom:8px">
+      <strong>BVForge v2.1.67</strong>
+      <small style="display:block;margin-top:3px">Latest update</small>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Replay cursor glides between recorded clicks.</li>
+        <li>Cursor travel time follows the time between moves.</li>
+        <li>Playback speed also controls cursor movement.</li>
+        <li>Added the update history.</li>
+      </ul>
+    </div>
+  `;
+  $("modal").hidden = false;
+  decorate($("modal-body"));
+});
+
 
 const ICONS = {
   play: `<svg class="ico" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>`,
