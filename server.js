@@ -166,6 +166,11 @@ const BOARD_STYLES = {
   rounded:    { name: "Soft Tiles", desc: "Slightly rounded tactile tiles with gap" },
   slate:      { name: "Tactile Slate", desc: "Crisp recessed framing and heavier borders" },
   blueprint:  { name: "Blueprint", desc: "Architectural gridlines on open squares" },
+  winmine20:  { name: "Winmine 2.0", desc: "Original early Windows Minesweeper sprites" },
+  winmine29:  { name: "Winmine 2.9", desc: "Classic Windows 2.9 tile and number sprites" },
+  winmine98:  { name: "Windows 95 / 98 / ME", desc: "Original Windows-era Minesweeper sprite set" },
+  winmine2000:{ name: "Windows 2000", desc: "Winmine 3.1 / NT4 / 2000 sprite set" },
+  winmineMono:{ name: "Winmine Monochrome", desc: "Black-and-white classic Minesweeper sprites" },
 };
 const NUM_FONTS = {
   courier:    { name: "Classic Mono", desc: "Courier New monospace" },
@@ -366,7 +371,7 @@ function checkTrophies(u) {
 
 function unlockedCosmetics(u) {
   const out = {
-    boardStyle: new Set(["classic"]),
+    boardStyle: new Set(["classic", "winmine20", "winmine29", "winmine98", "winmine2000", "winmineMono"]),
     numFont: new Set(["courier"]),
     numColor: new Set(["classic", "windows98", "xpclassic", "classicbold"]),
     textFont: new Set(["default"]),
@@ -1599,6 +1604,14 @@ const server = http.createServer((req, res) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   if (req.url === "/health") return res.end("ok");
+  if (req.method === "GET" && new URL(req.url, "http://localhost").pathname === "/assets/minesweeper/general-sprites.png") {
+    res.writeHead(200, {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return fs.createReadStream(path.join(__dirname, "assets", "minesweeper", "general-sprites.png")).pipe(res);
+  }
   if (req.url === "/manifest.json") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({ name: "BVForge", short_name: "BVForge", start_url: "/", display: "standalone", background_color: "#3a6ea5", theme_color: "#3a6ea5" }));

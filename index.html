@@ -637,6 +637,111 @@ button{min-height:28px}
 @media(prefers-contrast:more){button,input,select,.sunk,.card{border-width:2px}a.who{text-decoration:underline}}
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,#winpop,#win-dim,footer{display:none!important}body{background:#fff;padding:0}.win{border:0;max-width:none}}
  .run-tutorial{margin-top:8px;max-width:100%;line-height:1.5}.run-tutorial p{margin:6px 0}
+
+/* Real Windows Minesweeper sprite-sheet themes. The atlas is the uploaded original sheet. */
+.sprite-preview{display:flex;gap:2px;align-items:center;margin:8px 0 4px;padding:5px;background:#bdbdbd;border:2px solid;border-color:#fff #777 #777 #fff;width:max-content}
+.sprite-preview .cell{width:24px;height:24px;min-width:24px;padding:0;box-sizing:border-box}
+
+.bs-winmine20 .cell,.sprite-preview.winmine20 .cell{
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
+  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
+}
+.bs-winmine20 .cell:not(.open):not(.flag){background-position:-21px -21px!important}
+.bs-winmine20 .cell.flag{background-position:-46.5px -21px!important}
+.bs-winmine20 .cell.open.n1{background-position:-21px -48px!important}
+.bs-winmine20 .cell.open.n2{background-position:-46.5px -48px!important}
+.bs-winmine20 .cell.open.n3{background-position:-72px -48px!important}
+.bs-winmine20 .cell.open.n4{background-position:-97.5px -48px!important}
+.bs-winmine20 .cell.open.n5{background-position:-123px -48px!important}
+.bs-winmine20 .cell.open.n6{background-position:-148.5px -48px!important}
+.bs-winmine20 .cell.open.n7{background-position:-174px -48px!important}
+.bs-winmine20 .cell.open.n8{background-position:-199.5px -48px!important}
+.bs-winmine20 .cell.open.mine{background-position:-148.5px -21px!important}
+.bs-winmine20 .cell.open.boom{background-position:-174px -21px!important}
+.bs-winmine20 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
+
+.bs-winmine29 .cell,.sprite-preview.winmine29 .cell{
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
+  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
+}
+.bs-winmine29 .cell:not(.open):not(.flag){background-position:-21px -111px!important}
+.bs-winmine29 .cell.flag{background-position:-46.5px -111px!important}
+.bs-winmine29 .cell.open.n1{background-position:-21px -138px!important}
+.bs-winmine29 .cell.open.n2{background-position:-46.5px -138px!important}
+.bs-winmine29 .cell.open.n3{background-position:-72px -138px!important}
+.bs-winmine29 .cell.open.n4{background-position:-97.5px -138px!important}
+.bs-winmine29 .cell.open.n5{background-position:-123px -138px!important}
+.bs-winmine29 .cell.open.n6{background-position:-148.5px -138px!important}
+.bs-winmine29 .cell.open.n7{background-position:-174px -138px!important}
+.bs-winmine29 .cell.open.n8{background-position:-199.5px -138px!important}
+.bs-winmine29 .cell.open.mine{background-position:-148.5px -111px!important}
+.bs-winmine29 .cell.open.boom{background-position:-174px -111px!important}
+.bs-winmine29 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
+
+.bs-winmine98 .cell,.sprite-preview.winmine98 .cell{
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
+  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
+}
+.bs-winmine98 .cell:not(.open):not(.flag){background-position:-21px -218px!important}
+.bs-winmine98 .cell.flag{background-position:-46.5px -218px!important}
+.bs-winmine98 .cell.open.n1{background-position:-21px -245px!important}
+.bs-winmine98 .cell.open.n2{background-position:-46.5px -245px!important}
+.bs-winmine98 .cell.open.n3{background-position:-72px -245px!important}
+.bs-winmine98 .cell.open.n4{background-position:-97.5px -245px!important}
+.bs-winmine98 .cell.open.n5{background-position:-123px -245px!important}
+.bs-winmine98 .cell.open.n6{background-position:-148.5px -245px!important}
+.bs-winmine98 .cell.open.n7{background-position:-174px -245px!important}
+.bs-winmine98 .cell.open.n8{background-position:-199.5px -245px!important}
+.bs-winmine98 .cell.open.mine{background-position:-148.5px -218px!important}
+.bs-winmine98 .cell.open.boom{background-position:-174px -218px!important}
+.bs-winmine98 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
+
+.bs-winmine2000 .cell,.sprite-preview.winmine2000 .cell{
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
+  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
+}
+.bs-winmine2000 .cell:not(.open):not(.flag){background-position:-21px -272px!important}
+.bs-winmine2000 .cell.flag{background-position:-46.5px -272px!important}
+.bs-winmine2000 .cell.open.n1{background-position:-21px -299px!important}
+.bs-winmine2000 .cell.open.n2{background-position:-46.5px -299px!important}
+.bs-winmine2000 .cell.open.n3{background-position:-72px -299px!important}
+.bs-winmine2000 .cell.open.n4{background-position:-97.5px -299px!important}
+.bs-winmine2000 .cell.open.n5{background-position:-123px -299px!important}
+.bs-winmine2000 .cell.open.n6{background-position:-148.5px -299px!important}
+.bs-winmine2000 .cell.open.n7{background-position:-174px -299px!important}
+.bs-winmine2000 .cell.open.n8{background-position:-199.5px -299px!important}
+.bs-winmine2000 .cell.open.mine{background-position:-148.5px -272px!important}
+.bs-winmine2000 .cell.open.boom{background-position:-174px -272px!important}
+.bs-winmine2000 .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
+
+.bs-winmineMono .cell,.sprite-preview.winmineMono .cell{
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background-color:transparent!important;background-image:url("/assets/minesweeper/general-sprites.png")!important;
+  background-size:1144.5px 1032px!important;background-repeat:no-repeat!important;
+  image-rendering:pixelated;color:transparent!important;text-shadow:none!important;
+}
+.bs-winmineMono .cell:not(.open):not(.flag){background-position:-21px -344px!important}
+.bs-winmineMono .cell.flag{background-position:-46.5px -344px!important}
+.bs-winmineMono .cell.open.n1{background-position:-21px -371px!important}
+.bs-winmineMono .cell.open.n2{background-position:-46.5px -371px!important}
+.bs-winmineMono .cell.open.n3{background-position:-72px -371px!important}
+.bs-winmineMono .cell.open.n4{background-position:-97.5px -371px!important}
+.bs-winmineMono .cell.open.n5{background-position:-123px -371px!important}
+.bs-winmineMono .cell.open.n6{background-position:-148.5px -371px!important}
+.bs-winmineMono .cell.open.n7{background-position:-174px -371px!important}
+.bs-winmineMono .cell.open.n8{background-position:-199.5px -371px!important}
+.bs-winmineMono .cell.open.mine{background-position:-148.5px -344px!important}
+.bs-winmineMono .cell.open.boom{background-position:-174px -344px!important}
+.bs-winmineMono .cell.open.n0{background-image:none!important;background:#c0c0c0!important;border:1px solid #808080!important}
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23295e96'/%3E%3Ccircle cx='8' cy='8' r='4.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.json">
@@ -727,7 +832,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.29</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.30</span></footer>
   </div>
 </div>
 
@@ -1254,7 +1359,7 @@ function drawPanel() {
   } else if (tab === "styles") {
     const cosmeticSection = (kind, title) => {
       const items = data.cosmetics[kind], unl = new Set(data.unlocked[kind]);
-      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
+      return `<h4>${title}</h4><div class="cards">${Object.entries(items).map(([id, it]) => `<div class="card ${me[kind] === id ? "done" : unl.has(id) ? "" : "locked"}"><b class="${kind === "textFont" ? `tf-${id}` : ""}">${esc(it.name)}</b><br><small>${esc(it.desc)}</small>${kind === "numColor" ? `<div class="number-preview nc-${id}" aria-label="Number color preview">${[1,2,3,4,5,6,7,8].map(n => `<span class="n${n}">${n}</span>`).join("")}</div>` : ""}${kind === "boardStyle" && id.startsWith("winmine") ? `<div class="sprite-preview bs-${id}" aria-label="Actual Minesweeper sprite preview"><i class="cell"></i><i class="cell open n1">1</i><i class="cell flag"></i><i class="cell open mine"></i></div>` : ""}<br>${me[kind] === id ? "<b>Equipped</b>" : unl.has(id) ? `<button data-equip="${kind}" data-id="${id}" class="btn-info">Equip</button>` : `<small>Locked</small>`}</div>`).join("")}</div>`;
     };
     const swatches = (t) => `<div class="swatch">${[0, 1, 2, 7, 8].map((i) => `<i style="background:${t.colors[i]}"></i>`).join("")}</div>`;
     const secs = { themes: "Themes", board: "Board", numbers: "Numbers", names: "Name font" };
