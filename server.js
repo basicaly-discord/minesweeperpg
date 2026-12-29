@@ -247,6 +247,13 @@ for (const [id, value, cost] of [
 ]) SHOP[id] = { name: `Title "${value}"`, type: "title", value, cost };
 SHOP.t_season = { name: "Seasonal title", type: "title", value: "season", cost: { tokens: 200 } };
 
+// Economy tuning: premium cosmetics and progression should take sustained play.
+const ECONOMY_PRICE_MULTIPLIERS = { gold: 5, gems: 4, iron: 3, tokens: 3 };
+for (const item of Object.values(SHOP)) {
+  for (const [currency, amount] of Object.entries(item.cost || {}))
+    item.cost[currency] = Math.ceil(amount * (ECONOMY_PRICE_MULTIPLIERS[currency] || 1));
+}
+
 const GEAR = {
   pickaxe: { name: "Pickaxe", icon: "pick", text: "+20% gold per level" },
   gloves:  { name: "Gloves", icon: "gloves", text: "+1 bonus iron on every win per level" },
@@ -256,8 +263,9 @@ const GEAR = {
   vest:    { name: "Blast Vest", icon: "vest", text: "Dungeon: 6% chance per level to shrug off a mine" },
 };
 const GEAR_MAX = 5;
-const gearCost = (l) => ({ gold: 100 * (l + 1) * (l + 1), iron: 4 * (l + 1), ...(l >= 2 ? { gems: 3 * l } : {}) });
-const goldFor = (u, n) => Math.round(n * (1 + 0.2 * u.gear.pickaxe));
+const gearCost = (l) => ({ gold: 500 * (l + 1) * (l + 1), iron: 12 * (l + 1), ...(l >= 2 ? { gems: 12 * l } : {}) });
+// Gold rewards are deliberately slower; gear still improves earnings, but cannot snowball quickly.
+const goldFor = (u, n) => Math.round(n * 0.65 * (1 + 0.12 * u.gear.pickaxe));
 const chance = (p) => crypto.randomInt(100) < p;
 const gearScore = (u) => Object.values(u.gear).reduce((a, b) => a + b, 0);
 
@@ -413,8 +421,8 @@ function migrate(u) {
 }
 
 const CRAFT = {
-  radar: { name: "Radar Charm", text: "Opens one safe square (solo and dungeon only)", cost: { gold: 50, iron: 2 } },
-  shield: { name: "Shield Charm", text: "Blocks one mine in the dungeon", cost: { gold: 80, iron: 3 } },
+  radar: { name: "Radar Charm", text: "Opens one safe square (solo and dungeon only)", cost: { gold: 250, iron: 8 } },
+  shield: { name: "Shield Charm", text: "Blocks one mine in the dungeon", cost: { gold: 400, iron: 12 } },
 };
 
 function pay(u, cost) {
@@ -429,8 +437,8 @@ function newUser(name, pass) {
   const isAdmin = ADMIN_USERS.has(name.toLowerCase());
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
-    elo: 1000, peak: 1000, level: 1, xp: 0, gold: 50, iron: 2, gems: 0, tokens: 0,
-    radar: 1, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
+    elo: 1000, peak: 1000, level: 1, xp: 0, gold: 25, iron: 0, gems: 0, tokens: 0,
+    radar: 0, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
     isAdmin, textFont: isAdmin ? "neon" : "default",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
     played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
@@ -750,7 +758,7 @@ const ROOMS = {
   frost: { name: "Boss: Frost Witch", text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
 };
 const BOSSES = ["golem", "clock", "frost"];
-const WARES = { heart: { name: "1 heart", price: 80 }, radar: { name: "1 Radar Charm", price: 50 }, shield: { name: "1 Shield Charm", price: 90 } };
+const WARES = { heart: { name: "1 heart", price: 400 }, radar: { name: "1 Radar Charm", price: 250 }, shield: { name: "1 Shield Charm", price: 450 } };
 const bossFor = (floor) => BOSSES[(floor / 5 - 1) % BOSSES.length];
 
 function doorsFor(floor) {
@@ -845,7 +853,7 @@ function collect(u, run) {
       const gold = Math.floor(goldFor(u, (8 + run.floor * 3) * (run.relics.includes("midas") ? 2 : 1)) * (g.assisted ? 0.5 : 1));
       u.gold += gold; run.loot += gold; toast(u.id, `Chest found: +${gold} gold`);
     } else if (type === "potion") { run.hearts++; toast(u.id, "Potion found: +1 heart"); }
-    else if (type === "gem") { u.gems++; toast(u.id, "Gem found: +1 gem"); }
+    else if (type === "gem") { if (chance(50)) { u.gems++; toast(u.id, "Gem found: +1 gem"); } else toast(u.id, "The gem was cracked and unusable."); }
     else { u.radar++; toast(u.id, "Scroll found: +1 Radar Charm"); }
     touch(u);
   }
@@ -931,7 +939,7 @@ function floorCleared(u, run) {
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
   const rewardMult = (DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1) * (g.assisted ? 0.5 : 1);
   let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
-  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult);
+  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult * 0.65);
   let gems = 0;
   if (boss) gems += 3;
   if (run.room === "den") gems += 2;
@@ -949,7 +957,7 @@ function floorCleared(u, run) {
   }
   if (run.room === "frost") gems += 5;
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.floor((10 + run.floor * 4) * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
+  const xp = Math.floor((10 + run.floor * 4) * 0.75 * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
   if (g.assisted) { gems = Math.floor(gems * 0.5); note = [note, "Radar used: this floor's material rewards were reduced by 50%."].filter(Boolean).join(" "); }
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp);
@@ -1427,7 +1435,7 @@ const handlers = {
     const name = clean(msg.name, 24), tag = clean(msg.tag, 4).toUpperCase(); if (u.club) return toast(u.id, "Leave your club first.");
     if (name.length < 3 || !/^[A-Z0-9]{2,4}$/.test(tag)) return toast(u.id, "Name needs 3+ chars, tag 2-4 letters/digits.");
     if (Object.values(db.clubs).some((c) => c.tag === tag || c.name.toLowerCase() === name.toLowerCase())) return toast(u.id, "That name or tag is taken.");
-    if (!pay(u, { gold: 500 })) return toast(u.id, "Founding a club costs 500 gold.");
+    if (!pay(u, { gold: 2500 })) return toast(u.id, "Founding a club costs 2,500 gold.");
     const c = { id: crypto.randomBytes(6).toString("hex"), name, tag, owner: u.id, members: [u.id], season: season().id, points: 0 };
     db.clubs[c.id] = c; u.club = c.id; touch(u); touchClub(c); sendMe(u);
   },
