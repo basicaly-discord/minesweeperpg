@@ -803,21 +803,6 @@ button{min-height:28px}
 .number-font-preview.nf-terminal span{font-family:Consolas,'Lucida Console',monospace}
 .number-font-preview.nf-rounded span{font-family:Trebuchet MS,Verdana,sans-serif}
 
-/* Pixel-art board finish: crisp tile edges, tactile states, and square-pixel icons. */
-#board.pixel-board,.replay-board.pixel-board{padding:3px;gap:0;background:#77736c;border:3px solid;border-color:#55524c #fff #fff #55524c;box-shadow:inset 0 0 0 1px #34322f,0 2px 0 rgba(0,0,0,.16);image-rendering:pixelated}
-#board.pixel-board .cell,.replay-board.pixel-board .cell{position:relative;border-radius:0!important;box-shadow:none;image-rendering:pixelated;text-shadow:none;transition:filter 70ms steps(1,end),background-color 70ms steps(1,end)}
-#board.pixel-board .cell:not(.open):not(.flag):not(.mine):not(.boom),.replay-board.pixel-board .cell:not(.open):not(.flag):not(.mine):not(.boom){background-color:#c9c5bb;border:2px solid;border-color:#fff #77736c #77736c #fff}
-#board.pixel-board .cell:not(.open):not(.flag):not(.mine):not(.boom):hover,.replay-board.pixel-board .cell:not(.open):not(.flag):not(.mine):not(.boom):hover{background-color:#ddd9ce;filter:brightness(1.04)}
-#board.pixel-board .cell.down,.replay-board.pixel-board .cell.down{border:1px solid #77736c!important;background:#aaa69d!important;box-shadow:inset 1px 1px 0 rgba(0,0,0,.16)!important}
-#board.pixel-board .cell.open,.replay-board.pixel-board .cell.open{border:1px solid #aaa69d!important;background-color:#eeeae0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)!important}
-#board.pixel-board .cell.open.n0,.replay-board.pixel-board .cell.open.n0{background-color:#e4e0d6}
-#board.pixel-board .cell.flag,.replay-board.pixel-board .cell.flag,#board.pixel-board .cell.mine,.replay-board.pixel-board .cell.mine,#board.pixel-board .cell.boom,.replay-board.pixel-board .cell.boom{background-size:76%!important;image-rendering:pixelated}
-#board.pixel-board .cell.boom,.replay-board.pixel-board .cell.boom{background-color:#e85b52!important;border:1px solid #a62e29!important;box-shadow:inset 0 0 0 1px #ff9b83!important}
-#head.sunk{border-width:2px;padding:6px 8px;background:#bdb9b0}
-.led{font-variant-numeric:tabular-nums;letter-spacing:1px;text-shadow:0 0 1px currentColor}
-@media(prefers-reduced-motion:reduce){#board.pixel-board .cell,.replay-board.pixel-board .cell{transition:none}}
-
-
 /* BVForge polish pass: small, restrained improvements that keep the classic Windows look. */
 :root{scrollbar-gutter:stable}
 html{scroll-behavior:auto}
@@ -1016,7 +1001,7 @@ button,select{user-select:none;-webkit-user-select:none}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.54</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.55</span></footer>
   </div>
 </div>
 
@@ -1382,7 +1367,7 @@ function showWinPopup(p) {
   $("wp-dismiss").onclick = closeWinPopup;
 }
 
-function applyCosmetics() { if (!me) return; $("board").className = `pixel-board bs-classic nf-${me.numFont || "courier"} nc-${me.numColor || "classic"}`; }
+function applyCosmetics() { if (!me) return; $("board").className = `pixel-board bs-classic nf-${me.numFont || "sans"} nc-${me.numColor || "classic"}`; }
 function ping() { pingAt = Date.now(); send("ping"); }
 setInterval(ping, 10000);
 

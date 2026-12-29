@@ -163,16 +163,11 @@ const BOARD_STYLES = {
   classic: { name: "Classic Bevel", desc: "The familiar raised Minesweeper squares" },
 };
 const NUM_FONTS = {
-  courier:    { name: "Pixel Classic", desc: "Original chunky 5×7 bitmap numerals" },
-  pixelwide:  { name: "Pixel Wide", desc: "Broader 7×9 pixel numerals with open spacing" },
-  pixelbold:  { name: "Pixel Heavy", desc: "Thick, high-density arcade-style pixels" },
-  pixelthin:  { name: "Pixel Compact", desc: "Narrow 3×7 bitmap numerals for tight boards" },
-  pixelxl:    { name: "Pixel XL", desc: "Large detailed 7×9 pixel numerals" },
-  sans:       { name: "Clean Sans", desc: "Bold geometric sans-serif" },
-  serif:      { name: "Classic Serif", desc: "Georgia / editorial serif" },
-  condensed:  { name: "Condensed", desc: "Compact Impact/Arial Narrow digits" },
-  terminal:   { name: "System Code", desc: "Sharp Consolas / Menlo digits" },
-  rounded:    { name: "Soft Round", desc: "Trebuchet/Verdana digits" },
+  sans:      { name: "Classic", desc: "Clean, familiar Minesweeper numerals" },
+  serif:     { name: "Classic Serif", desc: "Traditional serif numerals" },
+  condensed: { name: "Condensed", desc: "Compact, easy-to-scan numerals" },
+  terminal:  { name: "System", desc: "Monospaced system numerals" },
+  rounded:   { name: "Rounded", desc: "Soft, clear numerals" },
 };
 const NUM_COLORS = {
   classic:    { name: "Classic", desc: "Original Minesweeper number colors" },
@@ -366,7 +361,7 @@ function checkTrophies(u) {
 function unlockedCosmetics(u) {
   const out = {
     boardStyle: new Set(["classic"]),
-    numFont: new Set(["courier", "pixelwide", "pixelbold", "pixelthin", "pixelxl"]),
+    numFont: new Set(["sans"]),
     numColor: new Set(["classic", "windows98", "xpclassic", "classicbold"]),
     textFont: new Set(["default"]),
   };
@@ -402,7 +397,7 @@ function migrate(u) {
     streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], trophies: [], loginDay: "", loginStreak: 0,
     dailyDone: "", dailyDay: "", dailyTime: 0,
     avatar: "shield", country: "", bio: "", friends: [],
-    boardStyle: "classic", numFont: "courier", numColor: "classic", textFont: "default",
+    boardStyle: "classic", numFont: "sans", numColor: "classic", textFont: "default",
     grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
     privateProfile: false, hideOnline: false, hideStats: false, hideCountry: false, allowDMs: true, allowFriendRequests: true, blockedUsers: [],
     dungeonStats: { easy: { runs: 0, floors: 0, deepest: 0 }, normal: { runs: 0, floors: 0, deepest: 0 }, hard: { runs: 0, floors: 0, deepest: 0 }, nightmare: { runs: 0, floors: 0, deepest: 0 } },
