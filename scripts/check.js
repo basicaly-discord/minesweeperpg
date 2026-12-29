@@ -40,9 +40,12 @@ check("mobile and focus styling exists", html.includes("@media(max-width:600px)"
 
 const publicProfile = html.slice(html.indexOf("function showPlayerWindow"), html.indexOf('addEventListener("popstate"'));
 const ownProfile = html.slice(html.indexOf('} else if (tab === "profile" && viewed)'), html.indexOf('} else if (tab === "quests")'));
-const removedProfileClutter = ["Profile link:", "Public profile:", "Joined:", "Duels lost", "Current streak", "Best streak", "Deepest floor", "Achievements", "Trophies", "Gear score"];
-check("public and personal profiles stay free of the nine clutter items", removedProfileClutter.every((label) => !publicProfile.includes(label) && !ownProfile.includes(label)));
-check("profile trophy case does not repeat an aggregate trophy count", !publicProfile.includes("trophyTotal") && !ownProfile.includes("trophyTotal"));
+const restoredProfileDetails = ["Duels lost", "Current streak", "Best streak", "Deepest floor", "Achievements", "Trophies", "Gear score", "Profile ID:", "Joined:"];
+check("public and personal profiles retain their full profile details", restoredProfileDetails.every((label) => publicProfile.includes(label) && ownProfile.includes(label)));
+check("profile header has no decorative 1-2-3-4 number strip", !html.includes("minesweeperNumberMark") && !html.includes("ms-number-mark"));
+check("profile IDs remain display-only and player routes remain intact", html.includes("data-who") && html.includes("Profile ID: #"));
+check("profile stats respect server privacy values", server.includes("hideStats ? 0 : p.duelsLost") && server.includes("hideStats ? 0 : gearScore(p)"));
+check("profile trophy case remains available", publicProfile.includes("profile-trophy-case") && ownProfile.includes("profile-trophy-case"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
 check("number palettes show an 1–8 color preview", html.includes('class="number-preview nc-') && html.includes('aria-label="Number color preview"'));
@@ -57,4 +60,12 @@ const officialNumberColors = ["#0000ff", "#008000", "#ff0000", "#000080", "#8000
 check("Windows 98 palette matches classic Minesweeper colors 1–8", officialNumberColors.every((color, i) => html.includes(".nc-windows98 .n" + (i + 1) + "{color:" + color + "}")));
 check("default Classic palette matches classic Minesweeper colors 1–8", officialNumberColors.every((color, i) => html.includes(".nc-classic .n" + (i + 1) + "{color:" + color + "}")));
 check("mobile navigation uses a compact three-column menu", html.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
+check("app background is flat, without decorative gradient", !html.includes("linear-gradient(160deg"));
+check("Windows title bar uses a plain classic navy fill", html.includes("background:#0a246a;"));
+check("window surface has no decorative gradient overlay", !html.includes(".win{background-image:linear-gradient"));
+check("buttons do not lift on hover", !html.includes("translateY(-1px)"));
+check("buttons do not add hover drop shadows", !html.includes("box-shadow:0 2px 3px"));
+check("buttons have no decorative transition animation", !html.includes("transition:transform .08s"));
+check("buttons do not scale on press", !html.includes("scale(.97)"));
+check("buttons do not shift on press", !html.includes("translateY(1px)"));
 process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");

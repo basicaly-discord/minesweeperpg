@@ -28,7 +28,7 @@ body{
   margin:0;
   padding:10px;
   min-height:100vh;
-  background-image:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,0) 45%,rgba(0,0,0,.38));
+  
 }
 .win{
   max-width:1360px;
@@ -39,7 +39,7 @@ body{
   color:#000000;
 }
 .title{
-  background:linear-gradient(90deg,#06164a,#1c4a8c 55%,#5a93c9);
+  background:#0a246a;
   color:#ffffff;
   font-weight:700;
   padding:5px 8px;
@@ -347,11 +347,11 @@ a.who{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
   .packet-title{display:none}
   .sidebar .packet button{width:auto;margin:0;min-height:34px}
 }
-.win{background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(0,0,0,.07))}
-button{transition:transform .08s,filter .12s,box-shadow .12s;touch-action:manipulation}
-@media(hover:hover){button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 2px 3px rgba(0,0,0,.25)}}
-button:active:not(:disabled){transform:translateY(1px) scale(.97);box-shadow:none}
-@media(prefers-reduced-motion:reduce){button{transition:none}button:hover,button:active{transform:none!important}}
+
+button{touch-action:manipulation}
+
+
+
 .when{font-size:10px;opacity:.65;margin-right:4px;white-space:nowrap}
 #chatlog>div{justify-content:flex-start}
 #chatlog>div>span{min-width:0;overflow-wrap:anywhere;flex:1}
@@ -727,7 +727,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.28</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.29</span></footer>
   </div>
 </div>
 
@@ -961,7 +961,6 @@ function pickMode(k) {
   drawModes();
 }
 
-function minesweeperNumberMark() { return `<svg class="ms-number-mark" viewBox="0 0 88 24" role="img" aria-label="Classic Minesweeper numbers"><rect x=".5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><rect x="22.5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><rect x="44.5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><rect x="66.5" y=".5" width="20" height="23" fill="#c0c0c0" stroke="#777"/><g font-family="Arial,sans-serif" font-size="18" font-weight="bold" text-anchor="middle"><text x="10.5" y="18" fill="#0000ff">1</text><text x="32.5" y="18" fill="#008000">2</text><text x="54.5" y="18" fill="#ff0000">3</text><text x="76.5" y="18" fill="#000080">4</text></g></svg>`; }
 function resetModalPosition(kind) {
   const modal=$("modal"), box=modal.querySelector(".modal");
   profileDrag=null; box.style.cssText=""; box.classList.remove("modal-profile","modal-replay"); box.classList.add(kind);
@@ -975,10 +974,11 @@ function showPlayerWindow(p) {
   const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
   $("modal-title").textContent = "Player profile";
   $("modal-body").innerHTML = `
-    <div class="profile-window-head">${minesweeperNumberMark()}${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h3 class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title)+" " : ""}${esc(p.name)}</h3>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
+    <div class="profile-window-head">${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h3 class="tf-${esc(p.textFont || "default")}">${p.title ? esc(p.title)+" " : ""}${esc(p.name)}</h3>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
     ${p.bio ? `<div class="sunk">${esc(p.bio)}</div>` : ""}
+    <div class="sub profile-meta">Profile ID: #${esc(p.publicId ?? "—")} · Joined: ${p.created ? new Date(p.created).toLocaleDateString() : "—"}</div>
     <div class="profile-window-actions">${p.id === me.id ? "" : `${p.isFriend ? `<button data-friend-rm="${esc(p.id)}" class="btn-danger">Remove friend</button>` : `<button data-friend-add="${esc(p.id)}" class="btn-go">Add friend</button>`}<button data-dm-open="${esc(p.id)}" class="btn-info">Whisper</button>${p.online ? `<button data-challenge="${esc(p.id)}" class="btn-warn">Duel</button>` : ""}`}</div>
-    <div class="stat-grid">${Object.entries({"ELO":p.elo,"Games won":p.won,"Games played":p.played,"Win rate":winRate,"Duels won":p.duelsWon,"Best 3BV/s":p.bestBvs || "—"}).map(([k,v])=>`<div class="wp-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
+    <div class="stat-grid">${Object.entries({"ELO":p.elo,"Games won":p.won,"Games played":p.played,"Win rate":winRate,"Duels won":p.duelsWon,"Duels lost":p.duelsLost,"Current streak":p.streak,"Best streak":p.bestStreak,"Deepest floor":p.deepest,"Achievements":p.achievements,"Trophies":p.trophies,"Gear score":p.gear,"Best 3BV/s":p.bestBvs || "—"}).map(([k,v])=>`<div class="wp-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div>
     <div class="sunk" style="margin-top:8px"><b>Dungeon records by difficulty</b><div class="scroll"><table><tr><th>Difficulty</th><th>Runs</th><th>Floors cleared</th><th>Deepest</th></tr>${["easy","normal","hard","nightmare"].map(d=>{const x=p.dungeonStats?.[d]||{runs:0,floors:0,deepest:0};return `<tr><td><b>${d[0].toUpperCase()+d.slice(1)}</b></td><td>${x.runs||0}</td><td>${x.floors||0}</td><td>${x.deepest||0}</td></tr>`}).join("")}</table></div></div>
     <div class="sunk" style="margin-top:8px"><b>Best times</b><br><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}</div>
     <div class="sunk profile-trophy-case" style="margin-top:8px"><div class="row" style="justify-content:space-between"><b>🏆 Trophy case</b></div>${p.trophyList?.length ? `<div class="cards profile-trophies">${p.trophyList.map(t=>`<div class="card tier-${esc(t.tier)} done"><b>${ICONS.trophy} ${esc(t.name)}</b><br><small>${esc(t.desc)}</small><br><span class="badge-pill">${esc(t.tier.toUpperCase())}</span></div>`).join("")}</div>` : "<small>No trophies earned yet. Play games and start collecting.</small>"}</div>
@@ -1277,10 +1277,11 @@ function drawPanel() {
     const p = viewed;
     const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
     const winRate = p.played ? Math.round(p.won / p.played * 100) + "%" : "—";
-    const stats = { "ELO": p.elo, "Level": p.level, "Games won": p.won, "Games played": p.played, "Win rate": winRate, "Duels won": p.duelsWon, "Best 3BV/s": p.bestBvs || "—" };
+    const stats = { "ELO": p.elo, "Level": p.level, "Games won": p.won, "Games played": p.played, "Win rate": winRate, "Duels won": p.duelsWon, "Duels lost": p.duelsLost, "Current streak": p.streak, "Best streak": p.bestStreak, "Deepest floor": p.deepest, "Achievements": p.achievements, "Trophies": p.trophies, "Gear score": p.gear, "Best 3BV/s": p.bestBvs || "—" };
     h = `<div class="sunk">
-      <div class="me-card">${minesweeperNumberMark()}${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h2 style="margin:0" class="tf-${esc(p.textFont || "default")}">${renderTitleBadge(p.title)}${esc(p.name)}</h2>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
+      <div class="me-card">${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h2 style="margin:0" class="tf-${esc(p.textFont || "default")}">${renderTitleBadge(p.title)}${esc(p.name)}</h2>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
       ${p.bio ? `<div class="sunk">${esc(p.bio)}</div>` : '<small>No bio yet.</small>'}
+      <div class="sub profile-meta">Profile ID: #${esc(p.publicId ?? "—")} · Joined: ${p.created ? new Date(p.created).toLocaleDateString() : "—"}</div>
       <div class="row" style="margin-top:8px"><button type="button" data-tab="settings">Edit profile</button></div>
     </div>
     <h3>Statistics</h3><div class="stat-grid">${Object.entries(stats).map(([k,v])=>`<div class="wp-stat"><small>${esc(k)}</small><b>${esc(v ?? "—")}</b></div>`).join("")}</div>
@@ -1349,7 +1350,7 @@ function openReplay(r) {
  const source=r,allFloors=Array.isArray(r.floors)?r.floors:[];if(allFloors.length){const selected=allFloors.find(f=>Number(f.floor)===Number(r.selectedFloor))||allFloors[allFloors.length-1];r={...source,...selected,mode:source.mode+" · Floor "+selected.floor,result:selected.result||source.result,gameId:source.gameId,floors:allFloors,selectedFloor:selected.floor};}
  const modal=$("modal"),body=$("modal-body"),frames=r.frames||[]; $("play").hidden=true; $("subnav").hidden=true; if(modal.parentElement!==$("panel"))$("panel").appendChild(modal);
  let frame=0,playing=false,speed=1;
- body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b>${minesweeperNumberMark()}</div><p><small>Run #${r.gameId || "local"} · ${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mines${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move">|◀</button><button id="replay-prev">◀ Step</button><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-next">Step ▶</button><button id="replay-end" title="Last move">▶|</button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
+ body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b></div><p><small>Run #${r.gameId || "local"} · ${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mines${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move">|◀</button><button id="replay-prev">◀ Step</button><button id="replay-play" class="btn-go">▶ Play</button><button id="replay-next">Step ▶</button><button id="replay-end" title="Last move">▶|</button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
  const board=body.querySelector("#replay-board");
  board.style.gridTemplateColumns=`repeat(${r.w},var(--cell))`;
  board.className=`replay-board bs-${me?.boardStyle||"classic"} nf-${me?.numFont||"courier"} nc-${me?.numColor||"classic"}`;
