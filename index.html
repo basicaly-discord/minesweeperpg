@@ -637,6 +637,17 @@ button{min-height:28px}
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,#winpop,#win-dim,footer{display:none!important}body{background:#fff;padding:0}.win{border:0;max-width:none}}
  .run-tutorial{margin-top:8px;max-width:100%;line-height:1.5}.run-tutorial p{margin:6px 0}
 
+/* Ensure every bitmap family hides the fallback text glyph. */
+#board.nf-pixelwide .cell.open.n1,#board.nf-pixelwide .cell.open.n2,#board.nf-pixelwide .cell.open.n3,#board.nf-pixelwide .cell.open.n4,#board.nf-pixelwide .cell.open.n5,#board.nf-pixelwide .cell.open.n6,#board.nf-pixelwide .cell.open.n7,#board.nf-pixelwide .cell.open.n8,
+#board.nf-pixelbold .cell.open.n1,#board.nf-pixelbold .cell.open.n2,#board.nf-pixelbold .cell.open.n3,#board.nf-pixelbold .cell.open.n4,#board.nf-pixelbold .cell.open.n5,#board.nf-pixelbold .cell.open.n6,#board.nf-pixelbold .cell.open.n7,#board.nf-pixelbold .cell.open.n8,
+#board.nf-pixelthin .cell.open.n1,#board.nf-pixelthin .cell.open.n2,#board.nf-pixelthin .cell.open.n3,#board.nf-pixelthin .cell.open.n4,#board.nf-pixelthin .cell.open.n5,#board.nf-pixelthin .cell.open.n6,#board.nf-pixelthin .cell.open.n7,#board.nf-pixelthin .cell.open.n8,
+#board.nf-pixelxl .cell.open.n1,#board.nf-pixelxl .cell.open.n2,#board.nf-pixelxl .cell.open.n3,#board.nf-pixelxl .cell.open.n4,#board.nf-pixelxl .cell.open.n5,#board.nf-pixelxl .cell.open.n6,#board.nf-pixelxl .cell.open.n7,#board.nf-pixelxl .cell.open.n8,
+.replay-board.nf-pixelwide .cell.open.n1,.replay-board.nf-pixelwide .cell.open.n2,.replay-board.nf-pixelwide .cell.open.n3,.replay-board.nf-pixelwide .cell.open.n4,.replay-board.nf-pixelwide .cell.open.n5,.replay-board.nf-pixelwide .cell.open.n6,.replay-board.nf-pixelwide .cell.open.n7,.replay-board.nf-pixelwide .cell.open.n8,
+.replay-board.nf-pixelbold .cell.open.n1,.replay-board.nf-pixelbold .cell.open.n2,.replay-board.nf-pixelbold .cell.open.n3,.replay-board.nf-pixelbold .cell.open.n4,.replay-board.nf-pixelbold .cell.open.n5,.replay-board.nf-pixelbold .cell.open.n6,.replay-board.nf-pixelbold .cell.open.n7,.replay-board.nf-pixelbold .cell.open.n8,
+.replay-board.nf-pixelthin .cell.open.n1,.replay-board.nf-pixelthin .cell.open.n2,.replay-board.nf-pixelthin .cell.open.n3,.replay-board.nf-pixelthin .cell.open.n4,.replay-board.nf-pixelthin .cell.open.n5,.replay-board.nf-pixelthin .cell.open.n6,.replay-board.nf-pixelthin .cell.open.n7,.replay-board.nf-pixelthin .cell.open.n8,
+.replay-board.nf-pixelxl .cell.open.n1,.replay-board.nf-pixelxl .cell.open.n2,.replay-board.nf-pixelxl .cell.open.n3,.replay-board.nf-pixelxl .cell.open.n4,.replay-board.nf-pixelxl .cell.open.n5,.replay-board.nf-pixelxl .cell.open.n6,.replay-board.nf-pixelxl .cell.open.n7,.replay-board.nf-pixelxl .cell.open.n8{
+  -webkit-text-fill-color:transparent!important;font-size:0!important;position:relative;
+}
 /* Bitmap numerals: these selectors apply only to the pixel-number families. */
 #board.nf-courier .cell.open.n1,#board.nf-courier .cell.open.n2,#board.nf-courier .cell.open.n3,
 #board.nf-courier .cell.open.n4,#board.nf-courier .cell.open.n5,#board.nf-courier .cell.open.n6,
@@ -775,7 +786,7 @@ button{min-height:28px}
         </section>
       </div>
     </div>
-    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.46</span></footer>
+    <footer id="app-footer"><span>BVForge · Winter Season 2026</span><span><span class="dot"></span> Server connected · <span id="footer-ping">ping -- ms</span></span><span>Built for Minesweeper players</span><span class="app-version">BVForge v2.1.47</span></footer>
   </div>
 </div>
 
