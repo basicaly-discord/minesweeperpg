@@ -72,9 +72,10 @@ There is no built-in default administrator username. Configure `ADMIN_USERS` or 
 
 ## Project files
 
-- `index.html` — frontend, styles, gameplay controls, profile, settings, replay views, and embedded pixel-art sprite sheets.
-- `assets/` — standalone copies of the uploaded PNG sprite sheets, also served by the server.
+- `index.html` — frontend, styles, gameplay controls, profile, settings, replay views, and embedded pixel-art sprite sheets, icons and avatars.
+- `assets/` — the tile and face sprite sheets (also embedded in the page); `assets/faces/` holds the original face drawings.
+- `themes.js` — every colour theme. Numbers, flags and mines are all drawn from `assets/tiles.png`, so a new theme only needs colours.
 - `server.js` — HTTP and WebSocket server, game logic, authentication, persistence, leaderboards, and replay storage.
 - `scripts/check.js` — syntax and key-feature preflight checks.
 
-BVForge keeps the classic Minesweeper look deliberately: familiar bevels, clear board cells, and compact game-first screens rather than a modern dashboard. The compact menu is the default; advanced sections are opt-in. Number palettes keep the familiar 1–8 color meanings, and the customization screen previews each palette before it is equipped.
+Numbers on the board come from the single sprite sheet `assets/tiles.png`; each theme only recolours them.

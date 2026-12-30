@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
+const { THEMES, RETIRED, themeVars } = require("./themes");
 
 const PORT = process.env.PORT || 3000;
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
@@ -129,59 +130,6 @@ const QUESTS = [
 ];
 const scopeId = (scope) => (scope === "daily" ? dayId() : scope === "weekly" ? weekId() : season().id);
 
-const THEMES = {
-  classic:   ["Classic",     "#3a6ea5", "#ece9d8", "#c0c0c0", "#ffffff", "#808080", "#111111", "#ffffff", "#0a246a", "#3a6ea5"],
-  teal95:    ["Teal 95",     "#008080", "#d4d0c8", "#c0c0c0", "#ffffff", "#7f7f7f", "#111111", "#ffffff", "#000080", "#1084d0"],
-  paper:     ["Paper",       "#c8beaa", "#faf6ec", "#e8e0cc", "#ffffff", "#a89a7e", "#2b2418", "#fffdf7", "#5c4d32", "#8f7a55"],
-  slate:     ["Slate",       "#495464", "#e8eaed", "#cfd4dc", "#ffffff", "#7d8796", "#1d2229", "#ffffff", "#2f3846", "#5c697d"],
-  sage:      ["Sage",        "#536b5d", "#edf2ee", "#d0dcd2", "#ffffff", "#7c9182", "#1c2820", "#f9fcf9", "#375242", "#698774"],
-  sand:      ["Sand",        "#b39f84", "#f5efe6", "#dfd3c1", "#ffffff", "#a18e73", "#30271d", "#fcf9f4", "#6e5a42", "#9e8669"],
-  linen:     ["Linen",       "#9c9488", "#f4f2ee", "#e0ddd6", "#ffffff", "#9e988d", "#24211c", "#fdfcfa", "#544e45", "#827a6e"],
-  mist:      ["Mist",        "#6c7d8c", "#eff3f6", "#d6e0e8", "#ffffff", "#8aa0b2", "#1c2833", "#ffffff", "#3e586e", "#6f8ea8"],
-  cream:     ["Cream",       "#c4b59d", "#fdf8ee", "#eadec9", "#ffffff", "#b09d80", "#332a1d", "#fffcf5", "#7a6448", "#a88f6c"],
-  pewter:    ["Pewter",      "#5a5e63", "#e2e4e6", "#c6cacf", "#f8f9fa", "#7b8087", "#1a1c1f", "#f5f6f7", "#3a3e42", "#656a70"],
-  olive:     ["Olive",       "#4b543b", "#ebede4", "#cfd4be", "#f9faf5", "#7e8566", "#232919", "#fafbf7", "#3d452d", "#6d7854"],
-  harbour:   ["Harbour",     "#2f4f66", "#e6eef2", "#c3d5e0", "#f7fbfd", "#69889c", "#142633", "#f8fbfc", "#1e3c52", "#487494"],
-  clay:      ["Clay",        "#8c6352", "#f4ece8", "#dfccc4", "#fdf9f7", "#a68273", "#301f19", "#fcf7f5", "#6e4332", "#9e6b56"],
-  spruce:    ["Spruce",      "#2c4a3e", "#e5ece9", "#c2d4cc", "#f5faf8", "#658276", "#13241d", "#f6faf8", "#1e3b2f", "#456e5c"],
-  parchment: ["Parchment",   "#9e8f75", "#f2ebd9", "#dbcfb2", "#fbf7ec", "#9c8b68", "#2d2415", "#faf5e6", "#5e4c2e", "#8c744c"],
-  plum:      ["Muted Plum",  "#4d3849", "#efe9ee", "#d6cad4", "#faf6f9", "#877183", "#241822", "#fbf8fa", "#452d40", "#73506c"],
-  forest:    ["Forest",      "#264230", "#e3ece4", "#bdd1bf", "#f2faf2", "#647f67", "#132416", "#ffffff", "#1e4a2b", "#4f805a", { gold: 250 }],
-  ocean:     ["Ocean",       "#174059", "#e4f0f5", "#bdd7e3", "#f5fbff", "#5c889e", "#0f2838", "#ffffff", "#134763", "#4082a3", { gold: 300 }],
-  dark:      ["Night",       "#181a1d", "#272a2f", "#3e434b", "#5b616b", "#181a1d", "#e8eaed", "#1e2024", "#1f2226", "#3a3f47", { gold: 200 }, true],
-  charcoal:  ["Charcoal",    "#141414", "#242424", "#383838", "#545454", "#121212", "#e4e4e4", "#1b1b1b", "#1a1a1a", "#383838", { gold: 200 }, true],
-  graphite:  ["Graphite",    "#1c2026", "#2b3038", "#434b57", "#616b7a", "#181b20", "#dce1e8", "#21252b", "#242933", "#434c5e", { gold: 250 }, true],
-  dusk:      ["Dusk",        "#232635", "#31364a", "#484f69", "#697294", "#1c1f2b", "#e6e8f0", "#262a3a", "#2b3047", "#50597d", { gold: 300 }, true],
-  espresso:  ["Espresso",    "#1f1916", "#2e2622", "#473b35", "#695850", "#1a1412", "#ebe2dc", "#241d19", "#2c221d", "#524139", { gold: 300 }, true],
-  matrix:    ["Terminal",    "#060a06", "#0b140b", "#142414", "#2a4f2a", "#040804", "#9be89b", "#070e07", "#0a1c0a", "#1d4a1d", { gems: 10 }, true],
-  frost:     ["Frost",       "#2b4c6e", "#e8f2fa", "#c1d8eb", "#ffffff", "#6f92b0", "#102030", "#ffffff", "#1e4b78", "#5e92c2", { tokens: 120 }, false, "winter"],
-  blossom:   ["Blossom",     "#8a5a75", "#faedf3", "#e8c5d5", "#ffffff", "#a37089", "#2e1422", "#ffffff", "#803459", "#c97ea0", { tokens: 120 }, false, "spring"],
-  beach:     ["Beach",       "#267a85", "#faf2dc", "#e3d1a3", "#fffcf0", "#9c8856", "#2b210e", "#fffdf5", "#196670", "#5aa6ab", { tokens: 120 }, false, "summer"],
-  harvest:   ["Harvest",     "#6b442a", "#f5e8d6", "#d6b790", "#fff4e4", "#8c6945", "#29180b", "#fffaf2", "#6e3416", "#b87440", { tokens: 120 }, false, "autumn"],
-};
-const NIGHT = new Set(Object.entries(THEMES).filter(([, t]) => t[11]).map(([id]) => id));
-
-const BOARD_STYLES = {
-  classic: { name: "Classic Bevel", desc: "The familiar raised Minesweeper squares" },
-};
-const NUM_FONTS = {
-  sans:      { name: "Classic", desc: "Clean, familiar Minesweeper numerals" },
-  serif:     { name: "Classic Serif", desc: "Traditional serif numerals" },
-  condensed: { name: "Condensed", desc: "Compact, easy-to-scan numerals" },
-  terminal:  { name: "System", desc: "Monospaced system numerals" },
-  rounded:   { name: "Rounded", desc: "Soft, clear numerals" },
-};
-const NUM_COLORS = {
-  classic:    { name: "Classic", desc: "Original Minesweeper number colors" },
-  contrast:   { name: "Classic Contrast", desc: "Stronger shades, traditional number meanings" },
-  muted:      { name: "Classic Muted", desc: "Softer shades, traditional number meanings" },
-  ocean:      { name: "Classic Cool", desc: "Cool-toned shades with the classic mapping" },
-  mono:       { name: "Monochrome", desc: "Optional single-color accessibility style" },
-  warm:       { name: "Classic Warm", desc: "Warm interface, familiar number colors" },
-  windows98:  { name: "Windows 98", desc: "Authentic classic Minesweeper colors" },
-  xpclassic:  { name: "XP Classic", desc: "Softer Windows-era shades, same number meanings" },
-  classicbold:{ name: "Classic Bold", desc: "Bold, high-contrast classic number colors" },
-};
 const TEXT_FONTS = {
   default:    { name: "Standard", desc: "Default UI font" },
   serif:      { name: "Editorial Serif", desc: "Georgia classic serif" },
@@ -189,7 +137,7 @@ const TEXT_FONTS = {
   slab:       { name: "Slab Display", desc: "Bold slab / Rockwell style" },
   condensed:  { name: "Condensed Pro", desc: "Tall narrow headline style" },
   smallcaps:  { name: "Small Caps", desc: "Refined engraved small caps" },
-  neon:       { name: "Neon Glow", desc: "Admin/VIP glowing display" },
+  neon:       { name: "Neon Glow", desc: "Blue highlight for admins" },
   gothic:     { name: "Gothic Crest", desc: "Sharp blackletter-inspired" },
   script:     { name: "Royal Script", desc: "Italicized prestige cursive" },
 };
@@ -228,7 +176,7 @@ const COUNTRIES = [
 
 const SHOP = {};
 for (const [id, t] of Object.entries(THEMES))
-  if (t[10]) SHOP[id] = { name: t[0] + " theme", type: "theme", cost: t[10], season: t[12], colors: t.slice(1, 10) };
+  if (t.cost) SHOP[id] = { name: t.name + " theme", type: "theme", cost: { ...t.cost }, season: t.season, vars: themeVars(id) };
 
 for (const [id, value, cost] of [
   ["t_sweeper",    "Sweeper",         { gold: 150 }],
@@ -273,27 +221,27 @@ const ACH = [];
 const ach = (id, name, text, val, goal, gems, reward = null) =>
   ACH.push({ id, name, text, val, goal, gems, reward });
 
-ach("win1",     "First Steps",    "Win 1 game",             (u) => u.won, 1, 1,          { type: "boardStyle", id: "flat", label: "Flat Minimal board" });
-ach("win25",    "Getting Good",   "Win 25 games",           (u) => u.won, 25, 3,         { type: "numFont", id: "sans", label: "Clean Sans numbers" });
-ach("win100",   "Century",        "Win 100 games",          (u) => u.won, 100, 8,        { type: "boardStyle", id: "checker", label: "Checker Grid board" });
+ach("win1",     "First Steps",    "Win 1 game",             (u) => u.won, 1, 1);
+ach("win25",    "Getting Good",   "Win 25 games",           (u) => u.won, 25, 3, { type: "theme", id: "handheld", label: "Pocket LCD theme" });
+ach("win100",   "Century",        "Win 100 games",          (u) => u.won, 100, 8);
 ach("win500",   "Veteran",        "Win 500 games",          (u) => u.won, 500, 20,       { type: "textFont", id: "slab", label: "Slab Display name font" });
 ach("win2000",  "Unstoppable",    "Win 2000 games",         (u) => u.won, 2000, 60,      { type: "textFont", id: "smallcaps", label: "Small Caps name font" });
-ach("duel1",    "First Blood",    "Win 1 duel",             (u) => u.duelsWon, 1, 2,     { type: "numColor", id: "contrast", label: "High Contrast numbers" });
-ach("duel10",   "Duelist",        "Win 10 duels",           (u) => u.duelsWon, 10, 5,    { type: "boardStyle", id: "rounded", label: "Soft Tiles board" });
-ach("duel50",   "Gladiator",      "Win 50 duels",           (u) => u.duelsWon, 50, 15,   { type: "numFont", id: "condensed", label: "Condensed numbers" });
-ach("duel250",  "Arena King",     "Win 250 duels",          (u) => u.duelsWon, 250, 50,  { type: "numColor", id: "warm", label: "Amber & Rust numbers" });
-ach("streak3",  "Warm Up",        "Win 3 in a row",         (u) => u.bestStreak, 3, 2,   { type: "numColor", id: "muted", label: "Muted Earth numbers" });
-ach("streak10", "On Fire",        "Win 10 in a row",        (u) => u.bestStreak, 10, 8,  { type: "numFont", id: "serif", label: "Classic Serif numbers" });
-ach("streak25", "Untouchable",    "Win 25 in a row",        (u) => u.bestStreak, 25, 25, { type: "numColor", id: "mono", label: "Monochrome numbers" });
-ach("floor5",   "Delver",         "Clear dungeon floor 5",  (u) => u.deepest, 5, 3,      { type: "boardStyle", id: "slate", label: "Tactile Slate board" });
-ach("floor10",  "Spelunker",      "Clear dungeon floor 10", (u) => u.deepest, 10, 8,     { type: "numColor", id: "ocean", label: "Cobalt & Teal numbers" });
-ach("floor20",  "Abyss Walker",   "Clear dungeon floor 20", (u) => u.deepest, 20, 25,    { type: "boardStyle", id: "blueprint", label: "Blueprint board" });
+ach("duel1",    "First Blood",    "Win 1 duel",             (u) => u.duelsWon, 1, 2);
+ach("duel10",   "Duelist",        "Win 10 duels",           (u) => u.duelsWon, 10, 5, { type: "theme", id: "hotdog", label: "Hot Dog Stand theme" });
+ach("duel50",   "Gladiator",      "Win 50 duels",           (u) => u.duelsWon, 50, 15);
+ach("duel250",  "Arena King",     "Win 250 duels",          (u) => u.duelsWon, 250, 50);
+ach("streak3",  "Warm Up",        "Win 3 in a row",         (u) => u.bestStreak, 3, 2);
+ach("streak10", "On Fire",        "Win 10 in a row",        (u) => u.bestStreak, 10, 8, { type: "theme", id: "ink", label: "Newsprint theme" });
+ach("streak25", "Untouchable",    "Win 25 in a row",        (u) => u.bestStreak, 25, 25);
+ach("floor5",   "Delver",         "Clear dungeon floor 5",  (u) => u.deepest, 5, 3);
+ach("floor10",  "Spelunker",      "Clear dungeon floor 10", (u) => u.deepest, 10, 8, { type: "theme", id: "blueprint", label: "Blueprint theme" });
+ach("floor20",  "Abyss Walker",   "Clear dungeon floor 20", (u) => u.deepest, 20, 25);
 ach("floor30",  "Core Breaker",   "Clear dungeon floor 30", (u) => u.deepest, 30, 60,    { type: "textFont", id: "condensed", label: "Condensed Pro name font" });
-ach("cells1000",   "Digger",      "Open 1,000 squares",     (u) => u.cellsTotal, 1000, 2,   { type: "numFont", id: "rounded", label: "Soft Round numbers" });
+ach("cells1000",   "Digger",      "Open 1,000 squares",     (u) => u.cellsTotal, 1000, 2);
 ach("cells25000",  "Excavator",   "Open 25,000 squares",    (u) => u.cellsTotal, 25000, 10, { type: "textFont", id: "mono", label: "Typewriter name font" });
 ach("cells250000", "Earth Mover", "Open 250,000 squares",   (u) => u.cellsTotal, 250000, 50);
 ach("lvl10",    "Level 10",       "Reach level 10",         (u) => u.level, 10, 5,       { type: "textFont", id: "serif", label: "Editorial Serif name font" });
-ach("lvl25",    "Level 25",       "Reach level 25",         (u) => u.level, 25, 15,      { type: "numFont", id: "terminal", label: "System Code numbers" });
+ach("lvl25",    "Level 25",       "Reach level 25",         (u) => u.level, 25, 15, { type: "theme", id: "amber", label: "Amber Monitor theme" });
 ach("lvl50",    "Level 50",       "Reach level 50",         (u) => u.level, 50, 40);
 ach("speed1",   "Quick Fingers",  "Win a board at 1 3BV/s", (u) => u.bestBvs, 1, 3);
 ach("speed3",   "Lightning",      "Win a board at 3 3BV/s", (u) => u.bestBvs, 3, 20);
@@ -369,23 +317,24 @@ function checkTrophies(u) {
 }
 
 function unlockedCosmetics(u) {
-  const out = {
-    boardStyle: new Set(["classic"]),
-    numFont: new Set(["sans"]),
-    numColor: new Set(["classic", "windows98", "xpclassic", "classicbold"]),
-    textFont: new Set(["default"]),
-  };
-  for (const a of ACH) {
-    if (a.reward && u.ach.includes(a.id)) out[a.reward.type].add(a.reward.id);
-  }
-  if (u.isAdmin) {
-    Object.keys(TEXT_FONTS).forEach((k) => out.textFont.add(k));
-    Object.keys(BOARD_STYLES).forEach((k) => out.boardStyle.add(k));
-    Object.keys(NUM_FONTS).forEach((k) => out.numFont.add(k));
-    Object.keys(NUM_COLORS).forEach((k) => out.numColor.add(k));
-  }
+  const out = { textFont: new Set(["default"]), theme: new Set() };
+  for (const a of ACH) if (a.reward && u.ach.includes(a.id)) out[a.reward.type].add(a.reward.id);
+  if (u.isAdmin) Object.keys(TEXT_FONTS).forEach((k) => out.textFont.add(k));
   if (Array.isArray(u.grantedFonts)) u.grantedFonts.forEach((k) => out.textFont.add(k));
   return out;
+}
+function ownsTheme(u, id) {
+  const th = THEMES[id];
+  if (u.isAdmin || (!th.cost && !th.unlock)) return true;
+  return th.unlock ? unlockedCosmetics(u).theme.has(id) : u.owned.includes(id);
+}
+function themeList(u) {
+  const now = season().key;
+  return Object.entries(THEMES).map(([id, th]) => {
+    const a = th.unlock && ACH.find((x) => x.id === th.unlock);
+    return { id, name: th.name, vars: themeVars(id), owned: ownsTheme(u, id), cost: SHOP[id]?.cost || null,
+      season: th.season || null, inSeason: !th.season || th.season === now, unlock: a?.name || null, how: a?.text || null };
+  });
 }
 
 function award(u) {
@@ -407,7 +356,7 @@ function migrate(u) {
     streak: 0, bestStreak: 0, bestBvs: 0, cellsTotal: 0, ach: [], trophies: [], loginDay: "", loginStreak: 0,
     dailyDone: "", dailyDay: "", dailyTime: 0,
     avatar: "shield", country: "", bio: "", friends: [],
-    boardStyle: "classic", numFont: "sans", numColor: "classic", textFont: "default",
+    textFont: "default",
     grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
     privateProfile: false, hideOnline: false, hideStats: false, hideCountry: false, allowDMs: true, allowFriendRequests: true, blockedUsers: [],
     dungeonStats: { easy: { runs: 0, floors: 0, deepest: 0 }, normal: { runs: 0, floors: 0, deepest: 0 }, hard: { runs: 0, floors: 0, deepest: 0 }, nightmare: { runs: 0, floors: 0, deepest: 0 } },
@@ -417,6 +366,7 @@ function migrate(u) {
   for (const d of ["easy", "normal", "hard", "nightmare"]) u.dungeonStats[d] ||= { runs: 0, floors: 0, deepest: 0 };
   if (!["easy", "normal", "hard", "nightmare"].includes(u.dungeonDifficulty)) u.dungeonDifficulty = "normal";
   if (ADMIN_USERS.has(String(u.name || "").toLowerCase())) u.isAdmin = true;
+  if (u.theme && !Object.hasOwn(THEMES, u.theme)) u.theme = Object.hasOwn(RETIRED, u.theme) ? RETIRED[u.theme] : "classic";
   return u;
 }
 
@@ -496,7 +446,6 @@ function layMines(w, h, m, start) {
   // Protect only the first clicked cell. Adjacent cells may contain mines,
   // so the first click is safe without guaranteeing a zero/opening.
   let pool = [...Array(w * h).keys()].filter((i) => i !== start);
-  if (pool.length < m) pool = [...Array(w * h).keys()].filter((i) => i !== start);
   const mine = new Uint8Array(w * h);
   for (let k = 0; k < m; k++) {
     const j = k + crypto.randomInt(pool.length - k);
@@ -683,18 +632,16 @@ function profile(u) {
   });
   const club = db.clubs[u.club];
   const unl = unlockedCosmetics(u);
-  const freeThemes = Object.entries(THEMES).filter(([, t]) => !t[10]).map(([id, t]) => ({ id, name: t[0], colors: t.slice(1, 10) }));
-  const { salt, hash, tokenHash, counters, claimed, ...pub } = u;
+  const { salt, hash, tokenHash, counters, claimed, ipFingerprint, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
     achievements: ACH.map((a) => ({ id: a.id, name: a.name, text: a.text, gems: a.gems, have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id), reward: a.reward })),
     trophies: TROPHIES.map((t) => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc, done: u.trophies.includes(t.id) })),
-    cosmetics: { boardStyle: BOARD_STYLES, numFont: NUM_FONTS, numColor: NUM_COLORS, textFont: TEXT_FONTS },
-    unlocked: { boardStyle: [...unl.boardStyle], numFont: [...unl.numFont], numColor: [...unl.numColor], textFont: [...unl.textFont] },
-    avatars: AVATARS, countries: COUNTRIES, freeThemes,
-    colors: (THEMES[u.theme] || THEMES.classic).slice(1, 10),
-    night: NIGHT.has(u.theme),
+    cosmetics: { textFont: TEXT_FONTS },
+    unlocked: { textFont: [...unl.textFont] },
+    avatars: AVATARS, countries: COUNTRIES, themes: themeList(u),
+    theme: { vars: themeVars(u.theme), night: !!THEMES[u.theme]?.night },
     canClaimDaily: u.loginDay !== dayId(),
     dailyPlayed: u.dailyDone === dayId(),
     friends: (u.friends || []).map((fid) => db.users[fid]).filter(Boolean).map((f) => ({
@@ -952,8 +899,9 @@ function floorCleared(u, run) {
     if (met) {
       const bonus = goldFor(u, Math.round((2 + run.floor) * rewardMult));
       gold += bonus;
-      if (chance(run.room === "clock" ? 12 : 4)) gems += 1;
-      note = "Goal met: +" + bonus + " gold, +" + bonusGems + " gems (included above)";
+      const bonusGems = chance(run.room === "clock" ? 12 : 4) ? 1 : 0;
+      gems += bonusGems;
+      note = "Goal met: +" + bonus + " gold" + (bonusGems ? ", +1 gem" : "") + " (included above)";
     } else note = "Goal missed this time";
   }
   if (run.room === "frost" && chance(12)) gems += 1;
@@ -1260,9 +1208,9 @@ const handlers = {
     if (u.loginDay === dayId()) return;
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     u.loginStreak = u.loginDay === yesterday ? u.loginStreak + 1 : 1; u.loginDay = dayId();
-    const gold = 2 + Math.min(u.loginStreak - 1, 6), gems = u.loginStreak % 7 === 0 && chance(10) ? 1 : 0;
-    u.gold += gold; u.gems += gems; if (chance(20)) u.iron += 1;
-    toast(u.id, `Day ${u.loginStreak}: +${gold} gold${gems ? ", +1 gem" : ""}${u.iron ? "" : ""}`);
+    const gold = 2 + Math.min(u.loginStreak - 1, 6), gems = u.loginStreak % 7 === 0 && chance(10) ? 1 : 0, iron = chance(20) ? 1 : 0;
+    u.gold += gold; u.gems += gems; u.iron += iron;
+    toast(u.id, `Day ${u.loginStreak}: +${gold} gold${iron ? ", +1 iron" : ""}${gems ? ", +1 gem" : ""}`);
     award(u); touch(u); sendMe(u);
   },
   setProfile(u, msg) {
@@ -1313,9 +1261,9 @@ const handlers = {
   },
   equip(u, msg) {
     const { kind, id } = msg;
-    if (kind === "theme") { if (Object.hasOwn(THEMES, id) && (!THEMES[id][10] || u.owned.includes(id) || u.isAdmin)) { u.theme = id; touch(u); sendMe(u); } return; }
+    if (kind === "theme") { if (Object.hasOwn(THEMES, id) && ownsTheme(u, id)) { u.theme = id; touch(u); sendMe(u); } return; }
     const unl = unlockedCosmetics(u);
-    if (unl[kind] && unl[kind].has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, "Style equipped."); }
+    if (kind === "textFont" && unl.textFont.has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, "Style equipped."); }
     else toast(u.id, "That style is still locked. Unlock its achievement first.");
   },
   upgrade(u, msg) {
@@ -1336,6 +1284,8 @@ const handlers = {
     let replay = (u.replays || []).find((r) => Number(r.gameId) === Number(id)) || db.games[id];
     if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
     if (!replay) return toast(u.id, "Replay not found yet, or this run is still in progress on another account.");
+    if (replay.mode === "Daily" && new Date(replay.created).toISOString().slice(0, 10) === dayId() && u.dailyDone !== dayId())
+      return toast(u.id, "Play today's board first, then you can watch other runs of it.");
     send(u.id, { t: "replay", replay, gameId: Number(id) });
   },
   replay_get(u, msg) {
@@ -1435,7 +1385,7 @@ const handlers = {
     if (!u.owned.includes(key)) { if (!pay(u, item.cost)) return toast(u.id, "You can't afford that yet."); u.owned.push(key); }
     if (item.type === "theme") u.theme = msg.id; else u.title = title; touch(u); sendMe(u);
   },
-  classic(u) { u.theme = "classic"; u.title = ""; u.boardStyle = "classic"; u.numFont = "courier"; u.numColor = "classic"; u.textFont = "default"; touch(u); sendMe(u); },
+  classic(u) { u.theme = "classic"; u.title = ""; u.textFont = "default"; touch(u); sendMe(u); },
   clubs(u) { send(u.id, { t: "clubs", list: Object.values(db.clubs).map((c) => ({ id: c.id, name: c.name, tag: c.tag, size: c.members.length })).slice(0, 100) }); },
   clubCreate(u, msg) {
     const name = clean(msg.name, 24), tag = clean(msg.tag, 4).toUpperCase(); if (u.club) return toast(u.id, "Leave your club first.");
