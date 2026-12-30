@@ -6,8 +6,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "npm run check",
-    "check": "node scripts/check.js"
+    "test": "npm run check && npm run test:unit",
+    "check": "node scripts/check.js",
+    "test:unit": "node --test --test-timeout=60000 test/unit.test.js test/integration.test.js"
   },
   "engines": {
     "node": ">=18"
