@@ -100,10 +100,10 @@ label{cursor:pointer}
 
 /* face: the 17px sprite at exactly 2x, with the button sized around it so nothing is cut off */
 #smiley{position:relative;flex:0 0 38px;width:38px;height:38px;padding:0;background:var(--win)}
-#smiley::before{content:"";position:absolute;inset:0;background:var(--faces) 0 0/136px 34px no-repeat;image-rendering:pixelated}
-#smiley.face-surprised::before{background-position:-34px 0}
-#smiley.face-lost::before{background-position:-68px 0}
-#smiley.face-won::before{background-position:-102px 0}
+#smiley::before{content:"";position:absolute;inset:4px;background:var(--faces) 0 0/104px 26px no-repeat;image-rendering:pixelated}
+#smiley.face-surprised::before{background-position:-26px 0}
+#smiley.face-lost::before{background-position:-52px 0}
+#smiley.face-won::before{background-position:-78px 0}
 #smiley:active::before{transform:translate(1px,1px)}
 #smiley.face-won.face-record{box-shadow:0 0 0 3px #ffd400,0 0 12px 2px #ffd400}
 #smiley:hover{filter:brightness(1.08)}
@@ -162,6 +162,19 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 .run-results{width:280px;flex:0 0 280px;text-align:left}
 .rr-analysis{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
 #custom-rating{align-self:center}
+.mini-board{display:grid;--cell:26px;width:max-content;touch-action:manipulation}
+.mini-board .cell{padding:0;min-width:0;min-height:0;cursor:pointer}
+.cell.zmine::after{background:var(--tiles) 100% 0/1100% 100% no-repeat}
+.cell.pz-start{box-shadow:inset 0 0 0 2px #2f6cb3}
+.cell.pz-reach{opacity:.55}
+.event-head{border-left:6px solid #d8a500;padding:4px 12px;margin-bottom:10px}
+.event-head h2{margin:0}.event-head p{margin:4px 0}
+.event-boards,.event-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.event-foot{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:10px}
+.event-board{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+tr.me-row td{font-weight:bold}
+.zini-dialog{max-width:min(96vw,1000px);max-height:92vh;overflow:auto;background:var(--win);color:var(--ink);border:2px solid var(--lo);padding:10px}
+.cell.znow{outline:3px solid #e0a000;outline-offset:-3px}
 .rr-guesses{margin:4px 0 0;padding-left:18px;max-height:220px;overflow:auto}
 .rr-heading{font-weight:700;font-size:15px;margin-bottom:3px}
 .rr-sub{font-size:11px;color:var(--dim);margin-bottom:8px}
@@ -308,8 +321,6 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,footer{display:none!important}body{background:#fff;padding:0}}
 
 /* a bit crooked on purpose. the board stays straight */
-.sidebar button:nth-of-type(3n){margin-left:2px}
-.sidebar button:nth-of-type(4n){width:97%}
 </style>
 <link rel="icon" type="image/webp" href="data:image/webp;base64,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">
 <link rel="manifest" href="/manifest.json">
@@ -338,6 +349,8 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
           <div class="packet">
             <div class="packet-title">Menu</div>
             <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
+            <button data-group="compete" data-icon="medal"><span>Compete</span></button>
+            <button data-group="puzzles" data-icon="puzzle"><span>Puzzles</span></button>
             <button data-group="progress" data-icon="trophy"><span>Progress</span></button>
             <button data-group="social" data-icon="people"><span id="social-btn">Social</span></button>
             <button data-group="style" id="style-btn" data-icon="cart"><span>Customize</span></button>
@@ -359,7 +372,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
           <div id="play">
             <div class="sunk welcome-card" id="welcome-card">
               <h2>Minesweeper</h2>
-              <p>dont click the mines. first one is safe.</p>
+              <p>dont click the mines. first square is safe, after that its up to you.</p>
               <b>Quick start</b>
               <ul style="margin:5px 0 8px;padding-left:20px"><li>Click a square to reveal it.</li><li>Numbers tell you how many mines touch that square.</li><li>Right-click (or use Flag mode) to mark a mine.</li></ul>
               <div class="row"><button id="welcome-start" class="btn-go">Start Beginner</button><button id="welcome-modes">More game modes</button></div>
@@ -402,7 +415,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.12.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.0.0 - update log</button></footer>
   </div>
 </div>
 
@@ -422,6 +435,10 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 <script src="/client/numbers.js"></script>
 <script src="/client/difficulty.js"></script>
 <script src="/client/analysis.js"></script>
+<script src="/client/zini.js"></script>
+<script src="/client/zinicalc.js"></script>
+<script src="/client/puzzles.js"></script>
+<script src="/client/compete.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -429,6 +446,14 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.0.0</b> - the competition update<br>
+    - Compete: a new event every week, same boards for everyone, one try each, medals and prizes<br>
+    - Puzzles: solve boards that need real patterns, or make and publish your own<br>
+    - No Guess mode with its own records<br>
+    - normal boards are fully random now. only your first square is safe, no more free giant openings<br>
+    - ZiNi is calculated properly instead of estimated, and theres a ZiNi calculator under Play<br>
+    - efficiency can go over 100% like it should<br>
+    - simpler icons, smaller smiley<br><br>
     <b>2.12.0</b><br>
     - after a game, see which moves were guesses and your odds of surviving them<br>
     - custom boards are rated and pay by difficulty, with skulls from 10000<br>
@@ -510,70 +535,74 @@ function pix(art, size = 16) {
   return Object.entries(paths).map(([c, d]) => `<path fill="${INK[c]}" d="${d}"/>`).join("");
 }
 const svgIcon = (art) => `<svg class="ico" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${pix(art)}</svg>`;
+// Kept deliberately plain: one shape in the text colour. Only money, seasons and warnings get a colour.
 const ICON_ART = {
-  play: "kk........ kkkk...... kkkkkk.... kkkkkkkk.. kkkkkkkkk. kkkkkkkk.. kkkkkk.... kkkk...... kk........",
-  pause: ".kk..kk. kkk..kkk kkk..kkk kkk..kkk kkk..kkk kkk..kkk kkk..kkk .kk..kk.",
+  play: "kk....... kkkk..... kkkkkk... kkkkkkkk. kkkkkkkkk kkkkkkkk. kkkkkk... kkkk..... kk.......",
+  pause: "kkk.kkk kkk.kkk kkk.kkk kkk.kkk kkk.kkk kkk.kkk kkk.kkk kkk.kkk",
   first: "kk.....k kk...kkk kk.kkkkk kkkkkkkk kk.kkkkk kk...kkk kk.....k",
   last: "k.....kk kkk...kk kkkkk.kk kkkkkkkk kkkkk.kk kkk...kk k.....kk",
   prev: ".....k ...kkk .kkkkk kkkkkk .kkkkk ...kkk .....k",
   next: "k..... kkk... kkkkk. kkkkkk kkkkk. kkk... k.....",
-  people: "..dddd........ .dttttd..ddd.. .dttttd.dtttd. .dttttd.dtttd. ..dttd...ddd.. .dddddd..dddd. dbbbbbbddggggd dbbbbbbddggggd dbbbbbbddggggd dddddddddddddd",
-  user: "....ddddd.... ...dtttttd... ..dtttttttd.. ..dtdtttdtd.. ..dtttttttd.. ..dttdddttd.. ...dtttttd... ....ddddd.... .....dtd..... ..ddddddddd.. .dbbbbbwbbbd. dbbbbbbwbbbbd ddddddddddddd",
-  addUser: "...ddddd....... ..dtttttd...... ..dtdtdtd...g.. ..dtttttd...g.. ..dtdddtd.ggggg ...ddddd....g.. ..ddddddd...g.. .dbbbbbbbd..... dbbbbbbbbbd.... ddddddddddd....",
-  cart: "kk............ .kk........... ..kkkkkkkkkkkk ..kyyoyyoyyok. ..kyyoyyoyyok. ...kyyoyyoyk.. ...kkkkkkkkk.. ...k.......... ...kkkkkkkkk.. ....kk....kk.. ....kk....kk..",
-  gift: "...yy..yy... ..y..yy..y.. ...yyyyyy... ddddddyydddd drrrrryyrrrd ddddddyydddd .drrrryyrrd. .drrrryyrrd. .drrrryyrrd. .drrrryyrrd. .dddddyyddd.",
-  grid: "kkkkk.kkkk. kwwwk.kwwk. kwwwk.kwwk. kwwwk.kkkk. kkkkk...... ........... kkkk..kkkkk kwwk..kwwwk kwwk..kwwwk kkkk..kwwwk ......kkkkk",
-  mine: "......d...... .d....d....d. ..d.ddddd.d.. ...ddddddd... ..ddwwddddd.. ..ddwwddddd.. ddddddddddddd ..ddddddddd.. ..ddddddddd.. ...ddddddd... ..d.ddddd.d.. .d....d....d. ......d......",
-  trophy: "..ddddddddd.. dddyywyyyyddd d.dyywyyyyd.d d.dyywyyyyd.d ddddywyyydddd ....dyyyd.... .....dyd..... .....dyd..... ....ddddd.... ...dnnnnnd... ...ddddddd...",
-  lock: "...kkkk... ..k....k.. ..k....k.. ..k....k.. dddddddddd dyyyyyyyyd dyyyddyyyd dyyyddyyyd dyyyydyyyd dyyyyyyyyd dddddddddd",
-  pick: "...sssss..... .ss..nn.sss.. s....nn....s. .....nn.....s .....nn...... .....nn...... .....nn...... .....nn...... .....nn...... .....nn......",
-  gloves: "...d.d.d... ..dndndnd.. ..dndndnd.. ..dndndnd.. d.dnnnnnd.. ndnnnnnnd.. dnnnnnnnd.. .dnnnnnnd.. ..dnnnnd... ..dyyyyd... ..dddddd...",
-  amulet: "k.........k .k.......k. ..k.....k.. ...k...k... ....k.k.... ....ddd.... ...dyyyd... ..dyyryyd.. ..dyrrryd.. ..dyyryyd.. ...dyyyd... ....ddd....",
-  helmet: "....ddddd.... ..ddsswsssd.. .dsswsssssd.. .dswsssssssd. dsssssssssssd ddddddddddddd dsd..dsd..dsd ddd..ddd..ddd",
-  lantern: "....kkk.... ...k...k... ...ddddd... ..dsssssd.. ..dyywyyd.. ..dyyoyyd.. ..dyoooyd.. ..dyyoyyd.. ..dsssssd.. .ddddddddd.",
-  vest: ".ddd....ddd. dggd....dggd dgggd..dgggd dggggddggggd .dgggddgggd. .dgyygdyygd. .dgyygdyygd. .dgggddgggd. .dgggddgggd. .dddddddddd.",
-  gold: "...dddd... .ddyyyydd. .dywyyyyd. dywyyooyyd dywyyooyyd dyyyyooyyd dyyyyooyyd .dyyyyyyd. .ddyyyydd. ...dddd...",
-  iron: "....ddddddd.. ...dwwwwwsdd. ..dwssssssdsd .ddddddddddsd .dsssssssssdd .dsssssssssd. .ddddddddddd.",
-  gems: "..ddddddd.. .dwwcccccd. dwccccccccd ddddddddddd .dwcccccbd. ..dwcccbd.. ...dccbd... ....dbd.... .....d.....",
-  winter: ".....b..... ..b..b..b.. ...b.b.b... .b..bbb..b. ..bbbwbbb.. bbbbwwwbbbb ..bbbwbbb.. .b..bbb..b. ...b.b.b... ..b..b..b.. .....b.....",
-  spring: "....mmm.... .mm.mmm.mm. mmmm.m.mmmm mmmmyyymmmm .mm.yyy.mm. ...myyym... ..mmm.mmm.. ..mmm.mmm.. ...m...m...",
-  summer: "....ddddd.... ..ddttottdd.. .dttottotttd. dtotttotttotd dtttotottottd .dtttooottd.. ..dttoootd... ....dooo..... ....ddddd....",
-  autumn: "......oo..... ....o.oo.o... .o..oooooo..o .ooooooooooo. ..ooonooonoo. oooooonnnoooo .ooooonnooo.. ...ooonooo... ......n...... ......n......",
-  xp: ".....d..... ....dpd.... ....dpd.... dddddpddddd dppppwppppd .dpppppppd. ..dpppppd.. ..dppdppd.. .dppd.dppd. .ddd...ddd.",
-  level: ".....d..... ....dgd.... ...dgwgd... ..dgwgggd.. .dgwgggggd. dddgwgggddd ...dgggd... ...dgggd... ...dgggd... ...ddddd...",
-  streak: "......r..... .....rr..... ....rrr..r.. ..r.rrrr.rr. .rr.rorrrrr. .rrrooorrrr. rrrooyooorrr rrrooyyooorr .rroyyyyoor. ..rooyyoor... ...rrrrrr....",
-  rank: "bbb...rrr .bbb.rrr. ..bbbrr.. ...brr... ..ddddd.. .dyyyyyd. dyywyyyyd dyyyyyyyd .dyyyyyd. ..ddddd..",
-  heart: ".ddd...ddd. drwrd.drrrd dwrrrdrrrrd drrrrrrrrrd drrrrrrrrrd .drrrrrrrd. ..drrrrrd.. ...drrrd... ....drd.... .....d.....",
-  shield: "ddddddddddd dbwwbbbbbbd dbwbbbbbbbd dbbbbyybbbd dbbbyyyybbd dbbbbyybbbd .dbbbbbbbd. .dbbbbbbbd. ..dbbbbbd.. ...dbbbd... ....ddd....",
-  flag: ".....rrk.... ...rrrrk.... .rrrrrrk.... ...rrrrk.... .....rrk.... .......k.... .......k.... .......k.... .....kkkkk.. ...kkkkkkkkk",
-  radar: "....kkkkk.... ..kk.....kk.. .k...ggg...k. .k..g...g.gk. k..g..g..gg.k k..g.ggggg..k k..g..g..g..k .k..g...g..k. .k...ggg...k. ..kk.....kk.. ....kkkkk....",
-  clock: "....ddddd.... ..ddwwdwwdd.. .dwwwwdwwwwd. .dwwwwdwwwwd. dwwwwwdwwwwwd ddwwwwddddwdd dwwwwwwwwwwwd .dwwwwwwwwwd. .dwwwwwwwwwd. ..ddwwdwwdd.. ....ddddd....",
-  click: "k......... kk........ kwk....... kwwk...... kwwwk..... kwwwwk.... kwwwwwk... kwwwwwwk.. kwwwkkkkk. kwkwk..... kk.kwk.... k..kwk.... ....kk....",
-  speed: ".....ddddd ....dyyyd. ...dyyyd.. ..dyyyd... .dyyyddddd ddddyyyyd. ....dyyd.. ...dyyd... ...dyd.... ..dyd..... ..dd......",
+  people: "..kk...kk.. .kkkk.kkkk. .kkkk.kkkk. ..kk...kk.. ........... .kkkk.kkkk. kkkkk.kkkkk kkkkk.kkkkk",
+  user: "...kkk... ..kkkkk.. ..kkkkk.. ..kkkkk.. ...kkk... ......... .kkkkkkk. kkkkkkkkk kkkkkkkkk kkkkkkkkk",
+  addUser: "..kkk...... .kkkkk..k.. .kkkkk..k.. ..kkk.kkkkk ........k.. .kkkkk..k.. kkkkkkk.... kkkkkkk....",
+  cart: "kk......... .kkkkkkkkkk .kkkkkkkkkk ..kkkkkkkk. ..kkkkkkkk. ..kkkkkkk.. ........... ..kk...kk.. ..kk...kk..",
+  gift: "..kk...kk.. ...kk.kk... kkkkk.kkkkk kkkkk.kkkkk ........... .kkkk.kkkk. .kkkk.kkkk. .kkkk.kkkk. .kkkk.kkkk.",
+  grid: "kkkkk.kkkkk kkkkk.kkkkk kkkkk.kkkkk kkkkk.kkkkk ........... kkkkk.kkkkk kkkkk.kkkkk kkkkk.kkkkk kkkkk.kkkkk",
+  mine: ".....k..... .k..kkk..k. ..kkkkkkk.. ..k..kkkk.. .kk..kkkkk. kkkkkkkkkkk .kkkkkkkkk. ..kkkkkkk.. ..kkkkkkk.. .k..kkk..k. .....k.....",
+  puzzle: "...kkk..... ...kkk..... kkkkkkkkk.. kkkkkkkkk.. kkkkkkkkkkk kkkkkkkkkkk kkkkkkkkkkk kkkkkkkkk.. kkk...kkk.. kkk...kkk..",
+  medal: "kkk...kkk kkk...kkk .kkk.kkk. ..kkkkk.. ...kkk... ..kkkkk.. .kkkkkkk. .kkkkkkk. .kkkkkkk. ..kkkkk..",
+  calc: "kkkkkkkkk k.......k k.......k kkkkkkkkk k.kk.kk.k kkkkkkkkk k.kk.kk.k kkkkkkkkk k.kk.kk.k kkkkkkkkk",
+  trophy: "kkkkkkkkkkk k.kkkkkkk.k k.kkkkkkk.k .kkkkkkkkk. ...kkkkk... ....kkk.... .....k..... .....k..... ...kkkkk...",
+  lock: "..kkkkk.. .kk...kk. .kk...kk. kkkkkkkkk kkkkkkkkk kkkk.kkkk kkkk.kkkk kkkkkkkkk kkkkkkkkk",
+  pick: "..kkkkkkk.. .kk..k..kk. kk...k...kk k....k....k .....k..... .....k..... .....k..... .....k..... .....k..... .....k.....",
+  gloves: "..k.k.k.. ..k.k.k.. ..k.k.k.k ..kkkkk.k k.kkkkkkk kkkkkkkk. .kkkkkkk. ..kkkkk.. ......... ..kkkkk..",
+  amulet: "k.......k .k.....k. ..k...k.. ...k.k... ....k.... ...kkk... ..kkkkk.. ..kkkkk.. ...kkk...",
+  helmet: "...kkkkk... .kkkkkkkkk. .kkkkkkkkk. kkkkkkkkkkk kkkkkkkkkkk ........... kk..kkk..kk kk..kkk..kk",
+  lantern: "...kkk... ..k...k.. ..kkkkk.. ......... .kkkkkkk. .kk.y.kk. .kk.y.kk. .kkkkkkk. ......... .kkkkkkk.",
+  vest: ".kk....kk. kkkk..kkkk kkkkkkkkkk .kkkkkkkk. .kkkkkkkk. .kkkkkkkk. .kkkkkkkk. .kkkkkkkk.",
+  gold: "..ddddd.. .dyyyyyd. dyyyyyyyd dyyydyyyd dyyydyyyd dyyydyyyd dyyyyyyyd .dyyyyyd. ..ddddd..",
+  iron: "..ddddddd.. .dsssssssd. .dsssssssd. dsssssssssd dsssssssssd ddddddddddd",
+  gems: "..ddddddd.. .dcccccccd. dcccccccccd ddddddddddd .dcccccccd. ..dcccccd.. ...dcccd... ....dcd.... .....d.....",
+  winter: ".....b..... .b..b..b..b ..b.b.b.b.. ...bbbbb... ..b.b.b.b.. .b..b..b..b .....b.....",
+  spring: "...mmm... ...mmm... mmm.m.mmm mmmyyymmm mmm.y.mmm ...mmm... ...mmm...",
+  summer: "...ooooo... .oo.o.o.oo. o.o.o.o.o.o o.o.o.o.o.o .o.o.o.o.o. ..o.ooo.o.. ...ooooo...",
+  autumn: "....oo... ..oooo.o. .oooooooo ooooooooo oooooooo. .ooooooo. ..ooon... ....n.... ....n....",
+  xp: "....k.... ....k.... ...kkk... kkkkkkkkk .kkkkkkk. ..kkkkk.. ..kkkkk.. .kk...kk. .k.....k.",
+  level: "....k.... ...kkk... ..kkkkk.. .kkkkkkk. kkkkkkkkk ...kkk... ...kkk... ...kkk... ...kkk...",
+  streak: "...r..... ...rr.... ..rrrr... .rrrrr.r. rrrrrrrrr rrrrrrrrr rrrr.rrrr .rr...rr. ..rr.rr..",
+  rank: "......kkk ......kkk ...kkkkkk ...kkkkkk ...kkkkkk kkkkkkkkk kkkkkkkkk kkkkkkkkk",
+  heart: ".rrr.rrr. rrrrrrrrr rrrrrrrrr rrrrrrrrr .rrrrrrr. ..rrrrr.. ...rrr... ....r....",
+  shield: "kkkkkkkkk kkkkkkkkk kkkkkkkkk kkkkkkkkk kkkkkkkkk .kkkkkkk. .kkkkkkk. ..kkkkk.. ....k....",
+  flag: "....rrk.. ..rrrrk.. rrrrrrk.. ..rrrrk.. ....rrk.. ......k.. ......k.. ......k.. ...kkkkkk",
+  radar: "..kkkkk.. .k.....k. k...k...k k..k....k k.k.kkk.k k..k....k k...k...k .k.....k. ..kkkkk..",
+  clock: "..kkkkk.. .k.....k. k...k...k k...k...k k...kkk.k k.......k k.......k .k.....k. ..kkkkk..",
+  click: "k....... kk...... kkk..... kkkk.... kkkkk... kkkkkk.. kkkkkkk. kkkk.... k..kk... ...kk... ....kk..",
+  speed: ".....kk ....kk. ...kk.. ..kk... .kkkkkk ....kk. ...kk.. ..kk... .kk.... kk.....",
   help: "..kkkk... .kk..kk.. kk....kk. ......kk. .....kk.. ....kk... ....kk... ......... ....kk... ....kk...",
   fit: "kkkk...kkkk k.........k k.........k k.........k ........... ........... ........... k.........k k.........k k.........k kkkk...kkkk",
-  zoom: "..kkkk..... .k....k.... k.ww...k... k.w....k... k......k... k......k... .k....k.... ..kkkkkk... .......kkk. ........kkk .........kk",
-  bars1: "........sss ........sss ........sss ....sss.sss ....sss.sss ....sss.sss ggg.sss.sss ggg.sss.sss ggg.sss.sss",
-  bars2: "........sss ........sss ........sss ....yyy.sss ....yyy.sss ....yyy.sss yyy.yyy.sss yyy.yyy.sss yyy.yyy.sss",
-  bars3: "........rrr ........rrr ........rrr ....rrr.rrr ....rrr.rrr ....rrr.rrr rrr.rrr.rrr rrr.rrr.rrr rrr.rrr.rrr",
-  calendar: "..d.....d.. ddddddddddd drrrrrrrrrd ddddddddddd dwwwwwwwwwd dwdwdwdwdwd dwwwwwwwwwd dwdwdwrrwwd dwwwwwrrwwd ddddddddddd",
-  door: ".ddddddddd. .dnnnnnnnd. .dntttttnd. .dntnnntnd. .dnttttnnd. .dnnnnnnnd. .dnnnnnyyd. .dntttttnd. .dntnnntnd. .dnttttnnd. ddddddddddd",
-  swords: "ss.........ss sws.......sws .sws.....sws. ..sws...sws.. ...sws.sws... ....swsws.... .....sws..... ..y.swsws.y.. ..yyws.swyy.. ...yy...yy... ..nnyy.yynn.. .nn.......nn.",
-  chat: ".kkkkkkkkkk. kwwwwwwwwwwk kwwdwwwwdwwk kwwwwwwwwwwk kwdwwwwwwdwk kwwddddddwwk .kkkkkkkkkk. ...kwwk..... ...kwk...... ...kk.......",
-  globe: "....ddddd.... ..ddbbbbbdd.. .dbggbbbbbbd. .dggggbbggbd. dbgggbbbggggd dbbggbbbbgggd dbbgbbbbbbgbd .dbbbbggbbbd. .dbbbbgggbbd. ..ddbbgbbdd.. ....ddddd....",
-  send: "kk.......... kwwkk....... kwwwwkk..... .kwwwwwwkk.. ..kkkkkwwwwk .kwwwwwwkk.. kwwwwkk..... kwwkk....... kk..........",
-  scroll: ".ddddddddd.. dttttttttdd. .ddttttttd.. ..dtnnnntd.. ..dttttttd.. ..dtnnnntd.. ..dttttttd.. ..dtnnnttd.. ..dttttttdd. .ddttttttttd ..ddddddddd.",
-  hammer: "..ddddddd.. .dswssssssd .dssssssssd ..ddddnnddd ......nn... ......nn... ......nn... ......nn... ......nn... ......nn...",
-  list: "kk.kkkkkkkk kk.kkkkkkk. ........... kk.kkkkkkk. kk.kkkkkkkk ........... kk.kkkkkkkk kk.kkkkkk..",
-  palette: "....ddddd.... ..ddtttttdd.. .dttrrtttbbd. .dttrrtttbbd. dtttttttttttd dtggttttddttd dtggtttd..ddd .dtttttd..... .dttyyttdddd. ..ddyytttttd. ....ddddddd..",
-  tag: "ddddddd..... dyyyyyyd.... dyddyyyyd... dyddyyyyyd.. dyyyyyyyyyd. dyyyyyyyyyyd .dyyyyyyyyd. ..dyyyyyyd.. ...dyyyyd... ....dyyd.... .....dd.....",
-  check: "..........gg .........ggg ........ggg. gg.....ggg.. ggg...ggg... .ggg.ggg.... ..ggggg..... ...ggg...... ....g.......",
-  cross: "rr.....rr rrr...rrr .rrr.rrr. ..rrrrr.. ...rrr... ..rrrrr.. .rrr.rrr. rrr...rrr rr.....rr",
-  reload: "....kkkk..k. ..kk....kkk. .k.......kk. k......kkkk. k........... k........... k.........k. .k.......kk. ..kk....kk.. ....kkkk....",
-  login: "......kkkkkk ...........k ....gg.....k ....ggg....k ggggggggg..k gggggggggg.k ggggggggg..k ....ggg....k ....gg.....k ...........k ......kkkkkk",
-  logout: "kkkkkk...... k........... k.......rr.. k.......rrr. k...rrrrrrrr k...rrrrrrrr k...rrrrrrrr k.......rrr. k.......rr.. k........... kkkkkk......",
-  mute: ".....k........ ....kk........ kkkkwk.r...r. kwwwwk..r.r.. kwwwwk...r... kwwwwk..r.r.. kkkkwk.r...r. ....kk........ .....k........",
-  megaphone: "..........dd ........ddrd ......ddrrrd ddddddrrrrrd dwwwwdrrrrrd dwwwwdrrrrrd ddddddrrrrrd ..dnd.ddrrrd ..dnd...ddrd ..ddd.....dd",
+  zoom: "..kkkk..... .k....k.... k......k... k......k... k......k... k......k... .k....k.... ..kkkkkk... .......kk.. ........kk. .........kk",
+  bars1: "......... ......... ......... ......... ......... kkk...... kkk...... kkk......",
+  bars2: "......... ......... ...kkk... ...kkk... ...kkk... kkkkkk... kkkkkk... kkkkkk...",
+  bars3: "......kkk ......kkk ...kkkkkk ...kkkkkk ...kkkkkk kkkkkkkkk kkkkkkkkk kkkkkkkkk",
+  calendar: ".kk...kk. kkkkkkkkk kkkkkkkkk k.......k k.kk.kk.k k.......k k.kk.kk.k k.......k kkkkkkkkk",
+  door: ".kkkkkkk. .kkkkkkk. .kkkkkkk. .kkkkkkk. .kkkkk.k. .kkkkkkk. .kkkkkkk. .kkkkkkk. .kkkkkkk. kkkkkkkkk",
+  swords: "k.........k kk.......kk .kk.....kk. ..kk...kk.. ...kk.kk... ....kkk.... ...kk.kk... k.kk...kk.k .kk.....kk. k.k.....k.k",
+  chat: "kkkkkkkkkkk kkkkkkkkkkk kk..k.k..kk kkkkkkkkkkk kkkkkkkkkkk ..kkk...... ..kk....... ..k........",
+  globe: "...kkkkk... ..k..k..k.. .k..k.k..k. k...k.k...k kkkkkkkkkkk k...k.k...k .k..k.k..k. ..k..k..k.. ...kkkkk...",
+  send: "kk......... kkkk....... .kkkkkk.... ..kkkkkkkk. ....kkkkkkk ..kkkkkkkk. .kkkkkk.... kkkk....... kk.........",
+  scroll: "kkkkkkkkk kkkkkkkkk kk.....kk kkkkkkkkk kk.....kk kkkkkkkkk kk...kkkk kkkkkkkkk kkkkkkkkk",
+  hammer: ".kkkkkkk. kkkkkkkkk kkkkkkkkk ....kk... ....kk... ....kk... ....kk... ....kk... ....kk...",
+  list: "kk.kkkkkkkk kk.kkkkkkkk ........... kk.kkkkkkkk kk.kkkkkkkk ........... kk.kkkkkkkk kk.kkkkkkkk",
+  palette: "...kkkkk... .kkkkkkkkk. .kk.kk.kkk. kkkkkkkk.kk kkkkkkkkkkk k.kkkkk.... kkkkkkk.... .kk.kkkk... ..kkkkkk...",
+  tag: "kkkkkk... k.kkkkk.. kkkkkkkk. kkkkkkkkk kkkkkkkkk .kkkkkkk. ..kkkkk.. ...kkk...",
+  check: "........kk .......kkk ......kkk. kk...kkk.. kkk.kkk... .kkkkk.... ..kkk..... ...k......",
+  cross: "kk.....kk kkk...kkk .kkk.kkk. ..kkkkk.. ...kkk... ..kkkkk.. .kkk.kkk. kkk...kkk kk.....kk",
+  reload: "...kkkk..k .kk...kkkk .k.....kkk k.....kkkk k......... k........k .k......k. .kk....kk. ...kkkk...",
+  login: "......kkkk .........k ...k.....k ...kk....k kkkkkk...k kkkkkkk..k kkkkkk...k ...kk....k ...k.....k .........k ......kkkk",
+  logout: "kkkk...... k......... k.....k... k.....kk.. k..kkkkkk. k..kkkkkkk k..kkkkkk. k.....kk.. k.....k... k......... kkkk......",
+  mute: "...k....... ..kk.r...r. kkkk..r.r.. kkkk...r... kkkk..r.r.. ..kk.r...r. ...k.......",
+  megaphone: "........kk ......kkkk kkkkkkkkkk kkkkkkkkkk kkkkkkkkkk kkkkkkkkkk .kk...kkkk .kk.....kk",
 };
 const ICONS = Object.fromEntries(Object.entries(ICON_ART).map(([k, v]) => [k, svgIcon(v)]));
 
@@ -621,7 +650,7 @@ const decorateText = (html) => html.replace(/([+-]?\d[\d,]*)(g\b| (?:gold|iron|g
 });
 // which icon goes on which button
 const BUTTON_ICONS = [
-  ["[data-tab=play]", "play"], ["[data-tab=history]", "clock"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
+  ["[data-tab=play]", "play"], ["[data-tab=zini]", "calc"], ["[data-tab=puzzles]", "puzzle"], ["[data-tab=pzedit]", "grid"], ["[data-tab=compete]", "medal"], ["[data-pz-play]", "play"], ["[data-tab=history]", "clock"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
   ["[data-tab=online]", "globe"], ["[data-tab=friends]", "people"], ["[data-tab=ranks]", "list"], ["[data-tab=club]", "shield"], ["[data-tab=styles]", "palette"], ["[data-tab=shop]", "cart"], ["[data-tab=settings]", "user"], ["[data-tab=admin]", "lock"],
   ["[data-cat=solo]", "mine"], ["[data-cat=dungeon]", "door"], ["[data-cat=duel]", "swords"], ["[data-cat=custom]", "grid"],
   ["[data-solo=beginner]", "bars1"], ["[data-solo=intermediate]", "bars2"], ["[data-solo=expert]", "bars3"], ["[data-solo=custom]", "play"], ["[data-daily]", "calendar"],
@@ -716,9 +745,11 @@ let replayReturnPath = "/play", profileReturnPath = "/play", keyboardCell = 0, r
 const chat = [];
 
 const GROUPS = {
-  play: [["play", "Play"]],
+  play: [["play", "Play"], ["zini", "ZiNi calculator"]],
+  compete: [["compete", "Weekly event"], ["ranks", "Leaderboards"]],
+  puzzles: [["puzzles", "Puzzles"], ["pzedit", "Make a puzzle"]],
   progress: [["quests", "Quests"], ["awards", "Achievements"], ["trophies", "Trophies", 1], ["gear", "Gear", 1], ["craft", "Crafting", 1]],
-  social: [["online", "Online"], ["friends", "Friends"], ["ranks", "Leaderboards"], ["club", "Clubs", 1]],
+  social: [["online", "Online"], ["friends", "Friends"], ["club", "Clubs", 1]],
   style: [["styles", "Themes & Styles"], ["shop", "Shop & Titles"]],
   me: [["profile", "My Profile"], ["history", "Run History"], ["settings", "Settings & Controls"]],
   admin: [["admin", "Admin Panel"]],
@@ -745,7 +776,8 @@ function drawLayout() {
   $("chat-label").textContent = unread ? "Chat (new message)" : "Chat";
   drawModes();
 }
-const MODE_NAMES = { beginner: "Beginner (9x9)", intermediate: "Intermediate (16x16)", expert: "Expert (30x16)", daily: "Daily board", dungeon: "Dungeon run", duel: "Duel a player", custom: "Custom size" };
+const SOLO_MODES = ["beginner", "intermediate", "expert", "ng_beginner", "ng_intermediate", "ng_expert"];
+const MODE_NAMES = { beginner: "Beginner (9x9)", intermediate: "Intermediate (16x16)", expert: "Expert (30x16)", ng_beginner: "No Guess Beginner", ng_intermediate: "No Guess Intermediate", ng_expert: "No Guess Expert", daily: "Daily board", dungeon: "Dungeon run", duel: "Duel a player", custom: "Custom size" };
 function currentMode() { return playCat !== "solo" ? playCat : game?.kind === "daily" ? "daily" : MODE_NAMES[game?.mode] && game.mode !== "custom" ? game.mode : lastMode === "custom" ? "beginner" : lastMode; }
 function drawModes() {
   const full = isFull(), now = currentMode();
@@ -754,7 +786,7 @@ function drawModes() {
   document.querySelectorAll("[data-catbox]").forEach((x) => (x.hidden = x.dataset.catbox !== playCat));
 }
 function pickMode(k) {
-  if (["beginner", "intermediate", "expert"].includes(k)) { playCat = "solo"; newSolo(k); }
+  if (SOLO_MODES.includes(k)) { playCat = "solo"; newSolo(k); }
   else if (k === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) { playCat = "solo"; send("daily"); } }
   else playCat = k;
   drawModes();
@@ -784,7 +816,7 @@ addEventListener("popstate", () => {
     const t = tabForPath(location.pathname); if (t) openTab(t);
   }
 });
-const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
+const TAB_PATHS = { play:"/play", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
 const PATH_TABS = { ...Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k])), "/profile": "settings" };
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
@@ -808,6 +840,8 @@ function openTab(t) {
   if (t !== "profile") { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; }
   if (trying && t !== "styles") tryTheme("");
   requestFor(t);
+  if (t === "puzzles") PuzzleTab.load();
+  if (t === "compete") Compete.load();
   if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
   if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
   drawPanel();
@@ -843,7 +877,7 @@ function toast(text) {
 function resetRunResults(){const panel=$("run-results");if(panel){panel.hidden=true;panel.innerHTML="";}}
 function showLossAnalysis(gameId) {
   const panel = $("run-results");
-  panel.innerHTML = `<div class="rr-heading">Mine hit · run #${Number(gameId)}</div><div class="rr-analysis" data-analysis="${Number(gameId)}">Checking your guesses…</div>`;
+  panel.innerHTML = `<div class="rr-heading">${game?.puzzle ? "Not quite, press the face to try again" : "Mine hit"} · run #${Number(gameId)}</div><div class="rr-analysis" data-analysis="${Number(gameId)}">Checking your guesses…</div>`;
   panel.hidden = false;
   Analysis.ask(gameId);
 }
@@ -854,7 +888,9 @@ function showWinPopup(p) {
   const rewards=["gold","iron","gems","xp","tokens"].filter(k=>Number(g[k])>0).map(k=>`<span class="rr-reward">${amount(k,"+"+g[k])}</span>`).join("");
   const stats=[["Time",`${Number(p.time||0).toFixed(2)}s`],["3BV",p.bv??"—"],["3BV/s",p.bvs??"—"],["ZiNi",p.zini??"—"],["Clicks",p.clicks??"—"],["Clicks/sec",p.cps??"—"],["Efficiency",`${p.eff??"—"}%`],["Left / right / chord",`${p.leftClicks??"—"} / ${p.rightClicks??"—"} / ${p.chords??"—"}`],["Win streak",`${p.streak??"—"} · Best ${p.bestStreak??"—"}`]];
   setTimeout(() => { if (!p.gameId) return; const box = document.createElement("div"); box.className = "rr-analysis"; box.dataset.analysis = p.gameId; box.textContent = "Checking your guesses…"; panel.appendChild(box); Analysis.ask(p.gameId); }, 0);
-  panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}${p.pb?", personal best":""}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":"Ranked"}</div><div class="rr-label">Run statistics</div><div class="rr-grid">${stats.map(([k,v])=>`<div class="rr-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div><div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
+  panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}${p.pb?", personal best":""}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":p.puzzleId?"Puzzle":p.event?"Weekly event":p.custom?"Unranked":"Ranked"}</div><div class="rr-label">Run statistics</div><div class="rr-grid">${stats.filter(([k])=>!p.puzzleId||["Time","Clicks","Clicks/sec","Left / right / chord"].includes(k)).map(([k,v])=>`<div class="rr-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div><div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
+  if (p.puzzleId) { const b = document.createElement("button"); b.className = "btn-go"; b.dataset.pzNext = p.puzzleId; b.textContent = "Next puzzle"; panel.querySelector("#rr-replay").before(b, " "); PuzzleTab.load(); }
+  if (p.event) { const b = document.createElement("button"); b.className = "btn-go"; b.dataset.tab = "compete"; b.textContent = "Back to the event"; panel.querySelector("#rr-replay").before(b, " "); }
   panel.hidden=false; decorate(panel);
   const replayButton=panel.querySelector("#rr-replay");
   replayButton.onclick=()=>{if(!p.replayId)return;replayButton.disabled=true;replayButton.textContent="Loading replay…";if(!send("replay_get",{id:p.replayId})){replayButton.disabled=false;replayButton.textContent="Watch full replay";decorate(panel);toast("Reconnect before opening this replay.");}};
@@ -946,6 +982,9 @@ function handle(m) {
     toast(m.text);
   }
   else if (m.t === "analysis") Analysis.receive(m);
+  else if (m.t === "puzzles") PuzzleTab.receive(m.list);
+  else if (m.t === "puzzle_report") { PuzzleMaker.report = m; if (tab === "pzedit") drawPanel(); }
+  else if (m.t === "compete") Compete.receive(m);
   else if (m.t === "history") { loaded("history"); History.data = m; if (tab === "history") drawPanel(); }
   else if (m.t === "clubs") { loaded("club"); clubList = m.list; drawPanel(); }
   else if (m.t === "board") { loaded("ranks"); boardType = m.type; rows = m.rows; drawPanel(); }
@@ -986,7 +1025,11 @@ function drawPanel() {
   if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
   if (loadState[tab] === "error") { $("panel").innerHTML = errorBlock(tab); decorate($("panel")); return; }
   if (loadState[tab] === "loading" && !{ history: History.data, club: clubList.length, online: onlineList.length, ranks: rows.length, admin: adminData }[tab]) { $("panel").innerHTML = loadingBlock(); return; }
-  if (tab === "history") {
+  if (tab === "zini") return ZiniCalc.mount($("panel"));
+  if (tab === "puzzles") h = PuzzleTab.html();
+  else if (tab === "pzedit") h = PuzzleMaker.html();
+  else if (tab === "compete") h = Compete.html();
+  else if (tab === "history") {
     h = History.html();
   } else if (tab === "admin") {
     const filtered = adminData.users.filter((u) => !adminFilter || (u.name + " " + u.id).toLowerCase().includes(adminFilter.toLowerCase()));
@@ -1089,13 +1132,13 @@ function drawPanel() {
     const pick = (id, cur, list) => `<select id="${id}">${list.map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("")}</select>`;
     const types = {
       "Records": { "pr:expert:time:all": "Records (filter by board, stat and period)" },
-      "Best times": { "alltime:beginner": "Beginner", "alltime:intermediate": "Intermediate", "alltime:expert": "Expert", daily: "Today's Board" },
+      "Best times": { "alltime:beginner": "Beginner", "alltime:intermediate": "Intermediate", "alltime:expert": "Expert", "alltime:ng_beginner": "No Guess Beginner", "alltime:ng_intermediate": "No Guess Intermediate", "alltime:ng_expert": "No Guess Expert", daily: "Today's Board" },
       "This season": { "season:beginner": "Season Beginner", "season:intermediate": "Season Intermediate", "season:expert": "Season Expert", dungeon: "Season Dungeon Depth" },
       "Skill": { speed: "Best 3BV/s", streak: "Win Streak", rating: "Duel Rating", duels: "Duel Wins" },
       "Competitive": { winrate: "Verified Win Rate (10+ games)", duelrate: "Duel Win Rate (10+ duels)" },
       "Totals": { wins: "Most Wins", level: "Level", trophies: "Trophies", achievements: "Achievements", deepest: "All-time Depth", cells: "Squares Opened", gold: "Richest", gems: "Gems", gear: "Gear", clubs: "Clubs" },
     };
-    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType || pr && k.startsWith("pr:") ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select>${pr ? pick("pr-mode", pm, [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["expert", "Expert"]]) + pick("pr-metric", pk, [["time", "Best time"], ["avg5", "Average of last 5 wins"], ["bvs", "Best 3BV/s"], ["eff", "Best efficiency"], ["wins", "Most wins"]]) + pick("pr-period", pp, [["cup", "This week's cup (resets Monday)"], ["all", "All time"], ["month", "Last 30 days"], ["week", "Last 7 days"]]) : ""}<input id="rank-find" placeholder="Find player" size="12" aria-label="Find player"></div><p class="muted"><small>Only server-verified wins without assists count. Click a time to watch the run.</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.length ? rows.map((r, i) => `<tr data-name="${esc(r.name.toLowerCase())}"><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch run #${Number(r.gameId)}">${pr && pk === "bvs" ? r.value : pr && pk === "eff" ? r.value + "%" : Number(r.value).toFixed(2) + "s"} ${ICONS.play}</button>` : esc(pr && pk === "avg5" ? r.value + "s" : r.value)}</td></tr>`).join("") : '<tr><td colspan="3">Nobody is on this board yet. Win a game to claim it.</td></tr>');
+    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType || pr && k.startsWith("pr:") ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select>${pr ? pick("pr-mode", pm, [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["expert", "Expert"], ["ng_beginner", "No Guess Beginner"], ["ng_intermediate", "No Guess Intermediate"], ["ng_expert", "No Guess Expert"]]) + pick("pr-metric", pk, [["time", "Best time"], ["avg5", "Average of last 5 wins"], ["bvs", "Best 3BV/s"], ["eff", "Best efficiency"], ["wins", "Most wins"]]) + pick("pr-period", pp, [["cup", "This week's cup (resets Monday)"], ["all", "All time"], ["month", "Last 30 days"], ["week", "Last 7 days"]]) : ""}<input id="rank-find" placeholder="Find player" size="12" aria-label="Find player"></div><p class="muted"><small>Only server-verified wins without assists count. Click a time to watch the run.</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.length ? rows.map((r, i) => `<tr data-name="${esc(r.name.toLowerCase())}"><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch run #${Number(r.gameId)}">${pr && pk === "bvs" ? r.value : pr && pk === "eff" ? r.value + "%" : Number(r.value).toFixed(2) + "s"} ${ICONS.play}</button>` : esc(pr && pk === "avg5" ? r.value + "s" : r.value)}</td></tr>`).join("") : '<tr><td colspan="3">Nobody is on this board yet. Win a game to claim it.</td></tr>');
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
     const STAT_ICONS = { "Games won": "trophy", "Win rate": "check", Streak: "streak", "Duel rating": "rank", Duels: "swords", "Best Beginner": "clock", "Best Intermediate": "clock", "Best Expert": "clock", "Best 3BV/s": "speed", "Deepest floor": "door", "Squares opened": "grid", Achievements: "rank", Trophies: "trophy" };
@@ -1129,8 +1172,8 @@ $("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input ty
 drawModes();
 function abandonOk() { return !(game && game.status === "playing" && game.cells.length) || confirm("Give up this board? It will be saved as an abandoned run."); }
 function newSolo(mode) { if (!abandonOk()) return; lastMode = mode; drawn = ""; resetRunResults(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
-$("mode-start").addEventListener("click", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) { setIntroDone(); newSolo(selected); } else if (selected === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); } else { playCat = selected; drawModes(); if (selected === "dungeon") send("dungeon", { difficulty: $("dungeon-difficulty").value }); } });
-$("mode").addEventListener("change", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) lastMode = selected; });
+$("mode-start").addEventListener("click", () => { const selected = $("mode").value; if (SOLO_MODES.includes(selected)) { setIntroDone(); newSolo(selected); } else if (selected === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); } else { playCat = selected; drawModes(); if (selected === "dungeon") send("dungeon", { difficulty: $("dungeon-difficulty").value }); } });
+$("mode").addEventListener("change", () => { const selected = $("mode").value; if (SOLO_MODES.includes(selected)) lastMode = selected; });
 $("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };
 $("welcome-modes").onclick = () => { setIntroDone(); drawModes(); };
 function paintNumber([i, n]) {
@@ -1173,7 +1216,7 @@ function drawGame(changed) {
   counter(); restFace(); tick();
   const run = game.run;
   const stat = (icon, html) => `<span class="amt">${ICONS[icon]}${html}</span>`;
-  $("info").innerHTML = run ? `${stat("mine", `Run #${game.gameId || run.gameId || "—"}`)} | ${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `Run #${game.gameId || "—"} · ${esc(game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
+  $("info").innerHTML = run ? `${stat("mine", `Run #${game.gameId || run.gameId || "—"}`)} | ${stat("door", `Floor ${run.floor}`)} | ${stat("heart", `Hearts: ${Math.max(0, run.hearts)}`)} | ${stat("shield", `Shields: ${me.shield}`)} | ${stat("gold", `Run gold: ${run.loot}`)}` + (run.relics.length ? ` | Relics: ${run.relics.map((r) => stat(RELIC_ICONS[r] || "gems", esc(r))).join(", ")}` : "") : stat("mine", `Run #${game.gameId || "—"} · ${esc(game.puzzle ? `Puzzle: ${game.puzzle.name}` : game.event ? `Weekly event, board ${game.event.n + 1}${game.noFlags ? ", no flags" : ""}` : MODE_NAMES[game.mode]?.replace(/ \(.*/, "") || game.mode)} ${game.w}x${game.h}, ${game.m} mines`) + (game.noGuess ? (game.status === "ready" ? "" : " | no guessing needed") : " | this board may need a guess");
   for (const [i, type] of game.found || []) cells[i].classList.add("loot", `l-${type}`);
   drawDungeon(run);
   renderRunTutorial();
@@ -1386,9 +1429,9 @@ document.addEventListener("click", (e) => {
   else if ("logout" in d) { store.set("ms_token", ""); location.reload(); }
   else if (d.ch) { chatCh = d.ch; store.set("ms_ch", chatCh); document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b)); drawChat(); }
 });
-$("smiley").onclick = () => { if (!game) return; if (game.kind === "solo") newSolo(game.mode === "custom" ? "custom" : game.mode); else if (game.kind === "dungeon" && game.status === "lost") send("dungeon"); };
+$("smiley").onclick = () => { if (!game) return; if (game.kind === "solo") newSolo(game.mode === "custom" ? "custom" : game.mode); else if (game.kind === "puzzle") { if (abandonOk()) { resetRunResults(); send("puzzle_play", { id: game.puzzle.id }); } } else if (game.kind === "event") openTab("compete"); else if (game.kind === "dungeon" && game.status === "lost") send("dungeon"); };
 $("radar").onclick = () => {
-  if (!game || game.status !== "playing" || game.kind === "duel" || game.kind === "daily") return toast("radar is solo/dungeon only, tap a square first");
+  if (!game || game.status !== "playing" || !["solo", "dungeon"].includes(game.kind)) return toast("radar is solo/dungeon only, tap a square first");
   if (!me.radar) return toast("out of radar charms, craft one");
   send("radar");
 };

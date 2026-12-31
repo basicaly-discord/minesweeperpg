@@ -6,7 +6,10 @@ const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const Difficulty = require("./client/difficulty");
+const ZiNi = require("./client/zini");
 const { analyze } = require("./lib/analysis");
+const Puzzles = require("./lib/puzzles");
+const Events = require("./lib/events");
 const { THEMES, NUM_STYLES, RETIRED, themeVars } = require("./themes");
 const ECON = require("./lib/economy");
 const Runs = require("./lib/runs");
@@ -37,10 +40,11 @@ function pruneRegs() {
 }
 
 /* ---------------- storage ---------------- */
-const db = { users: {}, clubs: {}, modLog: [], regs: {}, games: {}, nextGameId: 1, nextPublicUserId: 1 };
-const dirty = { users: new Set(), clubs: new Set(), games: new Set() };
+const db = { users: {}, clubs: {}, modLog: [], regs: {}, games: {}, puzzles: {}, nextGameId: 1, nextPublicUserId: 1 };
+const dirty = { users: new Set(), clubs: new Set(), games: new Set(), puzzles: new Set() };
 let flushTimer = null, modDirty = false;
 const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
+const touchPuzzle = (p) => { dirty.puzzles.add(p.id); scheduleFlush(); };
 const touchClub = (c) => { dirty.clubs.add(c.id); scheduleFlush(); };
 
 function scheduleFlush() {
@@ -80,7 +84,7 @@ async function loadDB() {
   if (REDIS_URL) {
     if (!/^https:\/\/\S+$/.test(REDIS_URL) || !REDIS_TOKEN)
       throw new Error("UPSTASH_REDIS_REST_URL must start with https:// and UPSTASH_REDIS_REST_TOKEN must be set");
-    for (const table of ["users", "clubs"]) {
+    for (const table of ["users", "clubs", "puzzles"]) {
       const flat = (await redis(["HGETALL", "ms:" + table])) || [];
       for (let i = 0; i < flat.length; i += 2) db[table][flat[i]] = JSON.parse(flat[i + 1]);
     }
@@ -90,19 +94,22 @@ async function loadDB() {
     Object.assign(db, JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
   }
   if (!Array.isArray(db.modLog)) db.modLog = [];
-  db.regs ||= {}; db.games ||= {};
+  db.regs ||= {}; db.games ||= {}; db.puzzles ||= {};
   Object.values(db.users).forEach(migrate);
+  // a restart ends games in progress, so an event board that was being played can be started again
+  for (const u of Object.values(db.users)) for (const [n, r] of Object.entries(u.event?.boards || {})) if (r.status === "playing") delete u.event.boards[n];
+  settleEvents();
 }
 
 let saving = false, flushFailures = 0;
 const pendingReplays = new Map(); // public replays whose Redis write failed; retried on every flush
 const redact = (text) => (REDIS_TOKEN ? String(text).split(REDIS_TOKEN).join("***") : String(text));
-const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + pendingReplays.size + (modDirty ? 1 : 0) + (regsDirty ? 1 : 0);
+const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + dirty.puzzles.size + pendingReplays.size + (modDirty ? 1 : 0) + (regsDirty ? 1 : 0);
 async function flush() {
   if (saving || !pendingWrites()) return;
   saving = true;
-  const batch = { users: [...dirty.users], clubs: [...dirty.clubs], games: [...dirty.games] };
-  dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear();
+  const batch = { users: [...dirty.users], clubs: [...dirty.clubs], games: [...dirty.games], puzzles: [...dirty.puzzles] };
+  dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear(); dirty.puzzles.clear();
   const saveLog = modDirty;
   modDirty = false;
   const saveRegs = regsDirty;
@@ -110,7 +117,7 @@ async function flush() {
   try {
     if (REDIS_URL) {
       const cmds = [];
-      for (const table of ["users", "clubs", "games"]) {
+      for (const table of ["users", "clubs", "games", "puzzles"]) {
         const set = [], del = [];
         for (const id of batch[table]) {
           if (db[table][id]) set.push(id, JSON.stringify(db[table][id]));
@@ -136,7 +143,7 @@ async function flush() {
   } catch (e) {
     // Nothing is dropped: everything in this batch goes back on the queue and is retried with a growing delay.
     flushFailures++;
-    for (const t of ["users", "clubs", "games"]) batch[t].forEach((id) => dirty[t].add(id));
+    for (const t of ["users", "clubs", "games", "puzzles"]) batch[t].forEach((id) => dirty[t].add(id));
     modDirty ||= saveLog;
     regsDirty ||= saveRegs;
     console.error(`save failed (${flushFailures} in a row, ${pendingWrites()} records waiting), will retry:`, redact(e.message));
@@ -561,14 +568,15 @@ function solvable(b, w, h, start) {
   return true;
 }
 
-function generate(w, h, m, start) {
-  const until = Date.now() + 250;
-  let b;
-  do {
-    b = layMines(w, h, m, start);
+// Ordinary boards are plain random: only the first square is kept safe. With noGuess the board is
+// redrawn until logic alone can finish it, starting from that square.
+function generate(w, h, m, start, noGuess = false, ms = 250) {
+  let b = layMines(w, h, m, start);
+  if (!noGuess) return { ...b, noGuess: false };
+  for (const until = Date.now() + ms; ; b = layMines(w, h, m, start)) {
     if (solvable(b, w, h, start)) return { ...b, noGuess: true };
-  } while (Date.now() < until);
-  return { ...b, noGuess: false };
+    if (Date.now() >= until) return { ...b, noGuess: false };
+  }
 }
 
 function threeBV(b, w, h) {
@@ -588,21 +596,16 @@ function threeBV(b, w, h) {
   return score;
 }
 
-function estimateZiNi(b, w, h, bv) {
-  let chordable = 0;
-  for (let i = 0; i < w * h; i++) {
-    if (b.mine[i] || !b.num[i]) continue;
-    const adjOpen = neighbors(i, w, h).filter((n) => !b.mine[n] && b.num[n] > 0).length;
-    if (adjOpen >= 3 && b.num[i] <= 3) chordable++;
-  }
-  return Math.max(1, bv - Math.floor(chordable * 0.18));
-}
+const boardZiNi = (b, w, h) => ZiNi.solve(w, h, [...Array(w * h).keys()].filter((i) => b.mine[i])).zini;
 
 const MODES = {
   beginner: { w: 9, h: 9, m: 10, ...ECON.modes.beginner },
   intermediate: { w: 16, h: 16, m: 40, ...ECON.modes.intermediate },
   expert: { w: 30, h: 16, m: 99, ...ECON.modes.expert },
 };
+for (const base of ["beginner", "intermediate", "expert"]) MODES["ng_" + base] = { ...MODES[base], ...ECON.modes["ng_" + base], ng: true };
+const baseMode = (mode) => String(mode).replace(/^ng_/, "");
+const modeName = (mode) => (mode.startsWith("ng_") ? "No Guess " : "") + baseMode(mode)[0].toUpperCase() + baseMode(mode).slice(1);
 
 const makeGame = (kind, mode, w, h, m) => ({
   kind, mode, w, h, m, board: null, open: new Set(), flags: new Set(),
@@ -612,7 +615,7 @@ const makeGame = (kind, mode, w, h, m) => ({
 
 function ensureBoard(g, start) {
   if (g.board) return;
-  g.board = generate(g.w, g.h, g.m, start);
+  g.board = MODES[g.mode]?.ng ? generate(g.w, g.h, g.m, start, true, 4000) : generate(g.w, g.h, g.m, start, g.kind === "dungeon");
   g.started = Date.now(); g.status = "playing";
   g.replayFrames = [];
   if (g.lootPlan) {
@@ -690,7 +693,7 @@ function profile(u) {
   });
   const club = db.clubs[u.club];
   const unl = unlockedCosmetics(u);
-  const { salt, hash, tokenHash, counters, claimed, ipFingerprint, history, ...pub } = u;
+  const { salt, hash, tokenHash, counters, claimed, ipFingerprint, history, event, puzzles, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
@@ -723,12 +726,12 @@ const sendMe = (u) => send(u.id, profile(u));
 function view(g, run, partial = false) {
   const over = g.status === "won" || g.status === "lost";
   return {
-    t: "game", partial, gameId: g.gameId || run?.gameId || null, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
+    t: "game", partial, gameId: g.gameId || run?.gameId || null, puzzle: g.puzzle, event: g.event, noFlags: g.noFlags, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
     cells: (partial ? g.fresh : [...g.open]).map((i) => [i, g.board.num[i]]),
     flags: partial && !g.boom.length ? null : [...g.flags], boom: g.boom,
     mines: over && g.board ? [...g.board.mine.keys()].filter((i) => g.board.mine[i]) : [],
     elapsed: g.started ? (g.ended || Date.now()) - g.started : 0,
-    noGuess: g.board ? g.board.noGuess : true,
+    noGuess: g.board ? g.board.noGuess : !!MODES[g.mode]?.ng,
     found: g.got ? [...g.got].map((i) => [i, g.loot.get(i)]) : [],
     run: run && {
       floor: run.floor, hearts: run.hearts, relics: run.relics, choices: run.choices, loot: run.loot, difficulty: run.difficulty,
@@ -992,10 +995,10 @@ function floorCleared(u, run) {
     const k = pool.splice(crypto.randomInt(pool.length), 1)[0];
     run.choices.push({ id: k, text: RELICS[k] });
   }
-  const time = Math.max(0.01, (Date.now() - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = estimateZiNi(g.board, g.w, g.h, bv), clicks = Math.max(1, g.clicks);
+  const time = Math.max(0.01, (Date.now() - g.started) / 1000), bv = threeBV(g.board, g.w, g.h), zini = boardZiNi(g.board, g.w, g.h), clicks = Math.max(1, g.clicks);
   send(u.id, {
     t: "win_popup", mode: "Dungeon Floor " + run.floor + (boss ? " (Boss)" : ""), note, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
-    eff: Math.min(100, Math.round((bv / clicks) * 100)), clicks, cps: +(clicks / time).toFixed(2),
+    eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2),
     gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: run.assisted || g.assisted, reducedRewards: g.assisted, runLoot: run.loot, trophies,
   });
 }
@@ -1042,18 +1045,18 @@ async function publishReplay(u, replay) {
 }
 // Turns a finished board into a history entry and a stored replay.
 function saveRun(u, g, result) {
-  if (!g.board || !g.gameId || (g.kind !== "solo" && g.kind !== "daily")) return null;
+  if (!g.board || !g.gameId || !SAVED_KINDS.has(g.kind)) return null;
   g.ended ||= Date.now();
   const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), bv = threeBV(g.board, g.w, g.h);
   const mode = g.kind === "daily" ? "daily" : g.mode, clicks = Math.max(1, g.clicks), won = result === "Won";
-  const verified = won && !g.assisted && mode !== "custom" && Runs.plausible(time, bv, g.clicks);
+  const verified = won && !g.assisted && !["custom", "puzzle", "event"].includes(mode) && Runs.plausible(time, bv, g.clicks);
   const entry = { gameId: g.gameId, mode, result, assisted: !!g.assisted, verified, time, started: g.started, created: g.ended, w: g.w, h: g.h, m: g.m,
-    bv, bvs: won ? +(bv / time).toFixed(2) : 0, eff: won ? Math.min(100, Math.round((bv / clicks) * 100)) : 0,
+    bv, bvs: won ? +(bv / time).toFixed(2) : 0, eff: won ? Math.round((bv / clicks) * 100) : 0,
     clicks: g.clicks, leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords };
   Runs.addHistory(u, entry);
   Runs.addRecord(u, mode, result);
   const replay = { ...entry, id: crypto.randomBytes(8).toString("hex"), mode: g.kind === "daily" ? "Daily" : g.mode, nums: Array.from(g.board.num),
-    mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: (g.replayFrames || []).slice(0, 5000), truncated: !!g.replayTruncated,
+    mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: (g.replayFrames || []).slice(0, 5000), truncated: !!g.replayTruncated, event: g.event,
     cursor: g.cursor || [] };
   keepReplay(u, replay);
   publishReplay(u, replay);
@@ -1079,8 +1082,8 @@ function finishSolo(u, g, won) {
   const official = !g.assisted && (!won || Runs.plausible(time, bv, g.clicks));
   if (mode && !custom && official) streak(u, won);
   if (won) {
-    const zini = estimateZiNi(g.board, g.w, g.h, bv);
-    const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.min(100, Math.round((bv / clicks) * 100));
+    const zini = boardZiNi(g.board, g.w, g.h);
+    const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.round((bv / clicks) * 100);
     if (official) u.won++;
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "";
     if (mode) {
@@ -1097,11 +1100,11 @@ function finishSolo(u, g, won) {
       u.gold += gold; u.iron += iron; addXP(u, xp);
       if (official && !custom) {
         count(u, "wins");
-        if (g.mode !== "beginner") count(u, "hardWins");
+        if (baseMode(g.mode) !== "beginner") count(u, "hardWins");
         if (!g.rightClicks) count(u, "noFlagWins");
-        if (g.mode === "expert") count(u, "expertWins");
+        if (baseMode(g.mode) === "expert") count(u, "expertWins");
         if (g.mode === "beginner" && time < 15) count(u, "fastBeginner");
-        clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
+        clubPoints(u, baseMode(g.mode) === "expert" ? 5 : baseMode(g.mode) === "beginner" ? 1 : 2);
         u.bestBvs = Math.max(u.bestBvs, speed);
         if (daily) { u.dailyDay = dayId(); u.dailyTime = +time.toFixed(2); if (chance(ECON.dailyGemChance)) { u.gems += 1; gems = 1; } }
         else {
@@ -1113,10 +1116,10 @@ function finishSolo(u, g, won) {
     if (custom) note = `${note} Difficulty ${Difficulty.score(g.w, g.h, g.m)}: ${Difficulty.name(Difficulty.score(g.w, g.h, g.m))}.`.trim();
     const trophies = official ? checkTrophies(u) : [];
     send(u.id, {
-      t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps, note,
+      t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: daily ? "Daily Board" : modeName(g.mode), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps, note,
       leftClicks: g.leftClicks || 0, rightClicks: g.rightClicks || 0, chords: g.chords || 0,
       gameId: g.gameId || null, created: g.ended, w: g.w, h: g.h, m: g.m,
-      gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, reducedRewards: g.assisted, trophies,
+      custom, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, reducedRewards: g.assisted, trophies,
     });
   }
   if (official) award(u);
@@ -1165,6 +1168,7 @@ function applyMove(u, g, type, i) {
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
+    if (g.noFlags) return toast(u.id, "Flags are off in this event.");
     if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g, i, "flag", pressedAt); }
     return;
   }
@@ -1182,7 +1186,7 @@ function applyMove(u, g, type, i) {
     g.clicks++; g.chords++;
   }
   const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
-  if (opened && g.mode !== "custom") {
+  if (opened && !["custom", "puzzle"].includes(g.mode)) {
     if (g.kind === "duel") { count(u, "cells", opened); u.cellsTotal += opened; }
     else g.cellsOpened = (g.cellsOpened || 0) + opened;
   }
@@ -1202,22 +1206,132 @@ function applyMove(u, g, type, i) {
       else if (cleared(g)) { g.status = "won"; floorCleared(u, run); }
       send(u.id, view(g, run)); return sendMe(u);
     }
-    settle(u, g, () => finishSolo(u, g, false));
+    settle(u, g, () => finishBoard(u, g, false));
   } else if (cleared(g)) {
     if (duel) return endDuel(duel, u.id, `${u.name} cleared the board`);
     if (run) { g.status = "won"; g.ended = Date.now(); floorCleared(u, run); }
-    else settle(u, g, () => finishSolo(u, g, true));
+    else settle(u, g, () => finishBoard(u, g, true));
   }
   if (duel) sendDuel(duel);
   sendGame(u.id, true);
   if (g.status !== "playing") sendMe(u);
 }
 
+/* ---------------- puzzles ---------------- */
+const SAVED_KINDS = new Set(["solo", "daily", "puzzle", "event"]);
+const finishBoard = (u, g, won) => (g.kind === "puzzle" ? finishPuzzle : g.kind === "event" ? finishEvent : finishSolo)(u, g, won);
+const puzzleById = (id) => (typeof id !== "string" ? null : Puzzles.official.get(id) || (Object.hasOwn(db.puzzles, id) ? db.puzzles[id] : null));
+function puzzleRow(u, p) {
+  return { id: p.id, name: p.name, by: p.by ? db.users[p.by]?.name || p.byName : "BVForge", mine: p.by === u.id, w: p.w, h: p.h, m: p.mines.length,
+    tier: p.tier, score: p.score, plays: p.plays || 0, solves: p.solves || 0, best: p.best || null, solved: u.puzzles?.[p.id] || 0, created: p.created || 0 };
+}
+const puzzleList = (u) => [...Puzzles.official.values(), ...Object.values(db.puzzles)].map((p) => puzzleRow(u, p));
+function finishPuzzle(u, g, won) {
+  g.status = won ? "won" : "lost"; g.ended = Date.now();
+  const replay = saveRun(u, g, won ? "Won" : "Lost"), p = puzzleById(g.puzzle.id);
+  if (!won) return;
+  const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), clicks = Math.max(1, g.clicks);
+  u.puzzles ||= {};
+  const first = !u.puzzles[g.puzzle.id], own = p?.by === u.id;
+  let xp = 0;
+  if (first && p && !own) {
+    p.solves = (p.solves || 0) + 1;
+    const day = counter(u, "daily");
+    if ((day.puzzles || 0) < 15) { day.puzzles = (day.puzzles || 0) + 1; xp = 15 + 10 * p.score; xp = Math.min(150, xp); addXP(u, xp); }
+  }
+  u.puzzles[g.puzzle.id] = Math.min(time, u.puzzles[g.puzzle.id] || Infinity);
+  if (p && !own && (!p.best || time < p.best.time)) p.best = { name: u.name, time };
+  if (p?.by) touchPuzzle(p);
+  send(u.id, { t: "win_popup", result: "Solved", replayId: replay?.id || null, mode: `Puzzle: ${g.puzzle.name}`, puzzleId: g.puzzle.id, time, clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
+    note: first ? "" : "You had already solved this one, so it pays no XP.", gains: { gold: 0, iron: 0, xp, gems: 0 }, streak: u.streak, bestStreak: u.bestStreak });
+  touch(u);
+}
+
+/* ---------------- weekly event ---------------- */
+const eventBoards = new Map();
+function eventBoard(week, n) {
+  const key = `${week}:${n}`, spec = Events.forWeek(week).boards[n];
+  if (eventBoards.has(key)) return eventBoards.get(key);
+  const { w, h, m } = MODES[spec], start = Math.floor(h / 2) * w + Math.floor(w / 2);
+  let draws = 0, board;
+  const rand = (max) => crypto.createHmac("sha256", REDIS_TOKEN || "local").update(`event:${key}:${draws++}`).digest().readUInt32BE(0) % max;
+  for (let tries = 0; tries < 4000; tries++) {
+    const pool = [...Array(w * h).keys()].filter((i) => i !== start), mine = new Uint8Array(w * h);
+    for (let k = 0; k < m; k++) { const j = k + rand(pool.length - k); [pool[k], pool[j]] = [pool[j], pool[k]]; mine[pool[k]] = 1; }
+    const num = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) num[i] = neighbors(i, w, h).reduce((a, c) => a + mine[c], 0);
+    board = { mine, num, noGuess: solvable({ mine, num }, w, h, start) };
+    if (board.noGuess) break;
+  }
+  if (eventBoards.size > 12) eventBoards.clear();
+  const made = { w, h, m, start, board };
+  eventBoards.set(key, made);
+  return made;
+}
+function eventEntry(u) {
+  if (u.event?.week !== weekId()) { settleEvents(); u.event = { week: weekId(), boards: {} }; }
+  return u.event;
+}
+const eligible = (u) => !u.bannedUntil || u.bannedUntil < Date.now();
+function settleEvents() {
+  const now = weekId(), old = new Map();
+  for (const u of Object.values(db.users)) if (u.event && u.event.week !== now) (old.get(u.event.week) || old.set(u.event.week, []).get(u.event.week)).push(u);
+  for (const [week, users] of old) {
+    const ranked = Events.standings(week, users.filter(eligible));
+    for (const row of ranked) {
+      const u = db.users[row.id], prize = Events.prize(row.place);
+      u.gold += prize.gold; u.gems += prize.gems;
+      if (row.place <= 3) { u.medals ||= [0, 0, 0]; u.medals[row.place - 1]++; }
+      u.lastEvent = { week, place: row.place, of: ranked.length, cleared: row.cleared, score: row.score };
+      toast(u.id, `Weekly event over: you finished ${row.place} of ${ranked.length}. +${prize.gold} gold${prize.gems ? `, +${prize.gems} gems` : ""}`);
+    }
+    for (const u of users) { u.event = null; touch(u); }
+  }
+}
+function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
+  g.status = won ? "won" : result === "Lost" ? "lost" : "abandoned"; g.ended = Date.now(); u.played++;
+  const replay = saveRun(u, g, result), { n, week } = g.event;
+  const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), bv = threeBV(g.board, g.w, g.h), clicks = Math.max(1, g.clicks);
+  const counts = won && Runs.plausible(time, bv, g.clicks);
+  if (g.cellsOpened > 0) { count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened; }
+  // a board finished after the week rolled over no longer counts
+  if (u.event?.week === week) u.event.boards[n] = { status: won && !counts ? "Lost" : result, time, clicks, gameId: g.gameId };
+  if (counts) { u.won++; count(u, "wins"); addXP(u, 80); award(u); }
+  touch(u);
+  if (won) send(u.id, { t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: `Weekly event, board ${n + 1}`, event: true, time, bv, bvs: +(bv / time).toFixed(2), zini: boardZiNi(g.board, g.w, g.h),
+    eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
+    note: counts ? "" : "This run looked faster than is humanly possible, so it does not count.", gains: { gold: 0, iron: 0, xp: counts ? 80 : 0, gems: 0 }, streak: u.streak, bestStreak: u.bestStreak });
+  sendCompete(u);
+}
+function sendCompete(u) {
+  settleEvents();
+  const week = weekId(), event = Events.forWeek(week), mine = u.event?.week === week ? u.event.boards : {};
+  const person = (p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.hideCountry ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin });
+  const table = Events.standings(week, Object.values(db.users).filter((p) => p.event?.week === week && eligible(p)));
+  const past = Object.values(db.users).filter((p) => p.lastEvent?.week === Events.previous(week) && p.lastEvent.place <= 3).sort((a, b) => a.lastEvent.place - b.lastEvent.place);
+  send(u.id, { t: "compete", ends: Events.ends(week), name: event.name, rule: event.rule, unit: event.unit, noFlags: !!event.noFlags,
+    boards: event.boards.map((mode, n) => ({ n, mode: modeName(mode), result: mine[n] || null })),
+    rows: table.slice(0, 50).map((r) => ({ ...person(db.users[r.id]), ...r })), me: table.find((r) => r.id === u.id) || null, entrants: table.length,
+    podium: past.map((p) => ({ ...person(p), place: p.lastEvent.place, cleared: p.lastEvent.cleared, score: p.lastEvent.score })), lastUnit: Events.forWeek(Events.previous(week)).unit,
+    medals: u.medals || [0, 0, 0], next: Events.forWeek(Events.following(week)).name, prizes: [1, 2, 3, 4].map(Events.prize) });
+}
+// a shared-position game (puzzle or event board) opens with its starting squares already showing
+async function startFixed(u, kind, spec, extra) {
+  abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
+  const g = makeGame(kind, kind, spec.w, spec.h, spec.m);
+  g.gameId = await reserveGameId();
+  Object.assign(g, extra, { board: spec.board, started: Date.now(), status: "playing" });
+  openCells(g, spec.start);
+  recordReplayFrame(g, spec.start[0], "reveal", g.started);
+  games.set(u.id, g);
+  return g;
+}
+
 /* ---------------- duels ---------------- */
 function leaveLobby(uid) { queue = queue.filter((q) => q.uid !== uid); for (const [name, r] of rooms) if (r.host === uid) rooms.delete(name); }
 async function startDuel(a, b, mode) {
   leaveLobby(a); leaveLobby(b);
-  const { w, h, m } = MODES[mode], start = Math.floor(h / 2) * w + Math.floor(w / 2), board = generate(w, h, m, start), startsAt = Date.now() + 3000;
+  const { w, h, m } = MODES[mode], start = Math.floor(h / 2) * w + Math.floor(w / 2), board = generate(w, h, m, start, true, 1000), startsAt = Date.now() + 3000;
   const ids = await Promise.all([reserveGameId(), reserveGameId()]);
   const duel = { players: [a, b], mode, startsAt, over: false, votes: new Set(), gameIds: ids };
   for (let index = 0; index < duel.players.length; index++) {
@@ -1289,7 +1403,7 @@ function leaveDuel(uid) {
 function placements(p) {
   const out = {};
   const live = Object.values(db.users).filter((u) => !u.hideStats && (!u.bannedUntil || u.bannedUntil < Date.now()));
-  for (const mode of ["beginner", "intermediate", "expert"]) {
+  for (const mode of Object.keys(MODES)) {
     const mine = p.best?.[mode];
     if (!mine) continue;
     const times = live.map((u) => u.best?.[mode]).filter((t) => t > 0);
@@ -1329,7 +1443,7 @@ function doing(id) {
   if (duels.has(id) && !duels.get(id).over) return "Duelling";
   if (queue.some((q) => q.uid === id)) return "Looking for a duel";
   const g = games.get(id); if (!g || g.status === "ready") return "In the lobby";
-  return g.kind === "dungeon" ? `Dungeon floor ${runs.get(id)?.floor || 1}` : g.kind === "daily" ? "Daily board" : `Sweeping ${g.mode}`;
+  return g.kind === "dungeon" ? `Dungeon floor ${runs.get(id)?.floor || 1}` : g.kind === "daily" ? "Daily board" : g.kind === "event" ? "Weekly event" : g.kind === "puzzle" ? "Solving a puzzle" : `Sweeping ${modeName(g.mode)}`;
 }
 let lastCount = -1;
 function broadcastCount() { if (sockets.size === lastCount) return; lastCount = sockets.size; for (const id of sockets.keys()) send(id, { t: "count", n: sockets.size }); }
@@ -1337,6 +1451,7 @@ function broadcastCount() { if (sockets.size === lastCount) return; lastCount = 
 /* ---------------- messages ---------------- */
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo));
 const userById = (id) => (typeof id === "string" && Object.hasOwn(db.users, id) ? db.users[id] : null);
+const isDuelMode = (m) => isMode(m) && !MODES[m].ng;
 const isMode = (m) => typeof m === "string" && Object.hasOwn(MODES, m);
 const sameHash = (a, b) => typeof a === "string" && typeof b === "string" && a.length > 0 && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const utcDay = (ts) => new Date(Number(ts) || 0).toISOString().slice(0, 10);
@@ -1344,6 +1459,8 @@ const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u20
 // A replay shows the whole board. Today's daily board is shared by everyone, so nobody may open someone else's
 // replay of it until their own try is over (otherwise it is a map of every mine).
 function dailyReplayLocked(u, replay) {
+  // the same goes for this week's event boards
+  if (replay?.event && replay.ownerId !== u.id && replay.event.week === weekId()) return !["Won", "Lost", "Abandoned"].includes(u.event?.week === weekId() ? u.event.boards[replay.event.n]?.status : "");
   if (!replay || replay.mode !== "Daily" || replay.ownerId === u.id) return false;
   if (utcDay(replay.created) !== dayId()) return false;
   const g = games.get(u.id);
@@ -1351,10 +1468,11 @@ function dailyReplayLocked(u, replay) {
 }
 function abandon(u) {
   const g = games.get(u.id);
-  if (!g || g.status !== "playing" || (g.kind !== "solo" && g.kind !== "daily")) return;
+  if (!g || g.status !== "playing" || !SAVED_KINDS.has(g.kind)) return;
+  if (g.kind === "event") return finishEvent(u, g, false, "Abandoned");
   g.status = "abandoned"; g.ended = Date.now();
   saveRun(u, g, "Abandoned");
-  if (g.mode !== "custom") streak(u, false);
+  if (g.mode !== "custom" && g.kind !== "puzzle") streak(u, false);
 }
 
 const handlers = {
@@ -1371,6 +1489,49 @@ const handlers = {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     const g = makeGame("daily", "daily", d.w, d.h, d.m); g.gameId = await reserveGameId(); Object.assign(g, { board: d.board, started: Date.now(), status: "playing" });
     openCells(g, [d.start]); games.set(u.id, g); u.dailyDone = d.id; touch(u); sendGame(u.id); sendMe(u);
+  },
+  puzzle_list(u) { send(u.id, { t: "puzzles", list: puzzleList(u) }); },
+  puzzle_check(u, msg) {
+    const draft = Puzzles.parse(msg), report = draft.error ? draft : Puzzles.grade(draft);
+    if (!msg.publish || report.error) return send(u.id, { t: "puzzle_report", ...report });
+    const name = clean(msg.name, 40), own = Object.values(db.puzzles).filter((p) => p.by === u.id), key = Puzzles.key(draft);
+    const refuse = name.length < 3 ? "Give the puzzle a name of at least 3 characters."
+      : u.mutedUntil > Date.now() ? "You are muted, so you cannot publish puzzles right now."
+      : own.length >= Puzzles.MAX_PER_USER ? `You can have ${Puzzles.MAX_PER_USER} puzzles published. Delete one first.`
+      : Object.keys(db.puzzles).length >= Puzzles.MAX_TOTAL ? "The puzzle list is full right now."
+      : own.some((p) => Date.now() - p.created < 30000) ? "Wait half a minute between puzzles."
+      : [...Puzzles.official.values(), ...Object.values(db.puzzles)].some((p) => Puzzles.key(p) === key) ? "That exact puzzle has already been published." : "";
+    if (refuse) return send(u.id, { t: "puzzle_report", ...report, error: refuse });
+    const p = { id: "p" + crypto.randomBytes(6).toString("hex"), name, by: u.id, byName: u.name, w: draft.w, h: draft.h, mines: draft.mines, start: draft.start, tier: report.tier, score: report.score, created: Date.now(), plays: 0, solves: 0 };
+    db.puzzles[p.id] = p; touchPuzzle(p);
+    send(u.id, { t: "puzzle_report", ...report, published: p.id }); handlers.puzzle_list(u);
+  },
+  puzzle_delete(u, msg) {
+    const p = typeof msg.id === "string" && Object.hasOwn(db.puzzles, msg.id) ? db.puzzles[msg.id] : null;
+    if (!p || (p.by !== u.id && !u.isAdmin)) return toast(u.id, "You can only delete your own puzzles.");
+    delete db.puzzles[p.id]; touchPuzzle(p);
+    if (p.by !== u.id) logMod(u, "delete puzzle", p.byName, p.name);
+    handlers.puzzle_list(u);
+  },
+  async puzzle_play(u, msg) {
+    const p = puzzleById(msg.id); if (!p) return toast(u.id, "That puzzle has been removed.");
+    const mine = new Uint8Array(p.w * p.h); for (const i of p.mines) mine[i] = 1;
+    const num = Uint8Array.from(mine, (_, i) => neighbors(i, p.w, p.h).reduce((a, c) => a + mine[c], 0));
+    if (p.by !== u.id) { p.plays = (p.plays || 0) + 1; if (p.by) touchPuzzle(p); }
+    await startFixed(u, "puzzle", { w: p.w, h: p.h, m: p.mines.length, start: p.start, board: { mine, num, noGuess: true } }, { puzzle: { id: p.id, name: p.name, tier: p.tier } });
+    sendGame(u.id);
+  },
+  compete(u) { sendCompete(u); },
+  async event_play(u, msg) {
+    const week = weekId(), event = Events.forWeek(week), n = Number(msg.n);
+    if (!Number.isInteger(n) || !event.boards[n]) return;
+    const entry = eventEntry(u), done = entry.boards[n], active = games.get(u.id);
+    if (done?.status === "playing" && active?.kind === "event" && active.event.n === n && active.status === "playing") return sendGame(u.id);
+    if (done) return toast(u.id, "You get one try per event board, and you have used this one.");
+    entry.boards[n] = { status: "playing" }; touch(u);
+    const b = eventBoard(week, n);
+    await startFixed(u, "event", { ...b, start: [b.start] }, { event: { week, n }, noFlags: !!event.noFlags });
+    sendGame(u.id);
   },
   login_reward(u) {
     if (u.loginDay === dayId()) return;
@@ -1454,7 +1615,7 @@ const handlers = {
     if (active && Number(active.gameId || runs.get(u.id)?.gameId) === Number(id) && (active.status === "ready" || active.status === "playing" || runs.has(u.id))) return sendGame(u.id);
     const replay = await findReplay(u, id);
     if (!replay) return toast(u.id, "Replay not found yet, or this run is still in progress on another account.");
-    if (dailyReplayLocked(u, replay)) return toast(u.id, "Today's daily board stays hidden until you have finished your own try.");
+    if (dailyReplayLocked(u, replay)) return toast(u.id, "That board stays hidden until you have finished your own try.");
     send(u.id, { t: "replay", replay, gameId: Number(id) });
   },
   async replay_get(u, msg) {
@@ -1470,9 +1631,10 @@ const handlers = {
   async analyze(u, msg) {
     const id = Number(msg.id);
     if (!Number.isSafeInteger(id) || id < 1) return;
+    const replay = await findReplay(u, String(id));
+    if (dailyReplayLocked(u, replay)) return send(u.id, { t: "analysis", gameId: id, error: "Finish your own try at this board first." });
     let report = analysisCache.get(id);
     if (!report) {
-      const replay = await findReplay(u, String(id));
       if (!replay?.nums || !replay.frames?.length) return send(u.id, { t: "analysis", gameId: id, error: "There are no saved moves to analyse for this run." });
       const frames = replay.frames.map((f) => (Array.isArray(f) ? f : [f.at, f.opened || [], f.flags || [], f.boom || [], f.pressed ?? -1, f.action || "reveal"]));
       report = analyze({ w: replay.w, h: replay.h, m: replay.m, nums: replay.nums, frames });
@@ -1490,7 +1652,7 @@ const handlers = {
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    if (msg.id === u.id || !sockets.has(msg.id) || !isMode(msg.mode)) return toast(u.id, "That player isn't available.");
+    if (msg.id === u.id || !sockets.has(msg.id) || !isDuelMode(msg.mode)) return toast(u.id, "That player isn't available.");
     if (duels.has(msg.id) && !duels.get(msg.id).over) return toast(u.id, "They're in a duel right now.");
     invites.set(msg.id, { from: u.id, mode: msg.mode, until: Date.now() + 30000 });
     send(msg.id, { t: "invite", name: u.name, mode: msg.mode }); toast(u.id, "Challenge sent.");
@@ -1534,7 +1696,7 @@ const handlers = {
   },
   reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {
-    const g = games.get(u.id); if (!g || g.kind === "duel" || g.kind === "daily" || g.status !== "playing" || u.radar < 1) return;
+    const g = games.get(u.id); if (!g || !["solo", "dungeon"].includes(g.kind) || g.status !== "playing" || u.radar < 1) return;
     const i = safeHidden(g); if (i < 0) return;
     const run = g.kind === "dungeon" ? runs.get(u.id) : null;
     if (run) invalidateDungeonLeaderboard(u, run);
@@ -1802,7 +1964,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|puzzles|compete)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -1822,7 +1984,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/play","/zini","/puzzles","/puzzles/new","/compete","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   const page = fs.createReadStream(path.join(__dirname, "index.html"));
@@ -1870,7 +2032,7 @@ wss.on("connection", (ws, req) => {
       if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
-      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze"].includes(msg.t)) {
+      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze", "puzzle_check", "puzzle_list", "compete"].includes(msg.t)) {
         ws.heavy = ws.heavy.filter((t) => now - t < 10000);
         if (ws.heavy.length >= 40) return toast(u.id, "Slow down a little and try again.");
         ws.heavy.push(now);
@@ -1907,6 +2069,7 @@ function sweep(now = Date.now()) {
   return dropped;
 }
 setInterval(sweep, 10 * 60 * 1000);
+setInterval(settleEvents, 5 * 60 * 1000);
 
 let shuttingDown = false;
 async function shutdown(reason, code = 0) {

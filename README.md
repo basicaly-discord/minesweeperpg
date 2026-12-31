@@ -13,6 +13,9 @@ Open the hosted site in a modern browser and create an account or log in. The fi
 | Beginner | 9 × 9, 10 mines |
 | Intermediate | 16 × 16, 40 mines |
 | Expert | 30 × 16, 99 mines |
+| No Guess | Beginner, Intermediate or Expert, always solvable by logic |
+| Weekly event | Shared boards, one try each, new format every week |
+| Puzzles | Player-made positions that need patterns but never a guess |
 | Daily board | One daily challenge |
 | Dungeon run | Multi-floor run with rooms, relics, and rewards |
 | Duel | Head-to-head match against another player |

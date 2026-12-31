@@ -2,7 +2,7 @@
 // The "Run history" page: personal records, filters, search by run ID and side-by-side comparison.
 const History = {
   data: null, mode: "all", result: "all", sort: "new", find: "", page: 0, compare: [],
-  names: { beginner: "Beginner", intermediate: "Intermediate", expert: "Expert", daily: "Daily", custom: "Custom", dungeon: "Dungeon", duel: "Duel" },
+  names: { beginner: "Beginner", intermediate: "Intermediate", expert: "Expert", ng_beginner: "No Guess Beginner", ng_intermediate: "No Guess Intermediate", ng_expert: "No Guess Expert", daily: "Daily", puzzle: "Puzzle", event: "Weekly event", custom: "Custom", dungeon: "Dungeon", duel: "Duel" },
   secs: (v) => (v == null ? "—" : Number(v).toFixed(2) + "s"),
   rows() {
     const q = this.find.replace("#", "").trim();
@@ -90,7 +90,8 @@ History.glossary = function () {
   const terms = [
     ["3BV", "The fewest left clicks that can clear a board, if you never waste one. It measures how much work the board is."],
     ["3BV/s", "3BV divided by your time. Higher means you cleared more board per second."],
-    ["Efficiency", "3BV divided by the clicks you actually used, as a percentage. 100% means no wasted clicks."],
+    ["Efficiency", "3BV divided by the clicks you actually used, as a percentage. Good flagging and chording can push it above 100%."],
+    ["ZiNi", "About how few clicks the board takes when flags and chords are used well. Always at or below 3BV."],
     ["Consistency", "How far your winning times spread around your average. A smaller number means steadier play."],
     ["Last 5", "The average of your five most recent wins on that board."],
     ["Verified", "The server timed the run and found it possible for a human. Only verified runs reach the record boards."],

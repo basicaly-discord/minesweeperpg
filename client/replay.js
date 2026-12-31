@@ -84,7 +84,7 @@ function openReplay(source) {
       <button id="replay-end" title="Go to end" aria-label="Go to end"></button>
       <label>Speed <select id="replay-speed">${[0.25, 0.5, 1, 2, 4, 8].map((s) => `<option value="${s}" ${s === 1 ? "selected" : ""}>${s}×</option>`).join("")}</select></label>
       ${floors.length > 1 ? `<label>Floor <select id="replay-floor">${floors.map((f) => `<option value="${f.floor}" ${Number(f.floor) === Number(r.selectedFloor) ? "selected" : ""}>${f.floor} · ${esc(f.room || "Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>` : ""}
-      <button id="replay-analyse" title="Which moves were guesses, and the odds">Analyse guesses</button><button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button>
+      <button id="replay-zini" title="Fewest clicks for this board">Best run</button><button id="replay-analyse" title="Which moves were guesses, and the odds">Analyse guesses</button><button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button>
     </div><div id="replay-report" class="rr-analysis" hidden></div></div>`;
   const el = (id) => body.querySelector("#" + id), board = el("replay-board");
   const fit = Math.floor((Math.max(260, body.clientWidth) - 30) / r.w);
@@ -151,6 +151,8 @@ function openReplay(source) {
   el("replay-range").oninput = (e) => { pause(); seek(Number(e.target.value)); };
   el("replay-speed").onchange = (e) => { speed = Number(e.target.value) || 1; };
   if (el("replay-floor")) el("replay-floor").onchange = (e) => openReplay({ ...source, selectedFloor: Number(e.target.value) });
+  el("replay-zini").hidden = !r.mines?.length || floors.length > 0;
+  el("replay-zini").onclick = () => ZiniCalc.open({ w: r.w, h: r.h, mines: r.mines });
   el("replay-analyse").onclick = () => {
     const box = el("replay-report");
     box.hidden = false; box.dataset.analysis = r.gameId; box.textContent = "Checking your guesses…";
