@@ -20,6 +20,9 @@ const ADMIN_USERS = new Set(
 const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
 const TRUST_PROXY = process.env.TRUST_PROXY === "true";
+// How many reverse proxies sit in front of the server. 0 keeps the old behaviour (first X-Forwarded-For entry).
+let diagSeen = 0; // temporary: counts proxy header entries, never logs addresses
+const TRUST_PROXY_HOPS = Math.max(0, Math.floor(Number(process.env.TRUST_PROXY_HOPS) || 0));
 const MAX_CONNECTIONS_PER_IP = 8;
 
 /* ---------------- storage ---------------- */
@@ -62,9 +65,12 @@ async function loadDB() {
   Object.values(db.users).forEach(migrate);
 }
 
-let saving = false;
+let saving = false, flushFailures = 0;
+const pendingReplays = new Map(); // public replays whose Redis write failed; retried on every flush
+const redact = (text) => (REDIS_TOKEN ? String(text).split(REDIS_TOKEN).join("***") : String(text));
+const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + pendingReplays.size + (modDirty ? 1 : 0);
 async function flush() {
-  if (saving || (!dirty.users.size && !dirty.clubs.size && !dirty.games.size && !modDirty)) return;
+  if (saving || !pendingWrites()) return;
   saving = true;
   const batch = { users: [...dirty.users], clubs: [...dirty.clubs], games: [...dirty.games] };
   dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear();
@@ -82,14 +88,23 @@ async function flush() {
         if (del.length) await redis(["HDEL", "ms:" + table, ...del]);
       }
       if (saveLog) await redis(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
+      for (const [id, record] of [...pendingReplays]) {
+        await redis(["HSET", "ms:games", id, JSON.stringify(record)]);
+        await redis(["ZADD", "ms:game_index", String(record.created), id]);
+        pendingReplays.delete(id);
+      }
     } else {
       fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db));
       fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
     }
+    flushFailures = 0;
   } catch (e) {
-    console.error("save failed, will retry:", e.message);
+    // Nothing is dropped: everything in this batch goes back on the queue and is retried with a growing delay.
+    flushFailures++;
     for (const t of ["users", "clubs", "games"]) batch[t].forEach((id) => dirty[t].add(id));
     modDirty ||= saveLog;
+    console.error(`save failed (${flushFailures} in a row, ${pendingWrites()} records waiting), will retry:`, redact(e.message));
+    if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flush(); }, Math.min(30000, 2000 * 2 ** Math.min(flushFailures, 4)));
   }
   saving = false;
 }
@@ -609,6 +624,7 @@ function logMod(admin, action, targetName, detail) {
   scheduleFlush();
 }
 
+const adminRank = (x) => (!x.isAdmin ? 0 : ADMIN_USERS.has(String(x.name).toLowerCase()) ? 2 : 1);
 function adminUsersList() {
   return Object.values(db.users).map((u) => ({
     id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin,
@@ -692,25 +708,29 @@ const RELICS = {
   calm: "Calm Charm: 10% fewer mines", medic: "Field Medic: heal 1 heart every 3rd floor", satchel: "Satchel: +1 Radar Charm now",
   clover: "Lucky Clover: 2 extra chests on every floor", midas: "Midas Touch: chests give double gold", hourglass: "Hourglass: +50% time on timed goals",
   sage: "Sage's Tome: +50% dungeon XP", miner: "Ore Cart: +2 iron per floor", aegis: "Aegis: +2 Shield Charms now", prism: "Gem Prism: +1 gem every 2nd floor",
+  boots: "Iron Boots: the first mine you hit on each floor costs nothing", secondwind: "Second Wind: once per run, survive a deadly blast with 1 heart",
 };
 
 const ROOMS = {
   cavern: { name: "Cavern", text: "A normal floor.", mines: 1 },
-  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15 },
+  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15, chests: 4 },
+  forge: { name: "Forge", text: "Triple iron from this floor, slightly more mines.", mines: 1.1 },
+  library: { name: "Library", text: "Triple XP from this floor, slightly fewer mines.", mines: 0.9 },
   den: { name: "Monster Den", text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
   camp: { name: "Campfire", text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
   merchant: { name: "Merchant", text: "Buy supplies, then play a normal floor.", mines: 1 },
   golem: { name: "Boss: Stone Golem", text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
   clock: { name: "Boss: Clockwork King", text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
+  mimic: { name: "Boss: Treasure Mimic", text: "Six extra chests, but a lot of mines. Win for a shot at gems.", mines: 1.3, boss: true, chests: 6 },
   frost: { name: "Boss: Frost Witch", text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
 };
-const BOSSES = ["golem", "clock", "frost"];
-const WARES = { heart: { name: "1 heart", price: 400 }, radar: { name: "1 Radar Charm", price: 250 }, shield: { name: "1 Shield Charm", price: 450 } };
+const BOSSES = ["golem", "clock", "frost", "mimic"];
+const WARES = { heart: { name: "1 heart", price: 400 }, radar: { name: "1 Radar Charm", price: 250 }, shield: { name: "1 Shield Charm", price: 450 }, relic: { name: "Random relic", price: 700 } };
 const bossFor = (floor) => BOSSES[(floor / 5 - 1) % BOSSES.length];
 
 function doorsFor(floor) {
   if (floor % 5 === 0) return [bossFor(floor)];
-  const pool = ["vault", "den", "camp", "merchant"];
+  const pool = ["vault", "den", "camp", "merchant", "forge", "library"];
   const out = ["cavern"];
   while (out.length < 3) out.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
   return out;
@@ -780,7 +800,7 @@ function floorGame(run) {
   let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines * diff.mines, 0.34);
   if (run.relics.includes("calm")) density *= 0.9;
   const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
-  const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
+  const extra = (room.chests || 0) + (run.relics.includes("clover") ? 2 : 0);
   g.lootPlan = [...Array(1 + extra).fill("chest")];
   if (chance(12)) g.lootPlan.push("potion");
   if (chance(4)) g.lootPlan.push("gem");
@@ -886,7 +906,7 @@ function floorCleared(u, run) {
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
   const rewardMult = (DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1) * (g.assisted ? 0.5 : 1);
   let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
-  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult * 0.65);
+  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult * 0.65 * (run.room === "forge" ? 3 : 1));
   let gems = 0;
   if (boss && chance(15)) gems += 1;
   if (run.room === "den" && chance(8)) gems += 1;
@@ -905,8 +925,15 @@ function floorCleared(u, run) {
     } else note = "Goal missed this time";
   }
   if (run.room === "frost" && chance(12)) gems += 1;
+  if (run.room === "mimic" && chance(25)) gems += 1;
+  const flawless = !g.boom.length;
+  run.flawless = flawless ? (run.flawless || 0) + 1 : 0;
+  if (flawless && run.flawless >= 2) {
+    const streakGold = Math.round(gold * 0.1 * Math.min(run.flawless, 5));
+    gold += streakGold; note = [note, `Flawless x${run.flawless}: +${streakGold} gold`].filter(Boolean).join(". ");
+  }
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.floor((5 + run.floor * 2) * 0.5 * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
+  const xp = Math.floor((5 + run.floor * 2) * 0.5 * (run.relics.includes("sage") ? 1.5 : 1) * (run.room === "library" ? 3 : 1) * (g.assisted ? 0.5 : 1));
   if (g.assisted) { gems = Math.floor(gems * 0.5); note = [note, "Radar used: this floor's material rewards were reduced by 50%."].filter(Boolean).join(" "); }
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp);
@@ -924,10 +951,12 @@ function floorCleared(u, run) {
     const ds = dungeonStat(u, run.difficulty); ds.floors++; ds.deepest = Math.max(ds.deepest, run.floor);
   }
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
+  if (boss) run.hearts++;
+  if (run.floor % 10 === 0) { run.hearts += 2; note = [note, "Checkpoint: +2 hearts"].filter(Boolean).join(". "); }
   const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
   const trophies = [];
   run.choices = [];
-  while (run.choices.length < 3 && pool.length) {
+  while (run.choices.length < (boss ? 4 : 3) && pool.length) {
     const k = pool.splice(crypto.randomInt(pool.length), 1)[0];
     run.choices.push({ id: k, text: RELICS[k] });
   }
@@ -952,7 +981,10 @@ async function publishReplay(u, replay) {
       await redis(["ZADD", "ms:game_index", String(record.created), String(id)]);
     } else { db.games[String(id)] = record; dirty.games.add(String(id)); scheduleFlush(); }
     touch(u);
-  } catch (e) { console.error("public replay save failed:", e.message); toast(u.id, "Your run ended, but its public replay link could not be saved. The result is still in your account history."); }
+  } catch (e) {
+    if (REDIS_URL && pendingReplays.size < 200 && replay?.gameId) pendingReplays.set(String(replay.gameId), { ...replay, ownerId: u.id, player: u.name });
+    scheduleFlush();
+    console.error("public replay save failed, queued for retry:", redact(e.message)); toast(u.id, "Your run ended, but its public replay link could not be saved yet. It will be retried. The result is still in your account history."); }
 }
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
@@ -1066,7 +1098,9 @@ function applyMove(u, g, type, i) {
     if (run) {
       if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
       else if (u.shield > 0) { u.shield--; toast(u.id, "Shield Charm absorbed the blast."); }
+      else if (run.relics.includes("boots") && !g.bootsUsed) { g.bootsUsed = true; toast(u.id, "Iron Boots took the hit."); }
       else run.hearts--;
+      if (run.hearts <= 0 && run.relics.includes("secondwind") && !run.windUsed) { run.windUsed = true; run.hearts = 1; toast(u.id, "Second Wind! You hang on with 1 heart."); }
       g.flags.add(hit); touch(u);
       if (run.hearts <= 0) { g.status = "lost"; endRun(u, run); }
       else if (cleared(g)) { g.status = "won"; floorCleared(u, run); }
@@ -1158,14 +1192,14 @@ function leaderboard(type) {
   const sid = season().id, users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now()), cur = users.filter((u) => u.season === sid);
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
   const replayFor = (u, mode, daily = false) => (u.replays || [])
-    .filter((r) => r.result === "Won" && !r.assisted && (daily ? r.mode === "Daily" : r.mode === mode))
+    .filter((r) => r.result === "Won" && !r.assisted && (daily ? r.mode === "Daily" && utcDay(r.created) === dayId() : r.mode === mode))
     .sort((a, b) => Number(a.time) - Number(b.time))[0]?.gameId || null;
   const top = (list, val, asc, replayMode = null, daily = false) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
     .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u), gameId: replayMode ? replayFor(u, replayMode) : daily ? replayFor(u, "", true) : null }));
   const [scope, mode] = type.split(":");
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
-  if (scope === "season" && MODES[mode]) return top(cur, (u) => u.seasonBest[mode], true, mode);
-  if (scope === "alltime" && MODES[mode]) return top(users, (u) => u.best[mode], true, mode);
+  if (scope === "season" && isMode(mode)) return top(cur, (u) => u.seasonBest[mode], true, mode);
+  if (scope === "alltime" && isMode(mode)) return top(users, (u) => u.best[mode], true, mode);
   if (scope === "daily") return top(users.filter((u) => u.dailyDay === dayId()), (u) => u.dailyTime, true, null, true);
   const simple = { dungeon: (u) => (u.season === sid ? u.seasonDeepest : 0), deepest: (u) => u.deepest, wins: (u) => u.won, duels: (u) => u.duelsWon, streak: (u) => u.bestStreak, speed: (u) => u.bestBvs, winrate: (u) => u.played >= 10 ? +(u.won / u.played * 100).toFixed(2) : 0, duelrate: (u) => u.duelsWon + u.duelsLost >= 10 ? +(u.duelsWon / (u.duelsWon + u.duelsLost) * 100).toFixed(2) : 0, level: (u) => u.level, gold: (u) => u.gold, gems: (u) => u.gems, cells: (u) => u.cellsTotal, achievements: (u) => u.ach.length, trophies: (u) => u.trophies.length, gear: gearScore };
   if (Object.hasOwn(simple, scope)) return top(users, simple[scope]);
@@ -1186,14 +1220,26 @@ function broadcastCount() { if (sockets.size === lastCount) return; lastCount = 
 
 /* ---------------- messages ---------------- */
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo));
+const userById = (id) => (typeof id === "string" && Object.hasOwn(db.users, id) ? db.users[id] : null);
+const isMode = (m) => typeof m === "string" && Object.hasOwn(MODES, m);
+const sameHash = (a, b) => typeof a === "string" && typeof b === "string" && a.length > 0 && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const utcDay = (ts) => new Date(Number(ts) || 0).toISOString().slice(0, 10);
 const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g, "").trim().slice(0, n);
+// A replay shows the whole board. Today's daily board is shared by everyone, so nobody may open someone else's
+// replay of it until their own try is over (otherwise it is a map of every mine).
+function dailyReplayLocked(u, replay) {
+  if (!replay || replay.mode !== "Daily" || replay.ownerId === u.id) return false;
+  if (utcDay(replay.created) !== dayId()) return false;
+  const g = games.get(u.id);
+  return u.dailyDone !== dayId() || !!(g && g.kind === "daily" && g.status === "playing");
+}
 function abandon(u) { const g = games.get(u.id); if (g && g.status === "playing" && ["solo", "daily"].includes(g.kind) && g.mode !== "custom") streak(u, false); }
 
 const handlers = {
   ping(u) { send(u.id, { t: "pong" }); },
   async solo(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
-    const g = MODES[msg.mode] ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
+    const g = isMode(msg.mode) ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
     g.gameId = await reserveGameId();
     games.set(u.id, g); sendGame(u.id);
   },
@@ -1238,8 +1284,9 @@ const handlers = {
   },
   accountPassword(u, msg) {
     const oldPass = String(msg.oldPass || "").slice(0,100), newPass = String(msg.newPass || "").slice(0,100);
+    if (bucket("reauth:" + u.id).n >= 5) return toast(u.id, "Too many wrong passwords. Wait a few minutes.");
     const oldHash = Buffer.from(hashPass(oldPass, u.salt), "hex"), savedHash = Buffer.from(u.hash, "hex");
-    if (oldHash.length !== savedHash.length || !crypto.timingSafeEqual(oldHash, savedHash)) return toast(u.id, "Current password is incorrect.");
+    if (oldHash.length !== savedHash.length || !crypto.timingSafeEqual(oldHash, savedHash)) { bucket("reauth:" + u.id).n++; return toast(u.id, "Current password is incorrect."); }
     if (newPass.length < 8) return toast(u.id, "Use at least 8 characters for the new password.");
     u.salt = crypto.randomBytes(16).toString("hex"); u.hash = hashPass(newPass, u.salt);
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret);
@@ -1250,8 +1297,10 @@ const handlers = {
     send(u.id, { t: "account_reauth" });
   },
   accountDelete(u, msg) {
-    const pass = String(msg.pass || "").slice(0,100), got = Buffer.from(hashPass(pass, u.salt), "hex"), saved = Buffer.from(u.hash, "hex");
-    if (got.length !== saved.length || !crypto.timingSafeEqual(got, saved)) return toast(u.id, "Password is incorrect. Account was not deleted.");
+    const pass = String(msg.pass || "").slice(0,100);
+    if (bucket("reauth:" + u.id).n >= 5) return toast(u.id, "Too many wrong passwords. Wait a few minutes.");
+    const got = Buffer.from(hashPass(pass, u.salt), "hex"), saved = Buffer.from(u.hash, "hex");
+    if (got.length !== saved.length || !crypto.timingSafeEqual(got, saved)) { bucket("reauth:" + u.id).n++; return toast(u.id, "Password is incorrect. Account was not deleted."); }
     const id = u.id;
     for (const p of Object.values(db.users)) { p.friends = (p.friends || []).filter(x => x !== id); p.blockedUsers = (p.blockedUsers || []).filter(x => x !== id); }
     for (const c of Object.values(db.clubs)) { c.members = c.members.filter(x => x !== id); if (c.owner === id) c.owner = c.members[0] || ""; if (!c.members.length) delete db.clubs[c.id]; }
@@ -1263,7 +1312,7 @@ const handlers = {
     const { kind, id } = msg;
     if (kind === "theme") { if (Object.hasOwn(THEMES, id) && ownsTheme(u, id)) { u.theme = id; touch(u); sendMe(u); } return; }
     const unl = unlockedCosmetics(u);
-    if (kind === "textFont" && unl.textFont.has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, "Style equipped."); }
+    if (typeof kind === "string" && Object.hasOwn(unl, kind) && unl[kind].has(id)) { u[kind] = id; touch(u); sendMe(u); toast(u.id, "Style equipped."); }
     else toast(u.id, "That style is still locked. Unlock its achievement first.");
   },
   upgrade(u, msg) {
@@ -1284,8 +1333,7 @@ const handlers = {
     let replay = (u.replays || []).find((r) => Number(r.gameId) === Number(id)) || db.games[id];
     if (REDIS_URL) { try { const raw = await redis(["HGET", "ms:games", id]); if (raw) replay = JSON.parse(raw); } catch (e) { console.error("game lookup failed:", e.message); } }
     if (!replay) return toast(u.id, "Replay not found yet, or this run is still in progress on another account.");
-    if (replay.mode === "Daily" && new Date(replay.created).toISOString().slice(0, 10) === dayId() && u.dailyDone !== dayId())
-      return toast(u.id, "Play today's board first, then you can watch other runs of it.");
+    if (dailyReplayLocked(u, replay)) return toast(u.id, "Today's daily board stays hidden until you have finished your own try.");
     send(u.id, { t: "replay", replay, gameId: Number(id) });
   },
   replay_get(u, msg) {
@@ -1301,7 +1349,7 @@ const handlers = {
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    if (msg.id === u.id || !sockets.has(msg.id) || !MODES[msg.mode]) return toast(u.id, "That player isn't available.");
+    if (msg.id === u.id || !sockets.has(msg.id) || !isMode(msg.mode)) return toast(u.id, "That player isn't available.");
     if (duels.has(msg.id) && !duels.get(msg.id).over) return toast(u.id, "They're in a duel right now.");
     invites.set(msg.id, { from: u.id, mode: msg.mode, until: Date.now() + 30000 });
     send(msg.id, { t: "invite", name: u.name, mode: msg.mode }); toast(u.id, "Challenge sent.");
@@ -1339,6 +1387,13 @@ const handlers = {
     const run = runs.get(u.id); if (!run || !run.shop) return;
     if (msg.id === "leave") { enterRoom(u, run, "cavern"); sendGame(u.id); return sendMe(u); }
     if (!Object.hasOwn(WARES, msg.id)) return;
+    if (msg.id === "relic") {
+      const left = Object.keys(RELICS).filter((k) => !["heart", "satchel", "aegis"].includes(k) && !run.relics.includes(k));
+      if (!left.length) return toast(u.id, "You already own every relic.");
+      if (!pay(u, { gold: WARES.relic.price })) return toast(u.id, "Not enough gold.");
+      const k = left[crypto.randomInt(left.length)]; run.relics.push(k);
+      touch(u); toast(u.id, "Bought " + RELICS[k].split(":")[0] + "."); games.set(u.id, run.game); sendGame(u.id); return sendMe(u);
+    }
     if (!pay(u, { gold: WARES[msg.id].price })) return toast(u.id, "Not enough gold.");
     if (msg.id === "heart") run.hearts++; else u[msg.id]++;
     touch(u); toast(u.id, `Bought ${WARES[msg.id].name}.`); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
@@ -1353,14 +1408,14 @@ const handlers = {
   },
   async queue(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    if (!MODES[msg.mode]) return; leaveDuel(u.id); leaveLobby(u.id);
+    if (!isMode(msg.mode)) return; leaveDuel(u.id); leaveLobby(u.id);
     const other = queue.find((q) => q.mode === msg.mode && sockets.has(q.uid));
     if (other) return await startDuel(other.uid, u.id, msg.mode);
     queue.push({ uid: u.id, mode: msg.mode }); send(u.id, { t: "waiting", text: `Searching for a ${msg.mode} opponent...` });
   },
   async room(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
-    const name = clean(msg.name, 20).toLowerCase(); if (!name || !MODES[msg.mode]) return; leaveDuel(u.id); leaveLobby(u.id);
+    const name = clean(msg.name, 20).toLowerCase(); if (!name || !isMode(msg.mode)) return; leaveDuel(u.id); leaveLobby(u.id);
     const r = rooms.get(name); if (r && sockets.has(r.host)) return await startDuel(r.host, u.id, r.mode);
     rooms.set(name, { host: u.id, mode: msg.mode }); send(u.id, { t: "waiting", text: `Waiting in room "${name}" for a friend...` });
   },
@@ -1407,7 +1462,7 @@ const handlers = {
     else db.clubs[ch]?.members.forEach((id) => send(id, line));
   },
   friendAdd(u, msg) {
-    const target = db.users[msg.id];
+    const target = userById(msg.id);
     if (!target || target.id === u.id) return toast(u.id, "Player not found.");
     if (u.allowFriendRequests === false || (target.blockedUsers || []).includes(u.id) || (u.blockedUsers || []).includes(target.id)) return toast(u.id, "Friend request unavailable.");
     u.friends = Array.from(new Set([...(u.friends || []), target.id]));
@@ -1418,7 +1473,7 @@ const handlers = {
     touch(u); sendMe(u);
   },
   dmHistory(u, msg) {
-    const other = db.users[msg.withId]; if (!other) return;
+    const other = userById(msg.withId); if (!other) return;
     const key = [u.id, other.id].sort().join(":");
     send(u.id, { t: "dm_history", withId: other.id, withName: other.name, lines: (dmLog.get(key) || []).slice(-40) });
   },
@@ -1426,7 +1481,7 @@ const handlers = {
     if (u.mutedUntil && u.mutedUntil > Date.now()) return toast(u.id, "You are muted.");
     const now = Date.now(), lastDM = dmLastSent.get(u.id) || 0;
     if (now - lastDM < 750) return toast(u.id, "Please wait before sending another direct message.");
-    const target = db.users[msg.toId]; if (!target) return toast(u.id, "Player not found.");
+    const target = userById(msg.toId); if (!target) return toast(u.id, "Player not found.");
     if (target.allowDMs === false || (target.blockedUsers || []).includes(u.id) || (u.blockedUsers || []).includes(target.id)) return toast(u.id, "You cannot message this player.");
     const text = clean(msg.text, 240); if (!text) return;
     dmLastSent.set(u.id, now);
@@ -1442,7 +1497,14 @@ const handlers = {
 
   /* ---------------- ADMIN & MODERATION ---------------- */
   admin_claim(u, msg) {
-    if (!ADMIN_SECRET || String(msg.secret || "") !== ADMIN_SECRET) return toast(u.id, "Invalid admin secret.");
+    const tries = bucket("claim:" + u.id);
+    if (tries.n >= 5) return toast(u.id, "Too many attempts. Wait a few minutes.");
+    if (!ADMIN_SECRET || !sameHash(sha(String(msg.secret || "").slice(0, 200)), sha(ADMIN_SECRET))) {
+      tries.n++;
+      if (tries.n === 5) logMod({ name: u.name }, "CLAIM_LOCKED", u.name, "5 wrong admin secrets; claims blocked for 10 minutes");
+      return toast(u.id, "Invalid admin secret.");
+    }
+    tries.n = 0;
     u.isAdmin = true; u.textFont = "neon"; if (!u.title) u.title = "ForgeMaster";
     logMod(u, "CLAIM_ADMIN", u.name, "Unlocked via ADMIN_SECRET"); touch(u); sendMe(u); sendAdminState(u); toast(u.id, "Admin privileges activated.");
   },
@@ -1452,8 +1514,12 @@ const handlers = {
   admin_delete_msg(u, msg) { if (!u.isAdmin) return; const id = Number(msg.id); chatLog.global = chatLog.global.filter((m) => m.id !== id); logMod(u, "DELETE_MSG", `#${id}`, "Removed chat message"); broadcast({ t: "chat_delete", id }); sendAdminState(u); },
   admin_toggle_duels(u) { if (!u.isAdmin) return; duelsLocked = !duelsLocked; logMod(u, "TOGGLE_DUELS", "ALL", duelsLocked ? "Locked" : "Unlocked"); broadcast({ t: "toast", text: `Admin ${u.name} ${duelsLocked ? "locked" : "unlocked"} duels.` }); sendAdminState(u); },
   admin_mod(u, msg) {
-    if (!u.isAdmin) return; const target = db.users[msg.targetId]; if (!target) return toast(u.id, "Target user not found.");
-    const act = msg.action;
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    const act = typeof msg.action === "string" ? msg.action : "";
+    // Admins can only act on admins ranked below them (configured ADMIN_USERS > claimed admins > players),
+    // and nobody can lock themselves out.
+    if (target.id !== u.id && adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot moderate an administrator of the same or higher rank.");
+    if (target.id === u.id && ["mute", "tempban", "ban"].includes(act)) return toast(u.id, "You cannot do that to yourself.");
     if (act === "mute") { const mins = int(msg.minutes, 1, 10080); target.mutedUntil = Date.now() + mins * 60000; toast(target.id, `You were muted for ${mins} minute(s) by ${u.name}.`); logMod(u, "MUTE", target.name, `${mins}m`); }
     else if (act === "unmute") { target.mutedUntil = 0; toast(target.id, `You were unmuted by ${u.name}.`); logMod(u, "UNMUTE", target.name, ""); }
     else if (act === "tempban") { const hrs = int(msg.hours, 1, 720); target.bannedUntil = Date.now() + hrs * 3600000; target.banReason = clean(msg.reason, 120) || "Temp banned by admin"; logMod(u, "TEMPBAN", target.name, `${hrs}h: ${target.banReason}`); const ws = sockets.get(target.id); if (ws) { ws.send(JSON.stringify({ t: "banned", reason: target.banReason })); ws.close(4003, "Banned"); } }
@@ -1482,7 +1548,7 @@ const handlers = {
     touch(target); if (sockets.has(target.id)) sendMe(target); sendAdminState(u); toast(u.id, `Applied ${act} to ${target.name}.`);
   },
   admin_give(u, msg) {
-    if (!u.isAdmin) return; const target = db.users[msg.targetId]; if (!target) return toast(u.id, "Target user not found.");
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
     const gold = int(msg.gold, -1000000, 1000000), iron = int(msg.iron, -100000, 100000), gems = int(msg.gems, -100000, 100000), tokens = int(msg.tokens, -100000, 100000), xp = int(msg.xp, 0, 1000000);
     target.gold = Math.max(0, target.gold + (msg.gold ? gold : 0)); target.iron = Math.max(0, target.iron + (msg.iron ? iron : 0));
     target.gems = Math.max(0, target.gems + (msg.gems ? gems : 0)); target.tokens = Math.max(0, target.tokens + (msg.tokens ? tokens : 0));
@@ -1518,27 +1584,37 @@ async function reserveGameId() {
   if (!Number.isSafeInteger(id) || id < 1) throw new Error("Could not reserve a valid run ID");
   return id;
 }
-const attempts = new Map();
-function limited(ip) {
-  const now = Date.now();
-  let a = attempts.get(ip);
-  if (!a || a.reset < now) attempts.set(ip, (a = { n: 0, reset: now + 600000 }));
-  a.n++;
-  if (attempts.size > 5000) for (const [key, value] of attempts) if (value.reset < now) attempts.delete(key);
-  return a.n > 30;
+/* Login throttling counts failures, not every message. A school or a phone carrier sharing one address can
+   log in all day; guessing is what runs out: 60 failures per address and 10 per account+address per 10 minutes. */
+const authFailures = new Map();
+const AUTH_WINDOW = 10 * 60 * 1000, AUTH_IP_LIMIT = 60, AUTH_ACCOUNT_LIMIT = 10, REGISTER_IP_LIMIT = 10;
+const DUMMY_SALT = crypto.randomBytes(16).toString("hex");
+function bucket(key, now = Date.now()) {
+  let b = authFailures.get(key);
+  if (!b || b.reset < now) authFailures.set(key, (b = { n: 0, reset: now + AUTH_WINDOW }));
+  return b;
 }
+function authBlocked(ip, name) {
+  const now = Date.now();
+  if (authFailures.size > 5000) for (const [key, value] of authFailures) if (value.reset < now) authFailures.delete(key);
+  return bucket("ip:" + ip, now).n >= AUTH_IP_LIMIT || (!!name && bucket("acct:" + name.toLowerCase() + "|" + ip, now).n >= AUTH_ACCOUNT_LIMIT);
+}
+function authFailed(ip, name) { bucket("ip:" + ip).n++; if (name) bucket("acct:" + name.toLowerCase() + "|" + ip).n++; }
 
 function authenticate(ws, msg, ip) {
-  if (limited(ip)) return ws.send(JSON.stringify({ t: "toast", text: "Too many attempts. Wait a few minutes." }));
-  let u, token = String(msg.token || "");
+  const reply = (m) => ws.send(JSON.stringify(m)), fail = (text) => reply({ t: "toast", text });
+  const name = clean(msg.name, 16);
+  if (authBlocked(ip, msg.t === "resume" ? "" : name)) return fail("Too many failed attempts. Wait a few minutes.");
+  let u, token = String(msg.token || "").slice(0, 200);
   if (msg.t === "resume") {
-    const [id, secret] = token.split("."); u = Object.hasOwn(db.users, id) ? db.users[id] : null;
-    if (!u || !secret || u.tokenHash !== sha(secret)) return ws.send(JSON.stringify({ t: "logout" }));
+    const [id, secret] = token.split("."); u = userById(id);
+    if (!u || !secret || !sameHash(u.tokenHash, sha(secret))) { authFailed(ip, ""); return reply({ t: "logout" }); }
   } else {
-    const name = clean(msg.name, 16), pass = String(msg.pass || "").slice(0, 100);
-    const fail = (text) => ws.send(JSON.stringify({ t: "toast", text }));
+    const pass = String(msg.pass || "").slice(0, 100);
     u = Object.values(db.users).find((x) => x.name.toLowerCase() === name.toLowerCase());
     if (msg.t === "register") {
+      const attempts = bucket("reg:" + ip); attempts.n++;
+      if (attempts.n > REGISTER_IP_LIMIT) return fail("Too many registration attempts from this network. Wait a few minutes.");
       if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return fail("Name: 3-16 letters, digits, spaces, _ or -.");
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
@@ -1548,13 +1624,20 @@ function authenticate(ws, msg, ip) {
       const accountsFromNetwork = Object.values(db.users).filter((account) => account.ipFingerprint === ipFingerprint).length;
       if (accountsFromNetwork >= 2)
         return fail("This network has reached its limit of 2 accounts.");
+      // The name check above and this insert run in the same tick (no await in between), so two simultaneous
+      // registrations of one name cannot both succeed inside one server process.
       u = newUser(name, pass);
       u.ipFingerprint = ipFingerprint;
       db.users[u.id] = u;
-    } else if (!u || !crypto.timingSafeEqual(Buffer.from(u.hash, "hex"), Buffer.from(hashPass(pass, u.salt), "hex"))) return fail("Wrong name or password.");
+    } else {
+      // Unknown names still pay for one hash so response time does not reveal which accounts exist.
+      const ok = u ? sameHash(u.hash, hashPass(pass, u.salt)) : (hashPass(pass, DUMMY_SALT), false);
+      if (!ok) { authFailed(ip, name); return fail("Wrong name or password."); }
+      authFailures.delete("acct:" + name.toLowerCase() + "|" + ip);
+    }
     const secret = crypto.randomBytes(24).toString("hex"); u.tokenHash = sha(secret); token = `${u.id}.${secret}`; touch(u);
   }
-  if (u.bannedUntil && u.bannedUntil > Date.now()) return ws.send(JSON.stringify({ t: "banned", reason: u.banReason || "Account banned." }));
+  if (u.bannedUntil && u.bannedUntil > Date.now()) return reply({ t: "banned", reason: u.banReason || "Account banned." });
   const old = sockets.get(u.id); if (old && old !== ws) { old.uid = null; old.close(4000, "Logged in elsewhere"); }
   ws.uid = u.id; sockets.set(u.id, ws);
   const notice = refresh(u);
@@ -1567,7 +1650,7 @@ function authenticate(ws, msg, ip) {
   award(u); send(u.id, { t: "count", n: sockets.size });
 }
 
-const server = http.createServer((req, res) => {
+const requestHandler = (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -1600,7 +1683,14 @@ const server = http.createServer((req, res) => {
 const appRoutes = new Set(["/play","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/my-profile","/admin"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
+  const page = fs.createReadStream(path.join(__dirname, "index.html"));
+  page.on("error", () => { if (!res.headersSent) res.writeHead(500); res.end(); });
+  page.pipe(res);
+};
+// A malformed URL (for example "GET //") used to throw inside the handler and take the whole server down.
+const server = http.createServer((req, res) => {
+  try { requestHandler(req, res); }
+  catch (e) { console.error("request failed:", redact(e.message)); if (!res.headersSent) res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Bad request"); }
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 256 * 1024 });
@@ -1612,23 +1702,31 @@ wss.on("connection", (ws, req) => {
     try { originHost = new URL(origin).host; } catch {}
     if (!host || originHost !== host) { ws.close(1008, "Origin not allowed"); return; }
   }
-  const forwarded = TRUST_PROXY ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() : "";
+  if (diagSeen < 20) { diagSeen++; console.log("[proxy-diag] x-forwarded-for entries:", String(req.headers["x-forwarded-for"] || "").split(",").filter((x) => x.trim()).length, "hops setting:", TRUST_PROXY_HOPS); }
+  const hops = TRUST_PROXY ? String(req.headers["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean) : [];
+  const forwarded = hops.length ? (TRUST_PROXY_HOPS ? hops[Math.max(0, hops.length - TRUST_PROXY_HOPS)] : hops[0]) : "";
   const ip = forwarded || req.socket.remoteAddress || "unknown";
   const sameIpConnections = [...wss.clients].filter((client) => client.clientIp === ip).length;
   if (sameIpConnections >= MAX_CONNECTIONS_PER_IP) { ws.close(1008, "Too many connections from this network"); return; }
   ws.clientIp = ip;
   let tokens = 160, last = Date.now(), badMessages = 0;
   ws.alive = true; ws.on("pong", () => (ws.alive = true)); ws.on("error", () => {});
-  ws.on("message", (raw) => {
+  // Sockets that never log in are dropped, so they cannot sit on the per-address connection quota.
+  const authTimer = setTimeout(() => { if (!ws.uid) ws.close(1008, "Authentication timeout"); }, 5 * 60 * 1000);
+  ws.on("close", () => clearTimeout(authTimer));
+  ws.on("message", (raw, isBinary) => {
     const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now;
     if (--tokens < 0) { if (tokens < -40) ws.close(1008, "Rate limit exceeded"); return; }
+    if (isBinary) { if (++badMessages >= 5) ws.close(1008, "Invalid messages"); return; }
     try {
       const msg = JSON.parse(raw);
-      if (!msg || typeof msg !== "object" || Array.isArray(msg) || typeof msg.t !== "string") {
+      if (!msg || typeof msg !== "object" || Array.isArray(msg) || typeof msg.t !== "string" || msg.t.length > 40) {
         if (++badMessages >= 5) ws.close(1008, "Invalid messages"); return;
       }
       if (["register", "login", "resume"].includes(msg.t)) return authenticate(ws, msg, ip);
       const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
+      // One gate for every admin action, on top of the check inside each handler.
+      if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
       const result = handlers[msg.t](u, msg);
@@ -1637,6 +1735,8 @@ wss.on("connection", (ws, req) => {
         if (ws.uid && sockets.get(ws.uid) === ws) toast(ws.uid, "That action failed because of a server or connection problem. Please try again.");
       });
     } catch (e) {
+      // A bug in a handler used to vanish here without a trace. Parse errors are the sender's fault; anything else is logged.
+      if (!(e instanceof SyntaxError)) console.error("message handler error:", redact(e?.stack || e));
       if (++badMessages >= 5) ws.close(1008, "Invalid messages");
     }
   });
@@ -1650,8 +1750,25 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(
 setInterval(broadcastCount, 3000);
 setInterval(flush, 15000);
 
-for (const sig of ["SIGTERM", "SIGINT"])
-  process.on(sig, async () => { while (saving) await new Promise((r) => setTimeout(r, 100)); await flush(); process.exit(0); });
+let shuttingDown = false;
+async function shutdown(reason, code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${reason}: saving before exit`);
+  const hardStop = setTimeout(() => { console.error(`shutdown timed out, ${pendingWrites()} records were not saved`); process.exit(1); }, 15000);
+  hardStop.unref();
+  for (let attempt = 0; attempt < 5 && pendingWrites(); attempt++) {
+    while (saving) await new Promise((r) => setTimeout(r, 100));
+    await flush();
+    if (pendingWrites()) await new Promise((r) => setTimeout(r, 500));
+  }
+  const left = pendingWrites();
+  if (left) console.error(`${left} records could not be saved before exit`);
+  process.exit(left ? 1 : code);
+}
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => shutdown(sig));
+process.on("uncaughtException", (e) => { console.error("uncaught exception:", redact(e?.stack || e)); shutdown("uncaughtException", 1); });
+process.on("unhandledRejection", (e) => console.error("unhandled rejection:", redact(e?.stack || e)));
 
 loadDB().then(() => {
   server.listen(PORT, () => console.log(`BVForge on http://localhost:${PORT} (${REDIS_URL ? "Upstash" : "local file"} storage)`));

@@ -1,13 +1,14 @@
 {
   "name": "bvforge",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "BVForge Minesweeper community server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "npm run check",
-    "check": "node scripts/check.js"
+    "test": "npm run check && npm run test:unit",
+    "check": "node scripts/check.js",
+    "test:unit": "node --test --test-timeout=60000 test/unit.test.js test/integration.test.js"
   },
   "engines": {
     "node": ">=18"
