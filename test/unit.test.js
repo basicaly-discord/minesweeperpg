@@ -1,4 +1,5 @@
 "use strict";
+const ZiNi = require("../client/zini");
 const test = require("node:test"), assert = require("node:assert/strict");
 const fs = require("fs"), path = require("path");
 const { loadServer, addPlayer, tmpDir } = require("./helpers");
@@ -53,7 +54,8 @@ test("dungeon: assisted floors pay half", () => {
 
 test("solo win: popup gains match the balance change", () => {
   const S = loadServer(), { u, out } = addPlayer(S);
-  const g = S.makeGame("solo", "beginner", 9, 9, 10); g.gameId = 5; S.ensureBoard(g, 0);
+  const g = S.makeGame("solo", "beginner", 9, 9, 10); g.gameId = 5; // a rare board under 4 3BV pays nothing by design, so draw again if we get one
+  do { g.board = null; S.ensureBoard(g, 0); } while (ZiNi.solve(9, 9, [...g.board.mine.keys()].filter((i) => g.board.mine[i])).bv < 4);
   g.cellsOpened = 60; g.started = Date.now() - 30000;
   const gold = u.gold; S.finishSolo(u, g, true);
   const pop = out.find((m) => m.t === "win_popup");

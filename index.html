@@ -180,6 +180,8 @@ tr.me-row td{font-weight:bold}
 .rr-sub{font-size:11px;color:var(--dim);margin-bottom:8px}
 .rr-section{border-top:1px solid var(--lo);padding-top:8px;margin-top:8px}
 .rr-label{font-size:11px;font-weight:700;margin-bottom:5px}
+.pb-tag{display:inline-block;margin-left:5px;padding:0 4px;background:#ffd400;color:#000;border:1px solid #8a6d00;font-size:9px;font-weight:700;line-height:12px}
+#rr-more summary{cursor:pointer;font-size:11px;font-weight:700;margin-bottom:5px}
 .rr-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .rr-stat,.rr-reward{padding:5px 7px;border:1px solid var(--lo);min-width:0}
 .rr-stat small{display:block;font-size:10px;color:var(--dim)}
@@ -415,7 +417,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.0.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.1.0 - update log</button></footer>
   </div>
 </div>
 
@@ -446,6 +448,10 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.1.0</b><br>
+    - more stats after a run, with an advanced section and a PB tag on anything you just beat<br>
+    - losing shows your stats too<br>
+    - game links in chat turn into Game #123<br><br>
     <b>3.0.0</b> - the competition update<br>
     - Compete: a new event every week, same boards for everyone, one try each, medals and prizes<br>
     - Puzzles: solve boards that need real patterns, or make and publish your own<br>
@@ -875,9 +881,46 @@ function toast(text) {
 }
 
 function resetRunResults(){const panel=$("run-results");if(panel){panel.hidden=true;panel.innerHTML="";}}
+const pbTag = '<span class="pb-tag" title="Your personal best on this board">PB</span>';
+const statGrid = (stats, pbs = []) => `<div class="rr-grid">${stats.map(([k, v, id, tip]) => `<div class="rr-stat"${tip ? ` title="${esc(tip)}"` : ""}><small>${esc(k)}${pbs.includes(id) ? pbTag : ""}</small><b>${esc(v)}</b></div>`).join("")}</div>`;
+const pct = (v) => (v == null ? "—" : v + "%");
+function advancedStats(d, p) {
+  if (!d) return "";
+  return `<details class="rr-section" id="rr-more" ${store.get("ms_more_stats") === "1" ? "open" : ""}><summary>Advanced stats${(p.pbs || []).some((k) => ["zne", "rqp", "ios"].includes(k)) ? pbTag : ""}</summary>${statGrid([
+    ["ZiNi efficiency", pct(d.zne), "zne", "ZiNi divided by your clicks. 100% means you matched the ZiNi run."],
+    ["RQP", d.rqp ?? "—", "rqp", "Time divided by 3BV/s. Lower is better."],
+    ["IOS", d.ios ?? "—", "ios", "log(3BV) divided by log(time). Higher is better."],
+    ["Openings", d.openings, "", "Separate blank areas on the board."],
+    ["Biggest reveal", `${d.biggest} squares`, "", "Most squares opened by one click."],
+    ["Longest pause", `${d.pause.toFixed(2)}s`, "", "Longest gap between two moves."],
+    ["Mouse travel", d.path ? `${d.path} squares` : "—", "", "How far the cursor moved, measured in board squares."],
+  ], p.pbs)}</details>`;
+}
+document.addEventListener("toggle", (e) => { if (e.target.id === "rr-more") store.set("ms_more_stats", e.target.open ? "1" : "0"); }, true);
+// what was done before the mine: 3BV counts only the parts that were fully solved
+function lossStats() {
+  if (!game?.mines?.length) return "";
+  const b = ZiNi.read(game.w, game.h, game.mines), open = new Set(game.cells.map((c) => c[0])), done = b.units.filter((i) => open.has(i)).length;
+  const secs = Math.max(0.01, (game.elapsed || 0) / 1000), clicks = Math.max(1, game.clicks || 0), safe = b.size - game.mines.length;
+  const rows = [["Time", secs.toFixed(2) + "s"], ["Cleared", Math.floor(open.size / safe * 100) + "%"], ["Clicks", clicks], ["Left / right / chord", `${game.leftClicks ?? "—"} / ${game.rightClicks ?? "—"} / ${game.chords ?? "—"}`]];
+  if (!game.puzzle) rows.splice(2, 0, ["3BV solved", `${done} of ${b.units.length}`], ["3BV/s", (done / secs).toFixed(2)], ["Efficiency", Math.round(done / clicks * 100) + "%"]);
+  return statGrid(rows);
+}
+// text from other players: safe to print, with links to runs shortened to "Game #123"
+function chatText(text) {
+  const link = /(?:https?:\/\/)?([a-z0-9.-]+(?::\d+)?)\/game\/(\d{1,12})(?![\w/])[?#]?[^\s<]*/gi;
+  let out = "", at = 0;
+  for (const m of String(text).matchAll(link)) {
+    if (![location.host, "bvforge.onrender.com"].includes(m[1].toLowerCase())) continue;
+    out += esc(text.slice(at, m.index)) + `<a class="game-link" href="/game/${m[2]}" data-game="${m[2]}">Game #${m[2]}</a>`;
+    const tail = m[0].match(/[.,!?)]+$/)?.[0] || "";
+    at = m.index + m[0].length - tail.length;
+  }
+  return out + esc(String(text).slice(at));
+}
 function showLossAnalysis(gameId) {
   const panel = $("run-results");
-  panel.innerHTML = `<div class="rr-heading">${game?.puzzle ? "Not quite, press the face to try again" : "Mine hit"} · run #${Number(gameId)}</div><div class="rr-analysis" data-analysis="${Number(gameId)}">Checking your guesses…</div>`;
+  panel.innerHTML = `<div class="rr-heading">${game?.puzzle ? "Not quite, press the face to try again" : "Mine hit"} · run #${Number(gameId)}</div>${lossStats()}<div class="rr-analysis" data-analysis="${Number(gameId)}">Checking your guesses…</div>`;
   panel.hidden = false;
   Analysis.ask(gameId);
 }
@@ -886,9 +929,10 @@ function showWinPopup(p) {
   const panel=$("run-results"),g=p.gains||{},date=p.created?new Date(p.created).toLocaleString():"Date unavailable";
   const size=p.w&&p.h?`${p.w} × ${p.h} · ${p.m??"—"} mines`:"Board details unavailable";
   const rewards=["gold","iron","gems","xp","tokens"].filter(k=>Number(g[k])>0).map(k=>`<span class="rr-reward">${amount(k,"+"+g[k])}</span>`).join("");
-  const stats=[["Time",`${Number(p.time||0).toFixed(2)}s`],["3BV",p.bv??"—"],["3BV/s",p.bvs??"—"],["ZiNi",p.zini??"—"],["Clicks",p.clicks??"—"],["Clicks/sec",p.cps??"—"],["Efficiency",`${p.eff??"—"}%`],["Left / right / chord",`${p.leftClicks??"—"} / ${p.rightClicks??"—"} / ${p.chords??"—"}`],["Win streak",`${p.streak??"—"} · Best ${p.bestStreak??"—"}`]];
+  const stats=[["Time",`${Number(p.time||0).toFixed(2)}s`,"time"],["Efficiency",pct(p.eff),"eff"],["3BV/s",p.bvs??"—","bvs"],["3BV",p.bv??"—"],["ZiNi",p.zini??"—"],["Clicks",p.clicks??"—"],["Clicks/sec",p.cps??"—","cps"],["Left / right / chord",`${p.leftClicks??"—"} / ${p.rightClicks??"—"} / ${p.chords??"—"}`],["Win streak",`${p.streak??"—"} · Best ${p.bestStreak??"—"}`]];
+  const pbs=[...new Set([...(p.pbs||[]),...(p.pb?["time"]:[])])];
   setTimeout(() => { if (!p.gameId) return; const box = document.createElement("div"); box.className = "rr-analysis"; box.dataset.analysis = p.gameId; box.textContent = "Checking your guesses…"; panel.appendChild(box); Analysis.ask(p.gameId); }, 0);
-  panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}${p.pb?", personal best":""}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":p.puzzleId?"Puzzle":p.event?"Weekly event":p.custom?"Unranked":"Ranked"}</div><div class="rr-label">Run statistics</div><div class="rr-grid">${stats.filter(([k])=>!p.puzzleId||["Time","Clicks","Clicks/sec","Left / right / chord"].includes(k)).map(([k,v])=>`<div class="rr-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div><div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
+  panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":p.puzzleId?"Puzzle":p.event?"Weekly event":p.custom?"Unranked":"Ranked"}</div><div class="rr-label">Run statistics</div>${statGrid(stats.filter(([k])=>!p.puzzleId||["Time","Clicks","Clicks/sec","Left / right / chord"].includes(k)),pbs)}${advancedStats(p.details,{pbs})}<div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
   if (p.puzzleId) { const b = document.createElement("button"); b.className = "btn-go"; b.dataset.pzNext = p.puzzleId; b.textContent = "Next puzzle"; panel.querySelector("#rr-replay").before(b, " "); PuzzleTab.load(); }
   if (p.event) { const b = document.createElement("button"); b.className = "btn-go"; b.dataset.tab = "compete"; b.textContent = "Back to the event"; panel.querySelector("#rr-replay").before(b, " "); }
   panel.hidden=false; decorate(panel);
@@ -1100,7 +1144,7 @@ function drawPanel() {
     const activeId = dmTarget || list[0]?.id || "";
     const thread = dmThreads.get(activeId) || [];
     h = `<h3>Friends</h3>` + (list.length ? table(["Player", "Rank", "Status", "Actions"], list.map((f) => `<tr><td>${playerBadge(f, true)}</td><td>${f.rank}</td><td>${f.online ? `<span class="dot"></span> ${esc(f.doing)}` : `<span class="dot off"></span> Offline`}</td><td><button data-dm-open="${f.id}" class="btn-info">Whisper</button> <button data-challenge="${f.id}" class="btn-warn" ${f.online ? "" : "disabled"}>Duel</button> <button data-friend-rm="${f.id}" class="btn-danger">Remove</button></td></tr>`).join("")) : `<p>no friends yet. click a name somewhere to add one</p>`) +
-      (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div>${when(x.ts)}<b>${esc(x.from)}:</b> ${esc(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" maxlength="240" style="flex:1" placeholder="Send direct message..."><button class="btn-go">Send</button></form></div>` : "");
+      (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div>${when(x.ts)}<b>${esc(x.from)}:</b> ${chatText(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" maxlength="240" style="flex:1" placeholder="Send direct message..."><button class="btn-go">Send</button></form></div>` : "");
   } else if (tab === "profile" && viewed) {
     const p = viewed;
     const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
@@ -1373,7 +1417,7 @@ document.addEventListener("pointerup", () => { pfpDrag = null; });
 
 document.addEventListener("click", (e) => {
   const who = e.target.closest("a[data-who]"); if (who) { e.preventDefault(); e.stopPropagation(); requestPlayerProfile(who.dataset.who); return; }
-  const gameLink = e.target.closest("[data-game]"); if (gameLink) { const id=gameLink.dataset.game; replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
+  const gameLink = e.target.closest("[data-game]"); if (gameLink) { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); const id=gameLink.dataset.game; replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname; history.pushState({}, "", "/game/"+id); return send("game_get",{id}); }
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.group) openTab(d.group === "social" && tab === "profile" ? "online" : lastTab[d.group] || GROUPS[d.group][0][0]);
   else if (d.tab) openTab(d.tab);
@@ -1484,7 +1528,7 @@ function drawChat() {
       ? `<a class="who chat-who" href="/users/${encodeURIComponent(id)}" data-who="${esc(id)}">${renderPfp(m.avatar)}${renderFlag(m.country)}${m.clubTag ? `<span class="chat-clan-tag">[${esc(m.clubTag)}]</span>` : ""}${renderTitleBadge(m.title)}<span class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</span></a>`
       : `${renderPfp(m.avatar)}${renderFlag(m.country)}${m.clubTag ? `<span class="chat-clan-tag">[${esc(m.clubTag)}]</span>` : ""}${renderTitleBadge(m.title)}<b class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</b>`;
     const del = (me?.isAdmin && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
-    return `<div><span>${when(m.ts)}${who}: ${esc(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
+    return `<div><span>${when(m.ts)}${who}: ${chatText(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
   }).join("") || `<div><small>No messages yet.</small></div>`;
   log.scrollTop = log.scrollHeight;
 }

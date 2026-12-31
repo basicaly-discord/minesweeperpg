@@ -206,3 +206,13 @@ test("every number style can be equipped, and a bad one falls back to classic", 
   S.migrate(u);
   assert.equal(u.numStyle, "classic");
 });
+
+test("personal bests: nothing on a first win, then only the stats that were beaten", () => {
+  const Runs = require("../lib/runs"), u = { history: [] };
+  assert.deepEqual(Runs.personalBests(u, "expert", { gameId: 1, time: 100, bv: 150, clicks: 150, zini: 100 }), []);
+  assert.deepEqual(Runs.personalBests(u, "expert", { gameId: 2, time: 120, bv: 150, clicks: 120, zini: 100 }), ["eff", "zne"]);
+  assert.deepEqual(Runs.personalBests(u, "expert", { gameId: 2, time: 120, bv: 150, clicks: 120, zini: 100 }), []);
+  // older runs count too, worked out from their clicks because their saved efficiency was capped at 100
+  const old = { history: [{ gameId: 5, mode: "expert", verified: true, time: 90, bv: 150, clicks: 100, eff: 100 }] };
+  assert.ok(!Runs.personalBests(old, "expert", { gameId: 6, time: 95, bv: 150, clicks: 110, zini: 100 }).includes("eff"));
+});

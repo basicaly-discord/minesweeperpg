@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0
+- Results panel: efficiency moved up, plus an Advanced stats section (ZiNi efficiency, RQP, IOS, openings, biggest reveal, longest pause, mouse travel).
+- A PB tag marks each stat that beat your previous best on that board.
+- Lost runs show time, share cleared, 3BV solved, 3BV/s, efficiency and clicks.
+- Links to BVForge runs in chat and whispers show as "Game #123".
+
 ## 3.0.0
 - Weekly events: four rotating formats, shared no-guess boards, one try each, standings, medals and in-game prizes.
 - Puzzles: 16 built in, plus a maker. The server solves every puzzle first and refuses any that need a guess or only need basic counting.

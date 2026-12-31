@@ -693,7 +693,7 @@ function profile(u) {
   });
   const club = db.clubs[u.club];
   const unl = unlockedCosmetics(u);
-  const { salt, hash, tokenHash, counters, claimed, ipFingerprint, history, event, puzzles, ...pub } = u;
+  const { salt, hash, tokenHash, counters, claimed, ipFingerprint, history, event, puzzles, pbs, ...pub } = u;
   return {
     t: "me",
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
@@ -726,7 +726,7 @@ const sendMe = (u) => send(u.id, profile(u));
 function view(g, run, partial = false) {
   const over = g.status === "won" || g.status === "lost";
   return {
-    t: "game", partial, gameId: g.gameId || run?.gameId || null, puzzle: g.puzzle, event: g.event, noFlags: g.noFlags, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
+    t: "game", partial, gameId: g.gameId || run?.gameId || null, ...(over && { clicks: g.clicks, leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords }), puzzle: g.puzzle, event: g.event, noFlags: g.noFlags, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
     cells: (partial ? g.fresh : [...g.open]).map((i) => [i, g.board.num[i]]),
     flags: partial && !g.boom.length ? null : [...g.flags], boom: g.boom,
     mines: over && g.board ? [...g.board.mine.keys()].filter((i) => g.board.mine[i]) : [],
@@ -1050,7 +1050,8 @@ function saveRun(u, g, result) {
   const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), bv = threeBV(g.board, g.w, g.h);
   const mode = g.kind === "daily" ? "daily" : g.mode, clicks = Math.max(1, g.clicks), won = result === "Won";
   const verified = won && !g.assisted && !["custom", "puzzle", "event"].includes(mode) && Runs.plausible(time, bv, g.clicks);
-  const entry = { gameId: g.gameId, mode, result, assisted: !!g.assisted, verified, time, started: g.started, created: g.ended, w: g.w, h: g.h, m: g.m,
+  const zini = won ? boardZiNi(g.board, g.w, g.h) : undefined;
+  const entry = { gameId: g.gameId, mode, result, zini, assisted: !!g.assisted, verified, time, started: g.started, created: g.ended, w: g.w, h: g.h, m: g.m,
     bv, bvs: won ? +(bv / time).toFixed(2) : 0, eff: won ? Math.round((bv / clicks) * 100) : 0,
     clicks: g.clicks, leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords };
   Runs.addHistory(u, entry);
@@ -1082,10 +1083,11 @@ function finishSolo(u, g, won) {
   const official = !g.assisted && (!won || Runs.plausible(time, bv, g.clicks));
   if (mode && !custom && official) streak(u, won);
   if (won) {
-    const zini = boardZiNi(g.board, g.w, g.h);
+    const zini = replay?.zini ?? boardZiNi(g.board, g.w, g.h);
     const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.round((bv / clicks) * 100);
     if (official) u.won++;
-    let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "";
+    let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "", pbs = [];
+    const run = { gameId: g.gameId, time: +time.toFixed(2), bv, clicks, zini };
     if (mode) {
       const rewardMult = g.assisted ? 0.5 : official ? 1 : 0;
       const paid = counter(u, "daily"), paidKey = "paid_" + (daily ? "daily" : g.mode);
@@ -1099,6 +1101,7 @@ function finishSolo(u, g, won) {
       }
       u.gold += gold; u.iron += iron; addXP(u, xp);
       if (official && !custom) {
+        pbs = Runs.personalBests(u, daily ? "daily" : g.mode, run);
         count(u, "wins");
         if (baseMode(g.mode) !== "beginner") count(u, "hardWins");
         if (!g.rightClicks) count(u, "noFlagWins");
@@ -1119,7 +1122,7 @@ function finishSolo(u, g, won) {
       t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: daily ? "Daily Board" : modeName(g.mode), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps, note,
       leftClicks: g.leftClicks || 0, rightClicks: g.rightClicks || 0, chords: g.chords || 0,
       gameId: g.gameId || null, created: g.ended, w: g.w, h: g.h, m: g.m,
-      custom, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, assisted: g.assisted, reducedRewards: g.assisted, trophies,
+      custom, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, pbs, details: Runs.details(g, run), assisted: g.assisted, reducedRewards: g.assisted, trophies,
     });
   }
   if (official) award(u);
@@ -1298,7 +1301,7 @@ function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
   if (u.event?.week === week) u.event.boards[n] = { status: won && !counts ? "Lost" : result, time, clicks, gameId: g.gameId };
   if (counts) { u.won++; count(u, "wins"); addXP(u, 80); award(u); }
   touch(u);
-  if (won) send(u.id, { t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: `Weekly event, board ${n + 1}`, event: true, time, bv, bvs: +(bv / time).toFixed(2), zini: boardZiNi(g.board, g.w, g.h),
+  if (won) send(u.id, { t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: `Weekly event, board ${n + 1}`, event: true, time, bv, bvs: +(bv / time).toFixed(2), zini: replay?.zini ?? null, details: Runs.details(g, { time, bv, clicks, zini: replay?.zini }),
     eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
     note: counts ? "" : "This run looked faster than is humanly possible, so it does not count.", gains: { gold: 0, iron: 0, xp: counts ? 80 : 0, gems: 0 }, streak: u.streak, bestStreak: u.bestStreak });
   sendCompete(u);
