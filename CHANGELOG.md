@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.11.1
+- Sounds are off by default, including for players who had the old default. Turn them on under Settings & Controls.
+
 ## 2.11.0
 - Fixed: number style previews all showed the classic digits and hid the "1".
 - Number styles are now drawn artwork instead of system fonts, so they look the same on every device. Added Wide, Slanted and Dotted.
