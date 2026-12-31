@@ -13,10 +13,12 @@ const Analysis = {
     if (a.error) return `<small>${esc(a.error)}</small>`;
     const partial = a.skipped ? `<p class="hint">${a.skipped} move(s) were too tangled to calculate and are left out.</p>` : "";
     if (!a.guesses.length) return `<b>No guesses.</b> <span>Every square you opened after the first click could be proved safe.</span>${partial}`;
-    const rows = a.guesses.map((g) => `<tr><td>${g.move}</td><td>row ${g.y}, col ${g.x}${g.chord ? " (chord)" : ""}</td><td>${this.pct(g.risk)}</td>
-      <td>${g.risk > 1 - 1e-9 ? "Certain mine" : g.forced ? `Forced (best ${this.pct(g.best)})` : "A safe square existed"}</td><td>${g.survived ? "Survived" : "Hit"}</td></tr>`).join("");
+    const rows = a.guesses.map((g) => {
+      const why = g.risk > 1 - 1e-9 ? "it was certainly a mine" : g.forced ? `forced, the best square was ${this.pct(g.best)}` : "a safe square existed";
+      return `<li><b>Move ${g.move}</b>, row ${g.y} col ${g.x}${g.chord ? " (chord)" : ""}: ${this.pct(g.risk)} mine risk, ${why}. <b>${g.survived ? "Survived" : "Hit"}.</b></li>`;
+    }).join("");
     return `<b>${a.guesses.length} guess${a.guesses.length === 1 ? "" : "es"}. Chance of surviving ${a.guesses.length === 1 ? "it" : "all of them"}: ${this.pct(a.winChance)}</b>
-      ${table(["Move", "Square", "Mine risk", "Was it needed?", "Result"], rows)}${partial}`;
+      <ul class="rr-guesses">${rows}</ul>${partial}`;
   },
   fill(gameId) {
     const a = this.cache.get(gameId);
