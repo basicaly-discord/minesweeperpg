@@ -206,8 +206,9 @@ a.who:hover{text-decoration:underline}
 #chatlog>div>span{flex:1;min-width:0}
 #chatform input,#dmform input{flex:1;min-width:0}
 .when{font-size:10px;color:var(--dim);margin-right:4px;white-space:nowrap}
+#toasts button{pointer-events:auto}
 #toasts{position:fixed;right:14px;bottom:14px;z-index:20;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-#toasts>div{pointer-events:auto;max-width:min(320px,calc(100vw - 28px));padding:6px 10px;background:#ffffe1;color:#000;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.35);overflow-wrap:anywhere}
+#toasts>div{max-width:min(320px,calc(100vw - 28px));padding:6px 10px;background:#ffffe1;color:#000;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.35);overflow-wrap:anywhere}
 .dungeon-summary{border:1px solid var(--lo);background:var(--win);padding:7px 9px;margin-bottom:8px}
 .dungeon-summary-top,.dungeon-summary-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .dungeon-progress{height:8px;background:var(--field);border:1px solid var(--lo);margin:6px 0}
@@ -361,7 +362,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.2.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.2.1 - update log</button></footer>
   </div>
 </div>
 
@@ -382,6 +383,11 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.2.1</b><br>
+    - popups no longer eat your clicks<br>
+    - a save error can no longer freeze a finished board<br>
+    - slow taps on numbers work on phones<br>
+    - security fixes<br><br>
     <b>2.2.0</b><br>
     - new themes. same number sprites, just recolored<br>
     - smiley isnt cut off anymore. he smiles when u win<br>
@@ -1151,7 +1157,7 @@ $("board").addEventListener("pointerdown", (e) => {
     lastTouch = Date.now(); held = false; touchClickBlocked = false;
     if (game?.status === "ready" || game?.status === "playing") setFace("surprised");
     clearTimeout(hold);
-    hold = setTimeout(() => { held = true; touchClickBlocked = true; if (!cell.classList.contains("open")) { flag(i); navigator.vibrate?.(30); } }, 300);
+    if (!cell.classList.contains("open")) hold = setTimeout(() => { held = true; touchClickBlocked = true; flag(i); navigator.vibrate?.(30); }, 400);
   } else if (e.button === 2) act(i, "right");
   else if (e.button === 0) {
     setFace("surprised");

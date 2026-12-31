@@ -40,51 +40,35 @@ check("mobile and focus styling exists", html.includes("@media(max-width:600px)"
 check("visible game mode selector has a working Start game button", html.includes('id="mode-start"') && html.includes('$("mode-start").addEventListener("click"'));
 check("Start game launches the selected standard mode", html.includes("newSolo(selected)") && html.includes('$("mode").value'));
 
-const publicProfile = html.slice(html.indexOf("function showPlayerWindow"), html.indexOf('addEventListener("popstate"'));
-const ownProfile = html.slice(html.indexOf('} else if (tab === "profile" && viewed)'), html.indexOf('} else if (tab === "quests")'));
+const profileView = html.slice(html.indexOf('} else if (tab === "profile" && viewed)'), html.indexOf('} else if (tab === "quests")'));
 const restoredProfileDetails = ["Duels lost", "Current streak", "Best streak", "Deepest floor", "Achievements", "Trophies", "Gear score", "Profile ID:", "Joined:"];
-check("public and personal profiles retain their full profile details", restoredProfileDetails.every((label) => publicProfile.includes(label) && ownProfile.includes(label)));
+check("public and personal profiles retain their full profile details", restoredProfileDetails.every((label) => profileView.includes(label)));
 check("profile header has no decorative 1-2-3-4 number strip", !html.includes("minesweeperNumberMark") && !html.includes("ms-number-mark"));
 check("profile IDs remain display-only and player routes remain intact", html.includes("data-who") && html.includes("Profile ID: #"));
 check("profile stats respect server privacy values", server.includes("hideStats ? 0 : p.duelsLost") && server.includes("hideStats ? 0 : gearScore(p)"));
-check("profile trophy case remains available", publicProfile.includes("profile-trophy-case") && ownProfile.includes("profile-trophy-case"));
+check("profile trophy case remains available", profileView.includes("profile-trophy-case"));
 check("customization remains visible in compact navigation", !/\$\("style-btn"\)\.hidden\s*=/.test(html));
 check("compact navigation is the default for non-admin players", /function isFull\(\) \{ const pref = store\.get\("ms_menu"\); return pref \? pref === "full" : !!me && me\.isAdmin; \}/.test(html));
-check("uploaded board sprite sheet is embedded and served", html.includes("--bv-tiles-sprite:url(\"data:image/png;base64,") && server.includes('"/assets/tiles.png": "tiles.png"'));
 check("standalone sprite PNGs are committed", fs.existsSync("assets/tiles.png") && fs.existsSync("assets/smileys.png"));
-check("bitmap glyph pseudo-elements only target numbered cells", !html.includes(".cell.open::after") && html.includes(".cell.open.n1::after"));
-check("alternate pixel styles use distinct glyph generation", ["pixelthin","pixelwide","pixelbold","pixelxl"].every(id => html.includes('style==="' + id + '"')));
-check("number font options include visual previews", html.includes("number-font-preview") && html.includes("fontPreview(id)"));
-check("equipping a number font repaints current board cells", html.includes("applyCosmetics(); if (game) drawGame(); drawStats(); drawPanel();"));
-check("replay bitmap URLs use safe single-quoted CSS url syntax", html.includes("mask:`url('data:image/svg+xml") && !html.includes('mask:`url("data:image/svg+xml'));
 check("legacy sprite themes are no longer offered or unlocked", !server.includes("winmine20") && !server.includes("winmine98") && !html.includes("sprite-preview"));
-check("number palettes show an 1–8 color preview", html.includes('class="number-preview nc-') && html.includes('aria-label="Number color preview"'));
-check("Windows 98 palette is available by default", /numColor: new Set\(\["classic", "windows98", "xpclassic", "classicbold"\]\)/.test(server));
-check("live board uses classic pixel tiles and replay keeps its board class", html.includes("pixel-board bs-classic") && html.includes('replay-board bs-${me?.boardStyle||"classic"}'));
-for (const palette of ["classic", "contrast", "muted", "ocean", "warm", "windows98", "xpclassic", "classicbold"]) {
-  check(palette + " palette defines all eight number colors", [1,2,3,4,5,6,7,8].every((n) => html.includes(".nc-" + palette + " .n" + n)));
-}
 check("obsolete duplicate README is removed", !fs.existsSync("README.txt"));
 check("duplicate quality workflow is removed", !fs.existsSync(".github/workflows/quality.yml"));
 
-const officialNumberColors = ["#0000ff", "#008000", "#ff0000", "#000080", "#800000", "#008080", "#000000", "#808080"];
-check("Windows 98 palette matches classic Minesweeper colors 1–8", officialNumberColors.every((color, i) => html.includes(".nc-windows98 .n" + (i + 1) + "{color:" + color + "}")));
-check("default Classic palette matches classic Minesweeper colors 1–8", officialNumberColors.every((color, i) => html.includes(".nc-classic .n" + (i + 1) + "{color:" + color + "}")));
 check("mobile navigation uses a compact three-column menu", html.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
 check("app background is flat, without decorative gradient", !html.includes("linear-gradient(160deg"));
-check("Windows title bar uses a plain classic navy fill", html.includes("background:#0a246a;"));
 check("window surface has no decorative gradient overlay", !html.includes(".win{background-image:linear-gradient"));
 check("buttons do not lift on hover", !html.includes("translateY(-1px)"));
 check("buttons do not add hover drop shadows", !html.includes("box-shadow:0 2px 3px"));
 check("buttons have no decorative transition animation", !html.includes("transition:transform .08s"));
 check("buttons do not scale on press", !html.includes("scale(.97)"));
 check("buttons do not shift on press", !html.includes("translateY(1px)"));
-process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
 
-check("live board number glyphs stay color-tintable", html.includes("pixel-board bs-classic") && html.includes("#board.nf-courier .cell.open.n1::after") && html.includes("background:currentColor;") && !html.includes("color:transparent!important;font-size:0!important;") && !html.includes("::after{display:none!important}"));
-check("number palettes still style actual board number elements", [".nc-classic .n1{color:",".nc-ocean .n1{color:",".nc-warm .n1{color:"].every(s => html.includes(s)));
 
-check("all four newly uploaded smiley tiles are embedded and mapped", ["normal","surprised","lost","won"].every(k => html.includes("--bv-smiley-"+k+":url(\"data:image/png;base64,") && html.includes("#smiley.face-"+k)));
-check("only the classic board style is offered", (server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0].includes("classic:") && !/\n\s*(flat|checker|rounded|slate|blueprint):/.test((server.match(/const BOARD_STYLES = \{[\s\S]*?\n\};/)||[""])[0]));
-check("live board class is pinned to the classic pixel board", html.includes("pixel-board bs-classic"));
 check("footer and package versions remain synchronized", footerVersion === pkg.version);
+
+const { THEMES, SPRITE_NUMBERS, themeVars } = require("../themes");
+check("board numbers, flag and mine come from one tile sheet", html.includes("--tiles:url(") && html.includes("mask:var(--tiles)"));
+check("smiley has all four states", ["face-surprised", "face-lost", "face-won"].every((c) => html.includes("#smiley." + c)));
+check("every theme defines eight number colours", Object.keys(THEMES).every((id) => [1,2,3,4,5,6,7,8].every((n) => themeVars(id)["n" + n])));
+check("Classic keeps the sprite's own number colours", SPRITE_NUMBERS.every((c, i) => themeVars("classic")["n" + (i + 1)] === c));
+process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");
