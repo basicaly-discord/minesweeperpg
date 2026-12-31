@@ -1,6 +1,6 @@
 # BVForge Stabilisation Phase 1 - report
 
-Branch `stabilisation-phase-1`, based on `a83cc06`. Backend and tests only. No frontend file changed, no data touched, nothing pushed.
+Branch `stabilisation-phase-1`, based on `a83cc06`. (Integrated with the rehaul on `integration/rehaul-plus-phase1`: after integration the static checks number 61 and the automated tests 27, all passing; the figures below describe Phase 1 on its own.) Backend and tests only. No frontend file changed, no data touched, nothing pushed.
 
 ## 1. Files modified
 

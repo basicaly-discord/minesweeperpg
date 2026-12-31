@@ -255,3 +255,19 @@ test("existing data files load: an old account without the newer fields still wo
   const after = JSON.parse(fs.readFileSync(dataFile, "utf8"));
   assert.equal(Object.values(after.users)[0].gold, 321, "data preserved through a load and save cycle");
 });
+
+test("retired themes: an account that saved a removed theme loads on its replacement", async () => {
+  const { loadServer } = require("./helpers"), S = loadServer();
+  const map = { teal95: "classic", paper: "graph", slate: "silver", olive: "sage" };
+  const users = {};
+  for (const [old, now] of Object.entries(map)) { const u = S.newUser("T" + old, "oldpass1"); u.theme = old; u.gold = 77; users[u.id] = u; map[old] = [now, u.name]; }
+  const dir = tmpDir("themes"), dataFile = path.join(dir, "data.json");
+  fs.writeFileSync(dataFile, JSON.stringify({ users, clubs: {}, modLog: [], games: {}, nextGameId: 1, nextPublicUserId: 1 }));
+  const s = await startServer({ env: ENV, dataFile });
+  for (const [old, [now, name]] of Object.entries(map)) {
+    const l = await login(s.port, name, "oldpass1"); assert.equal(l.r.t, "auth", old);
+    const me = (await l.c.next("me")).me;
+    assert.equal(me.theme, now, `${old} -> ${now}`); assert.equal(me.gold, 77); l.c.close();
+  }
+  assert.equal(await s.stop(), 0);
+});

@@ -1,6 +1,12 @@
-# Confirmed frontend bugs (not fixed in Phase 1)
+# Confirmed frontend bugs found in Phase 1
 
-Phase 1 changed no frontend file. Everything below is in `index.html` or `assets/` and needs separate approval.
+> **Status after integration with the rehaul:** every item below except #8 is fixed by the rehaul now on this branch
+> (checked: no `closeWinPopup` call remains, the club button reads 2,500 gold, the footer follows the live connection state,
+> the smiley sheet and its embedded copy decode, and the replay viewer un-hides its panel). The number-font setting (#4)
+> no longer exists, and the five missing board-style rewards (#5) were removed or replaced by theme rewards.
+> The table is kept as the record of what was found in the original commit `a83cc06`.
+
+Phase 1 itself changed no frontend file. Everything below is in `index.html` or `assets/` and needs separate approval.
 Line numbers are from commit `a83cc06`. "Confirmed" means I reproduced it or read the exact faulty code. "Unverified" is stated where that applies.
 
 | # | Bug | Where | Evidence | Suggested fix (for approval) |
