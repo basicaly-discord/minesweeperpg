@@ -21,6 +21,7 @@ const ADMIN_SECRET = String(process.env.ADMIN_SECRET || "");
 const IP_HASH_SECRET = String(process.env.IP_HASH_SECRET || "");
 const TRUST_PROXY = process.env.TRUST_PROXY === "true";
 // How many reverse proxies sit in front of the server. 0 keeps the old behaviour (first X-Forwarded-For entry).
+let diagSeen = 0; // temporary: counts proxy header entries, never logs addresses
 const TRUST_PROXY_HOPS = Math.max(0, Math.floor(Number(process.env.TRUST_PROXY_HOPS) || 0));
 const MAX_CONNECTIONS_PER_IP = 8;
 
@@ -1701,6 +1702,7 @@ wss.on("connection", (ws, req) => {
     try { originHost = new URL(origin).host; } catch {}
     if (!host || originHost !== host) { ws.close(1008, "Origin not allowed"); return; }
   }
+  if (diagSeen < 20) { diagSeen++; console.log("[proxy-diag] x-forwarded-for entries:", String(req.headers["x-forwarded-for"] || "").split(",").filter((x) => x.trim()).length, "hops setting:", TRUST_PROXY_HOPS); }
   const hops = TRUST_PROXY ? String(req.headers["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean) : [];
   const forwarded = hops.length ? (TRUST_PROXY_HOPS ? hops[Math.max(0, hops.length - TRUST_PROXY_HOPS)] : hops[0]) : "";
   const ip = forwarded || req.socket.remoteAddress || "unknown";
