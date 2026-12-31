@@ -367,7 +367,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.4.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.5.0 - update log</button></footer>
   </div>
 </div>
 
@@ -390,6 +390,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.5.0</b><br>
+    - export your run history as a file from Run History<br><br>
     <b>2.4.0</b><br>
     - every theme has its own shapes and background<br>
     - "Try" a theme on the whole page before using or buying it<br><br>

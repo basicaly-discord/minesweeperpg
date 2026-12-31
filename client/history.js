@@ -38,6 +38,7 @@ const History = {
         <label>Sort <select id="h-sort">${opts(this.sort, [["new", "Newest"], ["old", "Oldest"], ["fast", "Fastest wins"], ["bvs", "Highest 3BV/s"]])}</select></label>
         <input id="h-find" value="${esc(this.find)}" placeholder="Run ID" inputmode="numeric" size="9" aria-label="Search by run ID">
         <button id="h-open">Open ID</button>
+        <button id="h-export" title="Download all your runs as a JSON file (works with BVForge Tracker for Mac)">Export JSON</button>
       </div>
       <p class="hint">Tick two runs to compare them. ✔ means the server verified the win.</p>${compare}
       ${list.length ? table(["", "Run", "Mode", "Result", "Time", "3BV/s", "Eff.", "Date", ""], body) : '<div class="sunk">No runs match. Finish a game and it will show up here.</div>'}
@@ -58,6 +59,11 @@ const History = {
       const id = e.target.closest("button")?.id;
       if (id === "h-prev" || id === "h-next") { this.page += id === "h-next" ? 1 : -1; drawPanel(); }
       if (id === "h-open") { const run = this.find.replace("#", "").trim(); /^\d+$/.test(run) ? send("game_get", { id: run }) : toast("Type a run number first."); }
+      if (id === "h-export") {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "bvforge", version: 1, runs: this.data.rows })], { type: "application/json" }));
+        a.download = "bvforge-runs.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
       const share = e.target.closest("[data-share]");
       if (share) { const url = location.origin + "/game/" + share.dataset.share; try { await navigator.clipboard.writeText(url); toast("Run link copied."); } catch { toast(url); } }
     });

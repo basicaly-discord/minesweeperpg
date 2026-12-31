@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.5.0
+- Run History can export all runs as JSON.
+
 ## 2.4.0
 - Themes have their own corner radius, square bevel and desk pattern. Classic is unchanged.
 - Preview any theme on the whole page before equipping or buying it.
