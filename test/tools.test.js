@@ -80,3 +80,28 @@ test("a win pays the tool bonus, wears the tool, and the popup agrees with the b
   assert.equal(res.extra.xp, 40); assert.equal(t.wins, 1); assert.ok(t.wear > 0);
   assert.ok(Math.abs(T.ODDS.reduce((x, y) => x + y) - 100) < 1e-9);
 });
+
+test("tools survive a restart on Redis, next to old values stored under the plain names", async () => {
+  const store = { "ms:market": "old", "ms:tools": "old" };
+  const run = ([cmd, key, ...rest]) => {
+    if (cmd === "GET") return typeof store[key] === "string" ? store[key] : null;
+    if (cmd === "SET") { store[key] = rest[0]; return "OK"; }
+    if (typeof store[key] === "string") throw new Error("WRONGTYPE Operation against a key holding the wrong kind of value");
+    if (cmd === "HGETALL") return Object.entries(store[key] || {}).flat();
+    if (cmd === "HSET") { store[key] ||= {}; for (let i = 0; i < rest.length; i += 2) store[key][rest[i]] = rest[i + 1]; }
+    if (cmd === "HDEL") for (const f of rest) delete store[key]?.[f];
+    return 1;
+  };
+  const fake = async (url, opt) => {
+    const body = JSON.parse(opt.body), safe = (c) => { try { return { result: run(c) }; } catch (e) { return { error: e.message }; } };
+    const json = Array.isArray(body[0]) ? body.map(safe) : safe(body);
+    return { ok: Array.isArray(body[0]) || !json.error, status: 200, json: async () => json };
+  };
+  const env = { UPSTASH_REDIS_REST_URL: "https://redis.test", UPSTASH_REDIS_REST_TOKEN: "x" };
+  const A = loadServer(env, fake); await A.loadDB();
+  const { u } = addPlayer(A, "keeper"); A.touch(u);
+  const t = A.Room.make(u, { type: "brush", rarity: 1, finish: "plain", wear: 0.2 }, "test"); await A.flush();
+  const B = loadServer(env, fake); await B.loadDB();
+  assert.equal(B.db.tools[t.id].owner, u.id); assert.equal(B.Room.market().serials["brush:1"], 1);
+  assert.deepEqual([store["ms:market"], store["ms:tools"]], ["old", "old"]);
+});

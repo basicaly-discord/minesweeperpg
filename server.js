@@ -83,12 +83,17 @@ async function redisPipe(cmds) {
   return json.map((x) => { if (x.error) throw new Error(x.error); return x.result; });
 }
 
+// Redis key for each table. The live database already holds an older value under a plain name, in another
+// format, so the tool tables use names of their own. Never write to or delete the old one.
+const TABLE_KEYS = { tools: "ms:tool_items", market: "ms:tool_market" };
+const tableKey = (table) => TABLE_KEYS[table] || "ms:" + table;
+
 async function loadDB() {
   if (REDIS_URL) {
     if (!/^https:\/\/\S+$/.test(REDIS_URL) || !REDIS_TOKEN)
       throw new Error("UPSTASH_REDIS_REST_URL must start with https:// and UPSTASH_REDIS_REST_TOKEN must be set");
     for (const table of ["users", "clubs", "puzzles", "tools", "market"]) {
-      const flat = (await redis(["HGETALL", "ms:" + table])) || [];
+      const flat = (await redis(["HGETALL", tableKey(table)])) || [];
       for (let i = 0; i < flat.length; i += 2) db[table][flat[i]] = JSON.parse(flat[i + 1]);
     }
     db.modLog = JSON.parse((await redis(["GET", "ms:modlog"])) || "[]");
@@ -126,8 +131,8 @@ async function flush() {
           if (db[table][id]) set.push(id, JSON.stringify(db[table][id]));
           else del.push(id);
         }
-        if (set.length) cmds.push(["HSET", "ms:" + table, ...set]);
-        if (del.length) cmds.push(["HDEL", "ms:" + table, ...del]);
+        if (set.length) cmds.push(["HSET", tableKey(table), ...set]);
+        if (del.length) cmds.push(["HDEL", tableKey(table), ...del]);
       }
       if (saveLog) cmds.push(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
       if (saveRegs) { pruneRegs(); cmds.push(["SET", "ms:regs", JSON.stringify(db.regs)]); }

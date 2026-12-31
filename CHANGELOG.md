@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.2.1
+- Fixed startup on the live database, which already had an older value under the name the market used. The old value is left alone. (3.2.0 never went live.)
+
 ## 3.2.0
 - Tools: six kinds, five rarities, four finishes, serial numbers per model, wear that grows with use, win counter, engraving and owner history.
 - Equipped tools add gold, XP, iron, gems or find luck to paid wins. They never touch the board.
