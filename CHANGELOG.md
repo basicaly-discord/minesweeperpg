@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.0
+- Weekly cup period on record leaderboards; three weekly challenges.
+- Smiley highlights a personal best.
+- Sign-in, notice, offline, keyboard and labelling improvements (see IMPROVEMENTS.md).
+
 ## 2.5.0
 - Run History can export all runs as JSON.
 

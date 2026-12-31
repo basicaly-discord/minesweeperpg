@@ -105,6 +105,13 @@ label{cursor:pointer}
 #smiley.face-lost::before{background-position:-68px 0}
 #smiley.face-won::before{background-position:-102px 0}
 #smiley:active::before{transform:translate(1px,1px)}
+#smiley.face-won.face-record{box-shadow:0 0 0 3px #ffd400,0 0 12px 2px #ffd400}
+#smiley:hover{filter:brightness(1.08)}
+#to-top{position:fixed;right:10px;bottom:10px;z-index:20}
+button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
+:focus-visible{outline:2px solid #ff8c00;outline-offset:1px}
+@media(pointer:coarse){button,select{min-height:36px}}
+@media print{#toasts,#to-top,.sidebar{display:none}}
 
 /* board squares. Numbers, flag and mine all come from the one tile sheet */
 #board,.replay-board{display:grid;width:max-content;max-width:100%;margin:auto;overflow:auto;overscroll-behavior:contain;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:var(--open);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
@@ -367,7 +374,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.5.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.6.0 - update log</button></footer>
   </div>
 </div>
 
@@ -383,6 +390,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 
 <script src="/client/replay.js"></script>
 <script src="/client/history.js"></script>
+<script src="/client/polish.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -390,6 +398,10 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.6.0</b><br>
+    - weekly cup on the record leaderboards and three weekly challenges<br>
+    - smiley glows on a personal best<br>
+    - show password, caps lock warning, clearer notices, small fixes<br><br>
     <b>2.5.0</b><br>
     - export your run history as a file from Run History<br><br>
     <b>2.4.0</b><br>
@@ -721,7 +733,7 @@ function openTab(t) {
   drawPanel();
 }
 
-const send = (t, extra = {}) => { if (!ws || ws.readyState !== WebSocket.OPEN) return false; try { ws.send(JSON.stringify({ t, ...extra })); return true; } catch { return false; } };
+const send = (t, extra = {}) => { if (!ws || ws.readyState !== WebSocket.OPEN) { if (t !== "cursor") toast("Not connected. Reconnecting, try again in a moment."); return false; } try { ws.send(JSON.stringify({ t, ...extra })); return true; } catch { return false; } };
 function requestPlayerProfile(id) {
   const target = String(id || "").trim();
   if(!location.pathname.startsWith("/users/")) profileReturnPath=location.pathname;
@@ -750,6 +762,7 @@ function toast(text) {
 
 function resetRunResults(){const panel=$("run-results");if(panel){panel.hidden=true;panel.innerHTML="";}}
 function showWinPopup(p) {
+  if (p.pb) $("smiley").classList.add("face-record");
   const panel=$("run-results"),g=p.gains||{},date=p.created?new Date(p.created).toLocaleString():"Date unavailable";
   const size=p.w&&p.h?`${p.w} × ${p.h} · ${p.m??"—"} mines`:"Board details unavailable";
   const rewards=["gold","iron","gems","xp","tokens"].filter(k=>Number(g[k])>0).map(k=>`<span class="rr-reward">${amount(k,"+"+g[k])}</span>`).join("");
@@ -982,7 +995,7 @@ function drawPanel() {
       "Competitive": { winrate: "Verified Win Rate (10+ games)", duelrate: "Duel Win Rate (10+ duels)" },
       "Totals": { wins: "Most Wins", level: "Level", trophies: "Trophies", achievements: "Achievements", deepest: "All-time Depth", cells: "Squares Opened", gold: "Richest", gems: "Gems", gear: "Gear", clubs: "Clubs" },
     };
-    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType || pr && k.startsWith("pr:") ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select>${pr ? pick("pr-mode", pm, [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["expert", "Expert"]]) + pick("pr-metric", pk, [["time", "Best time"], ["avg5", "Average of last 5 wins"], ["bvs", "Best 3BV/s"], ["eff", "Best efficiency"], ["wins", "Most wins"]]) + pick("pr-period", pp, [["all", "All time"], ["month", "Last 30 days"], ["week", "Last 7 days"]]) : ""}<input id="rank-find" placeholder="Find player" size="12" aria-label="Find player"></div><p class="muted"><small>Only server-verified wins without assists count. Click a time to watch the run.</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.length ? rows.map((r, i) => `<tr data-name="${esc(r.name.toLowerCase())}"><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch run #${Number(r.gameId)}">${pr && pk === "bvs" ? r.value : pr && pk === "eff" ? r.value + "%" : Number(r.value).toFixed(2) + "s"} ${ICONS.play}</button>` : esc(pr && pk === "avg5" ? r.value + "s" : r.value)}</td></tr>`).join("") : '<tr><td colspan="3">Nobody is on this board yet. Win a game to claim it.</td></tr>');
+    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType || pr && k.startsWith("pr:") ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select>${pr ? pick("pr-mode", pm, [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["expert", "Expert"]]) + pick("pr-metric", pk, [["time", "Best time"], ["avg5", "Average of last 5 wins"], ["bvs", "Best 3BV/s"], ["eff", "Best efficiency"], ["wins", "Most wins"]]) + pick("pr-period", pp, [["cup", "This week's cup (resets Monday)"], ["all", "All time"], ["month", "Last 30 days"], ["week", "Last 7 days"]]) : ""}<input id="rank-find" placeholder="Find player" size="12" aria-label="Find player"></div><p class="muted"><small>Only server-verified wins without assists count. Click a time to watch the run.</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.length ? rows.map((r, i) => `<tr data-name="${esc(r.name.toLowerCase())}"><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch run #${Number(r.gameId)}">${pr && pk === "bvs" ? r.value : pr && pk === "eff" ? r.value + "%" : Number(r.value).toFixed(2) + "s"} ${ICONS.play}</button>` : esc(pr && pk === "avg5" ? r.value + "s" : r.value)}</td></tr>`).join("") : '<tr><td colspan="3">Nobody is on this board yet. Win a game to claim it.</td></tr>');
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
     const STAT_ICONS = { "Games won": "trophy", "Win rate": "check", Streak: "streak", "Duel rating": "rank", Duels: "swords", "Best Beginner": "clock", "Best Intermediate": "clock", "Best Expert": "clock", "Best 3BV/s": "speed", "Deepest floor": "door", "Squares opened": "grid", Achievements: "rank", Trophies: "trophy" };
@@ -1335,6 +1348,7 @@ decorate();
 drawChat();
 Recorder.init();
 History.init();
+Polish.init();
 connect();
 </script>
 

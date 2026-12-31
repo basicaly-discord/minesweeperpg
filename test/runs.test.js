@@ -119,6 +119,15 @@ test("record leaderboards use verified wins only and link to the run", () => {
   assert.equal(S.leaderboard("pr:expert:time:all").find((r) => r.id === u.id).gameId, 3);
 });
 
+test("the weekly cup only counts runs since Monday, and challenges count clean wins", () => {
+  const thursday = Date.UTC(2026, 11, 31, 12);
+  const rows = [{ gameId: 1, mode: "expert", verified: true, time: 50, created: Date.UTC(2026, 11, 27) }, { gameId: 2, mode: "expert", verified: true, time: 80, created: Date.UTC(2026, 11, 28, 1) }];
+  assert.equal(Runs.score(rows, "expert", "time", "cup", thursday).gameId, 2);
+  const { u } = addPlayer(S, "challenger"), g = start(u, "expert"); finish(u, g);
+  assert.equal(u.counters.weekly.noFlagWins, 1);
+  assert.equal(u.counters.weekly.expertWins, 1);
+});
+
 test("old accounts missing newer fields can still finish a game", () => {
   const { u } = addPlayer(S, "veteran");
   for (const k of ["history", "records", "replays"]) delete u[k];

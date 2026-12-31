@@ -153,6 +153,9 @@ const QUESTS = [
   { id: "d_floor", scope: "daily", text: "Clear 3 dungeon floors", stat: "floors", goal: 3, gold: 4 },
   { id: "w_int", scope: "weekly", text: "Win 10 Intermediate or Expert games", stat: "hardWins", goal: 10, gold: 18, gems: 1 },
   { id: "w_pvp", scope: "weekly", text: "Win 5 duels", stat: "pvpWins", goal: 5, gold: 15, gems: 1 },
+  { id: "c_clean", scope: "weekly", text: "Challenge: win 3 boards without placing a flag", stat: "noFlagWins", goal: 3 },
+  { id: "c_fast", scope: "weekly", text: "Challenge: win 5 Beginner boards under 15 seconds", stat: "fastBeginner", goal: 5 },
+  { id: "c_expert", scope: "weekly", text: "Challenge: win 2 Expert boards", stat: "expertWins", goal: 2 },
   { id: "s_win", scope: "season", text: "Season: win 50 games", stat: "wins", goal: 50, tokens: 100 },
   { id: "s_floor", scope: "season", text: "Season: clear 40 dungeon floors", stat: "floors", goal: 40, tokens: 120 },
   { id: "s_cells", scope: "season", text: "Season: open 15,000 squares", stat: "cells", goal: 15000, tokens: 100 },
@@ -1058,6 +1061,9 @@ function finishSolo(u, g, won) {
       if (official) {
         count(u, "wins");
         if (g.mode !== "beginner") count(u, "hardWins");
+        if (!g.rightClicks) count(u, "noFlagWins");
+        if (g.mode === "expert") count(u, "expertWins");
+        if (g.mode === "beginner" && time < 15) count(u, "fastBeginner");
         clubPoints(u, g.mode === "expert" ? 5 : g.mode === "beginner" ? 1 : 2);
         u.bestBvs = Math.max(u.bestBvs, speed);
         if (daily) { u.dailyDay = dayId(); u.dailyTime = +time.toFixed(2); if (chance(ECON.dailyGemChance)) { u.gems += 1; gems = 1; } }
@@ -1730,7 +1736,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
