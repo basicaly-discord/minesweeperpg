@@ -131,6 +131,11 @@ label{cursor:pointer}
 
 .replay-board{position:relative;--cell:clamp(16px,3vw,28px);margin:8px auto}
 .replay-cursor{position:absolute;z-index:5;width:16px;height:16px;border:2px solid #14233a;border-radius:50%;background:rgba(70,145,255,.25);box-shadow:0 0 0 1px #fff;pointer-events:none;transform:translate(-50%,-50%)}
+.replay-trail{position:absolute;left:0;top:0;pointer-events:none;z-index:4}
+.replay-ripple{position:absolute;z-index:6;width:10px;height:10px;margin:-5px 0 0 -5px;border:2px solid #14233a;border-radius:50%;pointer-events:none;animation:rr-ping .45s ease-out forwards}
+.replay-ripple[data-action="flag"]{border-color:#a66b00}
+.replay-ripple[data-action="chord"]{border-color:#2a8a3c}
+@keyframes rr-ping{to{transform:scale(3.2);opacity:0}}
 .replay-cursor[data-action="flag"]{border-color:#a66b00;background:rgba(255,190,55,.3)}
 
 /* theme preview: a tiny real board in that theme's colours */
@@ -748,7 +753,38 @@ function openTab(t) {
   drawPanel();
 }
 
-const send = (t, extra = {}) => { if (!ws || ws.readyState !== WebSocket.OPEN) return false; try { ws.send(JSON.stringify({ t, ...extra })); return true; } catch { return false; } };
+const send = (t, extra = {}) => {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  // Clicks carry the exact pointer position (in cells) so replays can show where the click really landed.
+  const isMove = t === "reveal" || t === "flag" || t === "chord";
+  if (isMove && curBuf.length) curFlush(); // path first, so the server has it before the click can end the game
+  if (isMove && curLast && performance.now() - curLast.at < 1500 && extra.x === undefined) extra = { ...extra, x: curLast.x, y: curLast.y };
+  try { ws.send(JSON.stringify({ t, ...extra })); return true; } catch { return false; }
+};
+// Pointer path recorder: positions in cell units, flushed in small batches while a board is on screen.
+let curLast = null, curBuf = [], curTimer = null;
+function curPos(clientX, clientY) {
+  const first = $("board").firstElementChild; if (!first) return null;
+  const r = first.getBoundingClientRect(); if (!r.width || !r.height) return null;
+  return { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
+}
+function curFlush() {
+  if (!curBuf.length) return;
+  const now = performance.now(), s = curBuf.splice(0, 120).map((p) => [Math.max(0, Math.round(now - p.at)), +p.x.toFixed(2), +p.y.toFixed(2)]);
+  send("cur", { s });
+}
+$("board").addEventListener("pointermove", (e) => {
+  if (!game || game.status === "won" || game.status === "lost") return;
+  for (const ev of (e.getCoalescedEvents?.() || [e])) {
+    const p = curPos(ev.clientX, ev.clientY); if (!p) continue;
+    const at = ev.timeStamp || performance.now();
+    if (curLast && Math.hypot(p.x - curLast.x, p.y - curLast.y) < 0.03 && at - curLast.at < 200) continue;
+    curLast = { x: p.x, y: p.y, at }; curBuf.push(curLast);
+  }
+  if (curBuf.length > 600) curBuf.splice(0, curBuf.length - 600);
+  if (!curTimer) curTimer = setInterval(() => { if (curBuf.length) curFlush(); }, 250);
+}, { passive: true });
+$("board").addEventListener("pointerdown", (e) => { const p = curPos(e.clientX, e.clientY); if (p) { curLast = { x: p.x, y: p.y, at: performance.now() }; curBuf.push(curLast); } }, true);
 function requestPlayerProfile(id) {
   const target = String(id || "").trim();
   if(!location.pathname.startsWith("/users/")) profileReturnPath=location.pathname;
@@ -1054,15 +1090,40 @@ function openReplay(r) {
  let frame=0,playing=false,speed=1;
  body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b></div><p><small>${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mine${r.m===1?"":"s"}${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move" aria-label="First move"></button><button id="replay-prev">Back</button><button id="replay-play" class="btn-go">Play</button><button id="replay-next">Forward</button><button id="replay-end" title="Last move" aria-label="Last move"></button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
  const board=body.querySelector("#replay-board");
+ {const st=document.createElement("p");st.id="replay-stats";st.className="rr-sub";
+  const pr=body.querySelector("#replay-progress");pr.after(st);
+  const c=r.cursor;if(Array.isArray(c)&&c.length>=6){
+   let len=0,t=0,max=0,pt=null;const pts=[];for(let q=0;q+2<c.length;q+=3){t+=c[q]||0;pts.push([t,c[q+1]/100,c[q+2]/100]);}
+   for(let q=1;q<pts.length;q++){const d=Math.hypot(pts[q][1]-pts[q-1][1],pts[q][2]-pts[q-1][2]),dt=pts[q][0]-pts[q-1][0];len+=d;if(dt>=40)max=Math.max(max,d/(dt/1000));}
+   let off=0,n=0;for(const f of frames){if(Array.isArray(f)&&f[6]!==undefined&&f[4]>=0){const cx=(f[4]%r.w)+.5,cy=Math.floor(f[4]/r.w)+.5;off+=Math.hypot(f[6]/100-cx,f[7]/100-cy);n++;}}
+   const secs=Math.max(.1,(pts[pts.length-1][0]-pts[0][0])/1000);
+   st.textContent=`Cursor path ${len.toFixed(0)} cells · avg ${(len/secs).toFixed(1)} cells/s · peak ${max.toFixed(0)} cells/s`+(n?` · click accuracy ${Math.max(0,Math.round(100*(1-off/n/.7071)))}% (${n} clicks)`:"");
+  }else st.textContent="No cursor path was recorded for this replay (older replays only store clicks).";}
  board.style.gridTemplateColumns=`repeat(${r.w},var(--cell))`;
  board.className="replay-board";
  const states=[];let opened=new Set();
  for(const f of frames){
   const delta=Array.isArray(f)?(f[1]||[]):(f.opened||[]);
   for(const i of delta)opened.add(i);
-  states.push({at:Array.isArray(f)?(f[0]||0):(f.at||0),opened:new Set(opened),flags:new Set(Array.isArray(f)?(f[2]||[]):(f.flags||[])),boom:new Set(Array.isArray(f)?(f[3]||[]):(f.boom||[])),pressed:Array.isArray(f)?(f[4]??-1):(f.pressed??-1),action:Array.isArray(f)?(f[5]||"reveal"):(f.action||"reveal")});
+  states.push({at:Array.isArray(f)?(f[0]||0):(f.at||0),opened:new Set(opened),flags:new Set(Array.isArray(f)?(f[2]||[]):(f.flags||[])),boom:new Set(Array.isArray(f)?(f[3]||[]):(f.boom||[])),pressed:Array.isArray(f)?(f[4]??-1):(f.pressed??-1),action:Array.isArray(f)?(f[5]||"reveal"):(f.action||"reveal"),px:Array.isArray(f)?f[6]:undefined,py:Array.isArray(f)?f[7]:undefined});
  }
- let cursorLast=null,cursorFrame=-1,cursorAnimation=null;
+ let cursorLast=null,cursorFrame=-1,cursorAnimation=null,playT=0,rippleFrame=-1;
+ // decoded cursor path: times in ms, positions in cells
+ const path=[];{const c=r.cursor;if(Array.isArray(c)&&c.length>=6){let t=0;for(let q=0;q+2<c.length;q+=3){t+=c[q]||0;path.push([t,(c[q+1]||0)/100,(c[q+2]||0)/100]);}}}
+ const hasPath=path.length>1;
+ const trailEl=document.createElement("canvas");trailEl.className="replay-trail";
+ const cellSize=(h)=>{const c=board.querySelector(".cell");return c?(h?c.offsetHeight:c.offsetWidth):20;};
+ const posAt=(T)=>{let lo=0,hi=path.length-1;if(T<=path[0][0])return path[0];if(T>=path[hi][0])return path[hi];while(hi-lo>1){const m=(lo+hi)>>1;if(path[m][0]<=T)lo=m;else hi=m;}const a=path[lo],b=path[hi],f=b[0]>a[0]?(T-a[0])/(b[0]-a[0]):0;return[T,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];};
+ const placeCursor=(T,st)=>{
+  const el=board.querySelector("#replay-cursor");if(!el)return;const cw=cellSize(),ch=cellSize(1);let x,y;
+  if(T===null&&st&&st.px!==undefined){x=st.px/100;y=st.py/100;}else{const p=posAt(T===null?st.at:T);x=p[1];y=p[2];}
+  el.style.left=x*cw+"px";el.style.top=y*ch+"px";
+  const cv=trailEl;if(cv.width!==board.scrollWidth||cv.height!==board.scrollHeight){cv.width=board.scrollWidth;cv.height=board.scrollHeight;}
+  const g2=cv.getContext("2d");g2.clearRect(0,0,cv.width,cv.height);const now=T===null?(st?st.at:0):T;
+  if(!playing&&T!==null&&st&&st.px===undefined){}
+  g2.lineWidth=2;g2.lineCap="round";let prev=null;
+  for(let q=path.length-1;q>=0;q--){const pt=path[q];if(pt[0]>now)continue;if(now-pt[0]>600)break;if(prev){g2.strokeStyle="rgba(70,145,255,"+Math.max(0,.55*(1-(now-pt[0])/600))+")";g2.beginPath();g2.moveTo(pt[1]*cw,pt[2]*ch);g2.lineTo(prev[1]*cw,prev[2]*ch);g2.stroke();}prev=pt;}
+ };
  const paint=()=>{
   const st=states[frame];if(!st)return;
   board.innerHTML=Array.from({length:r.w*r.h},(_,i)=>{
@@ -1073,7 +1134,12 @@ function openReplay(r) {
   body.querySelector("#replay-progress").textContent=`Move ${frame+1}/${frames.length} · ${(st.at/1000).toFixed(2)}s · ${st.action==="flag"?"Flag":st.action==="chord"?"Chord":"Reveal"}`;
   const cursorEl=document.createElement("div");cursorEl.id="replay-cursor";cursorEl.className="replay-cursor";cursorEl.setAttribute("aria-label","Recorded cursor");
   const cell=st.pressed>=0?board.querySelector(`.cell[data-i="${st.pressed}"]`):null;
-  if(cell){
+  if(hasPath){
+   cursorEl.dataset.action=st.action||"reveal";board.append(trailEl);board.append(cursorEl);
+   if(playing&&st.px!==undefined&&frame!==rippleFrame){rippleFrame=frame;const rp=document.createElement("div");rp.className="replay-ripple";rp.dataset.action=st.action||"reveal";rp.style.left=(st.px/100*cellSize())+"px";rp.style.top=(st.py/100*cellSize(1))+"px";board.append(rp);setTimeout(()=>rp.remove(),450);}
+   placeCursor(playing?playT:(st.px!==undefined?null:st.at),st);
+  }else if(cell){
+
    const x=cell.offsetLeft+cell.offsetWidth/2,y=cell.offsetTop+cell.offsetHeight/2;cursorEl.hidden=false;cursorEl.dataset.action=st.action||"reveal";
    const canGlide=playing&&cursorLast&&cursorFrame!==frame&&st.at>cursorLast.at;
    if(canGlide){cursorEl.style.left=cursorLast.x+"px";cursorEl.style.top=cursorLast.y+"px";const duration=Math.max(35,Math.min(450,(st.at-cursorLast.at)/Math.max(.25,speed)));cursorAnimation=cursorEl.animate([{left:cursorLast.x+"px",top:cursorLast.y+"px"},{left:x+"px",top:y+"px"}],{duration,easing:"linear",fill:"forwards"});}
@@ -1100,10 +1166,11 @@ function openReplay(r) {
   playing=true;body.querySelector("#replay-play").innerHTML=ICONS.pause+"Pause";
   const base=states[frame]?.at||0,started=performance.now();
   replayTimer=setInterval(()=>{
-   const target=base+(performance.now()-started)*speed;
+   const target=base+(performance.now()-started)*speed;playT=target;
    const previousFrame=frame;while(frame<states.length-1&&states[frame+1].at<=target)frame++;
-   if(frame!==previousFrame)paint();if(frame>=states.length-1)stop();
-  },30);
+   if(frame!==previousFrame)paint();else if(hasPath)placeCursor(target,states[frame]);
+   if(frame>=states.length-1&&(!hasPath||target>=Math.max(states[frame].at,path[path.length-1][0])))stop();
+  },16);
  };
  body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;modal.querySelector(".modal").style.cssText="";modal.querySelector(".modal").classList.remove("modal-profile","modal-replay");if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath || "/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", "/play"); document.body.appendChild(modal); updateNavActive();};
  modal.hidden=false; decorate(body);
