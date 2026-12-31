@@ -692,25 +692,29 @@ const RELICS = {
   calm: "Calm Charm: 10% fewer mines", medic: "Field Medic: heal 1 heart every 3rd floor", satchel: "Satchel: +1 Radar Charm now",
   clover: "Lucky Clover: 2 extra chests on every floor", midas: "Midas Touch: chests give double gold", hourglass: "Hourglass: +50% time on timed goals",
   sage: "Sage's Tome: +50% dungeon XP", miner: "Ore Cart: +2 iron per floor", aegis: "Aegis: +2 Shield Charms now", prism: "Gem Prism: +1 gem every 2nd floor",
+  boots: "Iron Boots: the first mine you hit on each floor costs nothing", secondwind: "Second Wind: once per run, survive a deadly blast with 1 heart",
 };
 
 const ROOMS = {
   cavern: { name: "Cavern", text: "A normal floor.", mines: 1 },
-  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15 },
+  vault: { name: "Treasure Vault", text: "4 extra chests, a few more mines.", mines: 1.15, chests: 4 },
+  forge: { name: "Forge", text: "Triple iron from this floor, slightly more mines.", mines: 1.1 },
+  library: { name: "Library", text: "Triple XP from this floor, slightly fewer mines.", mines: 0.9 },
   den: { name: "Monster Den", text: "Many more mines. Double gold and +2 gems.", mines: 1.25 },
   camp: { name: "Campfire", text: "+1 heart and a small, easy board. Half gold.", mines: 0.7 },
   merchant: { name: "Merchant", text: "Buy supplies, then play a normal floor.", mines: 1 },
   golem: { name: "Boss: Stone Golem", text: "Extra mines. Win for +3 bonus gems.", mines: 1.2, boss: true },
   clock: { name: "Boss: Clockwork King", text: "Beat the clock for +5 bonus gems.", mines: 1, boss: true },
+  mimic: { name: "Boss: Treasure Mimic", text: "Six extra chests, but a lot of mines. Win for a shot at gems.", mines: 1.3, boss: true, chests: 6 },
   frost: { name: "Boss: Frost Witch", text: "Your flags are frozen. Win for +5 bonus gems.", mines: 0.85, boss: true, noFlags: true },
 };
-const BOSSES = ["golem", "clock", "frost"];
-const WARES = { heart: { name: "1 heart", price: 400 }, radar: { name: "1 Radar Charm", price: 250 }, shield: { name: "1 Shield Charm", price: 450 } };
+const BOSSES = ["golem", "clock", "frost", "mimic"];
+const WARES = { heart: { name: "1 heart", price: 400 }, radar: { name: "1 Radar Charm", price: 250 }, shield: { name: "1 Shield Charm", price: 450 }, relic: { name: "Random relic", price: 700 } };
 const bossFor = (floor) => BOSSES[(floor / 5 - 1) % BOSSES.length];
 
 function doorsFor(floor) {
   if (floor % 5 === 0) return [bossFor(floor)];
-  const pool = ["vault", "den", "camp", "merchant"];
+  const pool = ["vault", "den", "camp", "merchant", "forge", "library"];
   const out = ["cavern"];
   while (out.length < 3) out.push(pool.splice(crypto.randomInt(pool.length), 1)[0]);
   return out;
@@ -780,7 +784,7 @@ function floorGame(run) {
   let density = Math.min(Math.min(0.11 + f * 0.008, 0.22) * room.mines * diff.mines, 0.34);
   if (run.relics.includes("calm")) density *= 0.9;
   const g = makeGame("dungeon", "dungeon", w, h, Math.floor(w * h * density));
-  const extra = (run.room === "vault" ? 4 : 0) + (run.relics.includes("clover") ? 2 : 0);
+  const extra = (room.chests || 0) + (run.relics.includes("clover") ? 2 : 0);
   g.lootPlan = [...Array(1 + extra).fill("chest")];
   if (chance(12)) g.lootPlan.push("potion");
   if (chance(4)) g.lootPlan.push("gem");
@@ -886,7 +890,7 @@ function floorCleared(u, run) {
   const roomGold = run.room === "den" || boss ? 2 : run.room === "camp" ? 0.5 : 1;
   const rewardMult = (DUNGEON_DIFFICULTIES[run.difficulty]?.reward || 1) * (g.assisted ? 0.5 : 1);
   let gold = goldFor(u, Math.round((10 + run.floor * 5) * rewardMult * (run.relics.includes("greed") ? 1.5 : 1) * roomGold));
-  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult * 0.65);
+  const iron = Math.floor((1 + u.gear.gloves + (run.relics.includes("miner") ? 2 : 0)) * rewardMult * 0.65 * (run.room === "forge" ? 3 : 1));
   let gems = 0;
   if (boss && chance(15)) gems += 1;
   if (run.room === "den" && chance(8)) gems += 1;
@@ -905,8 +909,15 @@ function floorCleared(u, run) {
     } else note = "Goal missed this time";
   }
   if (run.room === "frost" && chance(12)) gems += 1;
+  if (run.room === "mimic" && chance(25)) gems += 1;
+  const flawless = !g.boom.length;
+  run.flawless = flawless ? (run.flawless || 0) + 1 : 0;
+  if (flawless && run.flawless >= 2) {
+    const streakGold = Math.round(gold * 0.1 * Math.min(run.flawless, 5));
+    gold += streakGold; note = [note, `Flawless x${run.flawless}: +${streakGold} gold`].filter(Boolean).join(". ");
+  }
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
-  const xp = Math.floor((5 + run.floor * 2) * 0.5 * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
+  const xp = Math.floor((5 + run.floor * 2) * 0.5 * (run.relics.includes("sage") ? 1.5 : 1) * (run.room === "library" ? 3 : 1) * (g.assisted ? 0.5 : 1));
   if (g.assisted) { gems = Math.floor(gems * 0.5); note = [note, "Radar used: this floor's material rewards were reduced by 50%."].filter(Boolean).join(" "); }
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp);
@@ -924,10 +935,12 @@ function floorCleared(u, run) {
     const ds = dungeonStat(u, run.difficulty); ds.floors++; ds.deepest = Math.max(ds.deepest, run.floor);
   }
   if (run.relics.includes("medic") && run.floor % 3 === 0) run.hearts++;
+  if (boss) run.hearts++;
+  if (run.floor % 10 === 0) { run.hearts += 2; note = [note, "Checkpoint: +2 hearts"].filter(Boolean).join(". "); }
   const pool = Object.keys(RELICS).filter((k) => ["heart", "satchel", "aegis"].includes(k) || !run.relics.includes(k));
   const trophies = [];
   run.choices = [];
-  while (run.choices.length < 3 && pool.length) {
+  while (run.choices.length < (boss ? 4 : 3) && pool.length) {
     const k = pool.splice(crypto.randomInt(pool.length), 1)[0];
     run.choices.push({ id: k, text: RELICS[k] });
   }
@@ -1066,7 +1079,9 @@ function applyMove(u, g, type, i) {
     if (run) {
       if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
       else if (u.shield > 0) { u.shield--; toast(u.id, "Shield Charm absorbed the blast."); }
+      else if (run.relics.includes("boots") && !g.bootsUsed) { g.bootsUsed = true; toast(u.id, "Iron Boots took the hit."); }
       else run.hearts--;
+      if (run.hearts <= 0 && run.relics.includes("secondwind") && !run.windUsed) { run.windUsed = true; run.hearts = 1; toast(u.id, "Second Wind! You hang on with 1 heart."); }
       g.flags.add(hit); touch(u);
       if (run.hearts <= 0) { g.status = "lost"; endRun(u, run); }
       else if (cleared(g)) { g.status = "won"; floorCleared(u, run); }
@@ -1339,6 +1354,13 @@ const handlers = {
     const run = runs.get(u.id); if (!run || !run.shop) return;
     if (msg.id === "leave") { enterRoom(u, run, "cavern"); sendGame(u.id); return sendMe(u); }
     if (!Object.hasOwn(WARES, msg.id)) return;
+    if (msg.id === "relic") {
+      const left = Object.keys(RELICS).filter((k) => !["heart", "satchel", "aegis"].includes(k) && !run.relics.includes(k));
+      if (!left.length) return toast(u.id, "You already own every relic.");
+      if (!pay(u, { gold: WARES.relic.price })) return toast(u.id, "Not enough gold.");
+      const k = left[crypto.randomInt(left.length)]; run.relics.push(k);
+      touch(u); toast(u.id, "Bought " + RELICS[k].split(":")[0] + "."); games.set(u.id, run.game); sendGame(u.id); return sendMe(u);
+    }
     if (!pay(u, { gold: WARES[msg.id].price })) return toast(u.id, "Not enough gold.");
     if (msg.id === "heart") run.hearts++; else u[msg.id]++;
     touch(u); toast(u.id, `Bought ${WARES[msg.id].name}.`); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
