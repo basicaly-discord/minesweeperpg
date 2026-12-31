@@ -65,7 +65,7 @@ test("fusing, sockets, repair, slots and account deletion", () => {
   H.tool_fuse(a.u, { ids: five.map((t) => t.id) });
   const left = Object.values(S.db.tools); assert.equal(left.length, 1); assert.equal(left[0].rarity, 2);
   const t = left[0];
-  H.tool_forge(a.u, { kind: "cut", stone: "ruby" }); H.tool_socket(a.u, { id: t.id, stone: "ruby" }); assert.deepEqual([...t.stones], ["ruby"]); assert.equal(a.u.stones.ruby, 0);
+  a.u.stones = { ruby: 1 }; H.tool_socket(a.u, { id: t.id, stone: "ruby" }); assert.deepEqual([...t.stones], ["ruby"]); assert.equal(a.u.stones.ruby, 0);
   H.tool_socket(a.u, { id: t.id, stone: "ruby" }); assert.equal(t.stones.length, 1);
   const best = t.best; t.wear = best + 0.0005 + 0.1; H.tool_repair(a.u, { id: t.id }); assert.equal(t.wear, best);
   for (const type of ["trowel", "brush", "shovel", "detector"]) H.tool_equip(a.u, { id: give(a, { type }).id });
@@ -104,4 +104,19 @@ test("tools survive a restart on Redis, next to old values stored under the plai
   const B = loadServer(env, fake); await B.loadDB();
   assert.equal(B.db.tools[t.id].owner, u.id); assert.equal(B.Room.market().serials["brush:1"], 1);
   assert.deepEqual([store["ms:market"], store["ms:tools"]], ["old", "old"]);
+});
+
+test("each gemstone comes only from its own source", () => {
+  const { S, a } = setup(), { Room } = S, u = a.u, n = (s) => u.stones?.[s] || 0, many = (f) => { u.stones = {}; for (let i = 0; i < 300; i++) f(); return Object.keys(u.stones).filter((s) => n(s)).sort(); };
+  const win = (eff, time) => () => Room.onWin(u, "expert", { gold: 0, xp: 0 }, { eff, time, board: "expert" });
+  assert.deepEqual(many(win(99, 151)), []);
+  assert.deepEqual(many(win(100, 151)), ["amethyst"]);
+  assert.deepEqual(many(win(99, 150)), ["emerald"]);
+  assert.deepEqual(many(() => Room.onFloor(u, 2, false)), []);
+  assert.deepEqual(many(() => Room.onFloor(u, 5, true)), ["topaz"]);
+  assert.deepEqual(many(() => Room.onDuel(u)), ["ruby"]);
+  u.stones = {}; u.level = 1; u.xp = 0; u.gear.amulet = 0;
+  Room.onWin(u, "beginner", { gold: 0, xp: 0 }); assert.equal(n("sapphire"), 0);
+  Room.onLevel(u); assert.equal(n("sapphire"), 1);
+  const gems = u.gems; S.handlers.tool_forge(u, { kind: "cut", stone: "ruby" }); assert.equal(n("ruby"), 0); assert.equal(u.gems, gems);
 });

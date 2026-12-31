@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.0
+- Each gemstone has one source: Topaz (dungeon floors and bosses), Amethyst (100% efficiency or better), Emerald (fast wins), Sapphire (level ups), Ruby (rated duel wins).
+- Random stone drops and cutting stones with gems are gone. Stones already owned are kept.
+
 ## 3.2.1
 - Fixed startup on the live database, which already had an older value under the name the market used. The old value is left alone. (3.2.0 never went live.)
 

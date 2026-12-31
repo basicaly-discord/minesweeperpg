@@ -183,7 +183,7 @@ tr.me-row td{font-weight:bold}
 .wearbar{position:relative;height:7px;margin:5px 0;border:1px solid var(--lo);background:linear-gradient(90deg,#3f9a48 0 7%,#8bbf3f 7% 20%,#e0b52a 20% 45%,#d9772b 45% 70%,#b5352b 70%)}
 .wearbar i{position:absolute;top:-3px;width:3px;height:11px;margin-left:-1px;background:#000;outline:1px solid #fff}
 .tl-sockets{display:inline-flex;gap:3px;vertical-align:middle}.tl-hole{width:11px;height:11px;border:1px dashed currentColor;border-radius:50%}
-.tl-stone{display:inline-block;margin-right:10px;white-space:nowrap}.tl-stone svg,.tl-dialog td svg,.zini-dialog button svg{vertical-align:-2px}
+.tl-stones{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-bottom:10px}.card>svg+div{min-width:0}.tl-stones .card{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:start;margin:0}.tl-dialog td svg,.zini-dialog button svg{vertical-align:-2px}
 .tl-inspect{display:grid;grid-template-columns:190px 1fr;gap:12px;margin:8px 0}.tl-big{display:grid;place-content:center;justify-items:center;min-height:190px;border:2px solid var(--rar);background:#d8dade;color:#111}
 .tl-dialog{width:660px}.tl-inspect{align-items:start}.tl-inspect table{width:100%}.tl-inspect td{white-space:normal;width:auto}.tl-inspect td:first-child{width:112px;min-width:112px}.tl-inspect td:last-child{width:auto!important}.tl-buttons{align-self:end;margin:0;width:100%}.tl-buttons button{justify-content:center;text-align:center}.tl-dialog .row{flex-wrap:wrap}
 .tl-picks{display:flex;flex-wrap:wrap;gap:5px;max-height:300px;overflow:auto;margin:6px 0}
@@ -436,7 +436,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.2.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.3.0 - update log</button></footer>
   </div>
 </div>
 
@@ -468,6 +468,9 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.3.0</b><br>
+    - every gemstone now has its own source: Topaz from dungeons, Amethyst from efficiency, Emerald from fast times, Sapphire from levelling up, Ruby from duels<br>
+    - stones cant be cut with gems anymore, you earn them<br><br>
     <b>3.2.1</b> - tools and the market<br>
     - find, forge and fuse 6 kinds of tools. every one has its own serial number, condition and history<br>
     - they boost gold, XP, iron, gems and luck. boards and records are not affected<br>

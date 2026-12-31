@@ -494,7 +494,7 @@ function count(u, stat, n = 1) {
 }
 function addXP(u, n) {
   u.xp += Math.round(n * (1 + 0.1 * u.gear.amulet));
-  while (u.xp >= u.level * 100) { u.xp -= u.level * 100; u.level++; u.gems++; }
+  while (u.xp >= u.level * 100) { u.xp -= u.level * 100; u.level++; u.gems++; Room.onLevel(u); }
 }
 function clubPoints(u, n) {
   const c = db.clubs[u.club];
@@ -719,7 +719,7 @@ function profile(u) {
     })),
     me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV,
-      tools: { types: Tools.TYPES, stones: Tools.STONES, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
+      tools: { types: Tools.TYPES, stones: Tools.STONES, sources: Tools.STONE_SOURCE, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -983,6 +983,7 @@ function floorCleared(u, run) {
   u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
   addXP(u, xp);
   run.cellsOpened += g.cellsOpened || 0;
+  const topaz = !run.assisted && !g.assisted && Room.onFloor(u, run.floor, boss);
   if (!run.assisted) {
     count(u, "floors");
     const clubId = u.club, club = db.clubs[clubId];
@@ -1007,7 +1008,7 @@ function floorCleared(u, run) {
   send(u.id, {
     t: "win_popup", mode: "Dungeon Floor " + run.floor + (boss ? " (Boss)" : ""), note, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
     eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2),
-    gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: run.assisted || g.assisted, reducedRewards: g.assisted, runLoot: run.loot, trophies,
+    found: { stones: topaz ? ["topaz"] : [] }, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: run.assisted || g.assisted, reducedRewards: g.assisted, runLoot: run.loot, trophies,
   });
 }
 
@@ -1123,7 +1124,7 @@ function finishSolo(u, g, won) {
           if (!u.best[g.mode] || time < u.best[g.mode]) { u.best[g.mode] = +time.toFixed(2); pb = true; }
           if (!u.seasonBest[g.mode] || time < u.seasonBest[g.mode]) u.seasonBest[g.mode] = +time.toFixed(2);
         }
-        if (paidWin) { loot = Room.onWin(u, daily ? "daily" : g.mode, { gold, xp }); gold += loot.extra.gold; iron += loot.extra.iron; xp += loot.extra.xp; gems += loot.extra.gems; }
+        if (paidWin) { loot = Room.onWin(u, daily ? "daily" : g.mode, { gold, xp }, { eff, time, board: daily ? "intermediate" : baseMode(g.mode) }); gold += loot.extra.gold; iron += loot.extra.iron; xp += loot.extra.xp; gems += loot.extra.gems; }
       } else if (!g.assisted) note = "This run looked faster than is humanly possible, so it is not ranked.";
     }
     if (custom) note = `${note} Difficulty ${Difficulty.score(g.w, g.h, g.m)}: ${Difficulty.name(Difficulty.score(g.w, g.h, g.m))}.`.trim();
@@ -1310,7 +1311,7 @@ function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
   // a board finished after the week rolled over no longer counts
   if (u.event?.week === week) u.event.boards[n] = { status: won && !counts ? "Lost" : result, time, clicks, gameId: g.gameId };
   let loot = null;
-  if (counts) { u.won++; count(u, "wins"); addXP(u, 80); loot = Room.onWin(u, "event", { gold: 0, xp: 80 }); award(u); }
+  if (counts) { u.won++; count(u, "wins"); addXP(u, 80); loot = Room.onWin(u, "event", { gold: 0, xp: 80 }, { eff: Math.round((bv / clicks) * 100), time, board: baseMode(Events.forWeek(week).boards[n]) }); award(u); }
   touch(u);
   if (won) send(u.id, { t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: `Weekly event, board ${n + 1}`, event: true, time, bv, bvs: +(bv / time).toFixed(2), zini: replay?.zini ?? null, details: Runs.details(g, { time, bv, clicks, zini: replay?.zini }),
     eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
@@ -1377,7 +1378,7 @@ function endDuel(duel, winnerId, reason) {
     w.elo += delta; l.elo = Math.max(100, l.elo - delta); w.peak = Math.max(w.peak, w.elo);
     const mode = MODES[duel.mode];
     w.gold += goldFor(w, mode.gold * 2); w.iron += mode.iron + w.gear.gloves;
-    addXP(w, mode.xp); addXP(l, 10); count(w, "wins"); count(w, "pvpWins"); clubPoints(w, 5);
+    addXP(w, mode.xp); addXP(l, 10); count(w, "wins"); count(w, "pvpWins"); clubPoints(w, 5); Room.onDuel(w);
   }
   w.duelsWon++; l.duelsLost++; w.played++; l.played++;
   award(w); award(l); touch(w); touch(l);
