@@ -417,7 +417,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.1.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.1.1 - update log</button></footer>
   </div>
 </div>
 
@@ -448,6 +448,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.1.1</b><br>
+    - fixed game links showing twice in chat when pasted twice in a row<br><br>
     <b>3.1.0</b><br>
     - more stats after a run, with an advanced section and a PB tag on anything you just beat<br>
     - losing shows your stats too<br>
@@ -908,15 +910,16 @@ function lossStats() {
 }
 // text from other players: safe to print, with links to runs shortened to "Game #123"
 function chatText(text) {
-  const link = /(?:https?:\/\/)?([a-z0-9.-]+(?::\d+)?)\/game\/(\d{1,12})(?![\w/])[?#]?[^\s<]*/gi;
-  let out = "", at = 0;
-  for (const m of String(text).matchAll(link)) {
+  const link = /(?:https?:\/\/)?([a-z0-9.-]+(?::\d+)?)\/game\/(\d{1,12})(?!\d)\/?(?:[?#][^\s<]*)?/gi;
+  let out = "", at = 0, last = "";
+  text = String(text);
+  for (const m of text.matchAll(link)) {
     if (![location.host, "bvforge.onrender.com"].includes(m[1].toLowerCase())) continue;
-    out += esc(text.slice(at, m.index)) + `<a class="game-link" href="/game/${m[2]}" data-game="${m[2]}">Game #${m[2]}</a>`;
-    const tail = m[0].match(/[.,!?)]+$/)?.[0] || "";
-    at = m.index + m[0].length - tail.length;
+    const between = text.slice(at, m.index), glued = last && !between; // links pasted with no space between them
+    if (!(glued && last === m[2])) out += `${esc(between)}${glued ? " " : ""}<a class="game-link" href="/game/${m[2]}" data-game="${m[2]}">Game #${m[2]}</a>`;
+    last = m[2]; at = m.index + m[0].length;
   }
-  return out + esc(String(text).slice(at));
+  return out + esc(text.slice(at));
 }
 function showLossAnalysis(gameId) {
   const panel = $("run-results");

@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.1.1
+- Chat: game links pasted back to back with no space are now all shortened, and an exact repeat shows once.
+
 ## 3.1.0
 - Results panel: efficiency moved up, plus an Advanced stats section (ZiNi efficiency, RQP, IOS, openings, biggest reveal, longest pause, mouse travel).
 - A PB tag marks each stat that beat your previous best on that board.
