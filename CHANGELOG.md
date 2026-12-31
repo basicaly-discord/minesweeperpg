@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.0
+- Redis writes are sent as one pipelined request per save instead of one per key group.
+- Replays read from storage are cached in memory (bounded to 100), so popular runs load without a round trip.
+- Boards left behind by players who disconnected are dropped after two hours; expired duel invites are cleared.
+- The page stops pinging and recording in a hidden tab, and refreshes when you come back.
+- A "Reconnect now" button appears while the connection is down.
+
 ## 2.7.0
 - Profiles show per-difficulty performance, records and world placement.
 - Glossary explaining 3BV, 3BV/s, efficiency, consistency and verified runs.

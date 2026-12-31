@@ -50,6 +50,20 @@ const Polish = {
     history.pushState = (...a) => { push(...a); title(); };
     addEventListener("popstate", title); title();
 
+    // a hidden tab does no background work; coming back refreshes what is on screen
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { Recorder.flush(); return; }
+      if (ws && ws.readyState === WebSocket.OPEN) { ping(); requestFor(tab); }
+      else if (typeof connect === "function" && (!ws || ws.readyState === WebSocket.CLOSED)) connect();
+    });
+
+    // reconnect without waiting out the backoff, from anywhere in the app
+    const now = document.createElement("button");
+    now.type = "button"; now.textContent = "Reconnect now"; now.id = "reconnect-now"; now.hidden = true;
+    now.onclick = () => { reconnectAttempts = 0; clearTimeout(reconnectTimer); reconnectTimer = null; connect(); };
+    $("conn-state").after(now);
+    setInterval(() => (now.hidden = !!ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)), 500);
+
     // back to top on long pages
     const up = document.createElement("button"); up.id = "to-top"; up.type = "button"; up.textContent = "▲ Top"; up.hidden = true;
     up.onclick = () => scrollTo({ top: 0, behavior: "smooth" });

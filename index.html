@@ -112,6 +112,7 @@ label{cursor:pointer}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
 .glossary dt{font-weight:bold;margin-top:4px}.glossary dd{margin:0 0 2px 12px}
 details summary{cursor:pointer}
+#reconnect-now{margin-left:6px}
 #to-top{position:fixed;right:10px;bottom:10px;z-index:20}
 button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 :focus-visible{outline:2px solid #ff8c00;outline-offset:1px}
@@ -379,7 +380,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.7.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.8.0 - update log</button></footer>
   </div>
 </div>
 
@@ -403,6 +404,10 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.8.0</b><br>
+    - saves and replay loads are faster<br>
+    - the game idles while the tab is in the background<br>
+    - "Reconnect now" button when the connection drops<br><br>
     <b>2.7.0</b><br>
     - profiles show performance per difficulty and your place on the board<br>
     - plain explanations of 3BV, efficiency and the rest<br>
@@ -796,7 +801,7 @@ function showWinPopup(p) {
   panel.querySelector("#rr-hide").onclick=()=>{panel.hidden=true;};
 }
 function ping() { pingAt = Date.now(); send("ping"); }
-setInterval(ping, 10000);
+setInterval(() => { if (!document.hidden) ping(); }, 10000);
 
 function setConnection(state) {
   $("conn-state").textContent = state;

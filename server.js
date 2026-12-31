@@ -58,6 +58,22 @@ async function redis(cmd) {
   return json.result;
 }
 
+// Upstash accepts a list of commands in one HTTP request. One round trip beats one per key.
+async function redisPipe(cmds) {
+  if (!cmds.length) return [];
+  if (cmds.length === 1) return [await redis(cmds[0])];
+  const res = await fetch(REDIS_URL.replace(/\/+$/, "") + "/pipeline", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(cmds),
+    signal: AbortSignal.timeout(15000),
+  });
+  const json = await res.json();
+  if (!res.ok || json.error) throw new Error(json.error || res.status);
+  if (!Array.isArray(json)) throw new Error("Unexpected pipeline reply");
+  return json.map((x) => { if (x.error) throw new Error(x.error); return x.result; });
+}
+
 async function loadDB() {
   if (REDIS_URL) {
     if (!/^https:\/\/\S+$/.test(REDIS_URL) || !REDIS_TOKEN)
@@ -91,22 +107,25 @@ async function flush() {
   regsDirty = false;
   try {
     if (REDIS_URL) {
+      const cmds = [];
       for (const table of ["users", "clubs", "games"]) {
         const set = [], del = [];
         for (const id of batch[table]) {
           if (db[table][id]) set.push(id, JSON.stringify(db[table][id]));
           else del.push(id);
         }
-        if (set.length) await redis(["HSET", "ms:" + table, ...set]);
-        if (del.length) await redis(["HDEL", "ms:" + table, ...del]);
+        if (set.length) cmds.push(["HSET", "ms:" + table, ...set]);
+        if (del.length) cmds.push(["HDEL", "ms:" + table, ...del]);
       }
-      if (saveLog) await redis(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
-      if (saveRegs) { pruneRegs(); await redis(["SET", "ms:regs", JSON.stringify(db.regs)]); }
-      for (const [id, record] of [...pendingReplays]) {
-        await redis(["HSET", "ms:games", id, JSON.stringify(record)]);
-        await redis(["ZADD", "ms:game_index", String(record.created), id]);
-        pendingReplays.delete(id);
+      if (saveLog) cmds.push(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
+      if (saveRegs) { pruneRegs(); cmds.push(["SET", "ms:regs", JSON.stringify(db.regs)]); }
+      const replays = [...pendingReplays];
+      for (const [id, record] of replays) {
+        cmds.push(["HSET", "ms:games", id, JSON.stringify(record)]);
+        cmds.push(["ZADD", "ms:game_index", String(record.created), id]);
       }
+      await redisPipe(cmds);
+      for (const [id] of replays) pendingReplays.delete(id);
     } else {
       fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(db));
       fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
@@ -584,7 +603,7 @@ const MODES = {
 
 const makeGame = (kind, mode, w, h, m) => ({
   kind, mode, w, h, m, board: null, open: new Set(), flags: new Set(),
-  started: 0, ended: 0, status: "ready", assisted: false, boom: [], fresh: [],
+  created: Date.now(), started: 0, ended: 0, status: "ready", assisted: false, boom: [], fresh: [],
   clicks: 0, leftClicks: 0, rightClicks: 0, chords: 0, replayFrames: [],
 });
 
@@ -980,13 +999,23 @@ function floorCleared(u, run) {
 /* ---------------- moves ---------------- */
 function streak(u, won) { u.streak = won ? u.streak + 1 : 0; u.bestStreak = Math.max(u.bestStreak, u.streak); }
 
+// Popular runs (a leaderboard link, say) are read again and again; keep the newest few in memory.
+const REPLAY_CACHE_MAX = 100;
+const replayCache = new Map();
+function cacheReplay(id, record) {
+  replayCache.delete(id);
+  replayCache.set(id, record);
+  if (replayCache.size > REPLAY_CACHE_MAX) replayCache.delete(replayCache.keys().next().value);
+}
+
 async function findReplay(u, id) {
   // old accounts carry full tapes in the account itself
   const own = (u.replays || []).find((r) => Number(r.gameId) === Number(id) && r.frames);
   if (own) return own;
   if (pendingReplays.has(id)) return pendingReplays.get(id);
+  if (replayCache.has(String(id))) return replayCache.get(String(id));
   if (REDIS_URL) {
-    try { const raw = await redis(["HGET", "ms:games", id]); if (raw) return JSON.parse(raw); }
+    try { const raw = await redis(["HGET", "ms:games", id]); if (raw) { const rec = JSON.parse(raw); cacheReplay(String(id), rec); return rec; } }
     catch (e) { console.error("game lookup failed:", e.message); }
   }
   return db.games[id] || null;
@@ -997,8 +1026,8 @@ async function publishReplay(u, replay) {
     if (!Number.isSafeInteger(id) || id < 1) throw new Error("Replay has no reserved game ID");
     const record = { ...replay, ownerId: u.id, player: u.name };
     if (REDIS_URL) {
-      await redis(["HSET", "ms:games", String(id), JSON.stringify(record)]);
-      await redis(["ZADD", "ms:game_index", String(record.created), String(id)]);
+      await redisPipe([["HSET", "ms:games", String(id), JSON.stringify(record)], ["ZADD", "ms:game_index", String(record.created), String(id)]]);
+      cacheReplay(String(id), record);
     } else { db.games[String(id)] = record; dirty.games.add(String(id)); scheduleFlush(); }
     touch(u);
   } catch (e) {
@@ -1842,6 +1871,18 @@ wss.on("connection", (ws, req) => {
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 30000);
 setInterval(broadcastCount, 3000);
 setInterval(flush, 15000);
+// Boards belonging to players who left long ago, and duel invites nobody answered, are dropped.
+const STALE_GAME_MS = 2 * 60 * 60 * 1000;
+function sweep(now = Date.now()) {
+  let dropped = 0;
+  for (const [uid, g] of games) {
+    const age = now - (g.started || g.created || now);
+    if (!sockets.has(uid) && age > STALE_GAME_MS) { games.delete(uid); runs.delete(uid); dropped++; }
+  }
+  for (const [id, inv] of invites) if (inv.until < now) invites.delete(id);
+  return dropped;
+}
+setInterval(sweep, 10 * 60 * 1000);
 
 let shuttingDown = false;
 async function shutdown(reason, code = 0) {

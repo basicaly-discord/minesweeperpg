@@ -134,3 +134,44 @@ test("old accounts missing newer fields can still finish a game", () => {
   const g = start(u, "beginner"); finish(u, g);
   assert.equal(g.status, "won");
 });
+
+test("many Redis writes go out as one request, and errors inside it are raised", async () => {
+  const calls = [];
+  const fake = async (url, opts) => {
+    calls.push({ url, body: JSON.parse(opts.body) });
+    return { ok: true, json: async () => (calls.length === 1 ? [{ result: "OK" }, { result: 1 }] : [{ error: "WRONGTYPE" }]) };
+  };
+  const R = loadServer({ UPSTASH_REDIS_REST_URL: "https://example.invalid/", UPSTASH_REDIS_REST_TOKEN: "t" }, fake);
+  assert.deepEqual(await R.redisPipe([["HSET", "a", "1", "2"], ["ZADD", "b", "1", "2"]]), ["OK", 1]);
+  assert.equal(calls.length, 1, "two commands, one HTTP request");
+  assert.equal(calls[0].url, "https://example.invalid/pipeline");
+  await assert.rejects(() => R.redisPipe([["X"], ["Y"]]), /WRONGTYPE/);
+});
+
+test("a replay read twice only reaches storage once, and the cache stays small", async () => {
+  let reads = 0;
+  const fake = async (_url, opts) => {
+    const cmd = JSON.parse(opts.body);
+    if (cmd[0] === "HGET") reads++;
+    return { ok: true, json: async () => ({ result: cmd[0] === "HGET" ? JSON.stringify({ gameId: Number(cmd[2]), frames: [] }) : "OK" }) };
+  };
+  const R = loadServer({ UPSTASH_REDIS_REST_URL: "https://example.invalid", UPSTASH_REDIS_REST_TOKEN: "t" }, fake);
+  const u = { id: "x", replays: [] };
+  assert.equal((await R.findReplay(u, "5")).gameId, 5);
+  assert.equal((await R.findReplay(u, "5")).gameId, 5);
+  assert.equal(reads, 1, "second read came from memory");
+  for (let i = 0; i < 150; i++) await R.findReplay(u, String(1000 + i));
+  assert.ok(R.replayCache.size <= 100, "cache is capped");
+});
+
+test("boards of players who left are dropped, expired invites too", () => {
+  const { u } = addPlayer(S, "ghost");
+  const g = start(u, "beginner");
+  g.started = Date.now() - 3 * 60 * 60 * 1000;
+  S.sockets.delete(u.id);
+  S.invites.set("old", { from: u.id, mode: "beginner", until: Date.now() - 1 });
+  S.invites.set("live", { from: u.id, mode: "beginner", until: Date.now() + 30000 });
+  assert.equal(S.sweep(), 1);
+  assert.equal(S.games.has(u.id), false);
+  assert.deepEqual([...S.invites.keys()], ["live"]);
+});

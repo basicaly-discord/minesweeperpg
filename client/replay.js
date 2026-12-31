@@ -26,7 +26,7 @@ const Recorder = {
     // capture phase: the press position is queued and sent before the move it causes
     board.addEventListener("pointerdown", (e) => { this.point(e, true); this.flush(); }, true);
     board.addEventListener("pointerup", (e) => { this.point(e, true); this.flush(); }, true);
-    this.timer = setInterval(() => this.flush(), 700);
+    this.timer = setInterval(() => { if (!document.hidden) this.flush(); }, 700);
   },
 };
 

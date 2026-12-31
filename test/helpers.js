@@ -81,19 +81,19 @@ async function login(port, name, pass = "secret123", ip = freshIp()) {
 }
 
 /* ---------- server.js inside a sandbox ---------- */
-function loadServer(env = {}) {
+function loadServer(env = {}, fakeFetch = null) {
   const saved = {};
   for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   try {
     const src = fs.readFileSync(SERVER_FILE, "utf8").replace(/loadDB\(\)\.then[\s\S]*$/, "");
-    const names = "db,handlers,sockets,games,runs,dirty,flush,pendingWrites,pendingReplays,floorGame,floorCleared,ensureBoard,newUser,userById,dailyBoard,dayId,makeGame,finishSolo,publishReplay,profile,leaderboard,touch,bucket,authBlocked,authFailed,dailyReplayLocked,ROOMS,MODES,THEMES,SHOP,ACH".split(",");
+    const names = "db,handlers,sockets,games,runs,dirty,flush,pendingWrites,pendingReplays,floorGame,floorCleared,ensureBoard,newUser,userById,dailyBoard,dayId,makeGame,finishSolo,publishReplay,profile,leaderboard,touch,bucket,authBlocked,authFailed,dailyReplayLocked,ROOMS,MODES,THEMES,SHOP,ACH,redisPipe,findReplay,publishReplay,replayCache,sweep,invites".split(",");
     const exposed = names.map((n) => `${n}: typeof ${n} === "undefined" ? undefined : ${n}`).join(",");
     const fakeProcess = Object.create(process); fakeProcess.on = () => fakeProcess; // keep signal/crash handlers out of the test runner
     const timers = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; };
     const noInterval = () => ({ unref() {} });
     const script = new vm.Script(`(function (require, __dirname, process, setInterval, setTimeout, Buffer, URL, structuredClone, AbortSignal, fetch, console) {${src}\n;return { ${exposed} };})`, { filename: SERVER_FILE });
     const factory = script.runInThisContext();
-    return factory(createRequire(SERVER_FILE), ROOT, fakeProcess, noInterval, timers, Buffer, URL, structuredClone, AbortSignal, fetch, console);
+    return factory(createRequire(SERVER_FILE), ROOT, fakeProcess, noInterval, timers, Buffer, URL, structuredClone, AbortSignal, fakeFetch || fetch, console);
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
