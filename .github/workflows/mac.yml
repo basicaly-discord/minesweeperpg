@@ -1,0 +1,24 @@
+name: Mac tracker
+on:
+  push:
+    branches: [mac-tracker]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - name: Self test
+        run: '"build/dmg/BVForge Tracker.app/Contents/MacOS/BVForgeTracker" --selftest'
+      - name: Launch from the DMG
+        run: |
+          hdiutil attach build/BVForge-Tracker.dmg -mountpoint /tmp/vol
+          cp -R "/tmp/vol/BVForge Tracker.app" /tmp/
+          open "/tmp/BVForge Tracker.app"
+          sleep 10
+          pgrep -x BVForgeTracker
+          pkill -x BVForgeTracker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BVForge-Tracker-dmg
+          path: build/BVForge-Tracker.dmg
