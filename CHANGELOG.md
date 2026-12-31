@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.0
+- Profiles show per-difficulty performance, records and world placement.
+- Glossary explaining 3BV, 3BV/s, efficiency, consistency and verified runs.
+- Loading indicators and a retry button on pages that fetch data.
+
 ## 2.6.0
 - Weekly cup period on record leaderboards; three weekly challenges.
 - Smiley highlights a personal best.

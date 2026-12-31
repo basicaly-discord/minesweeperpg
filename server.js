@@ -1246,6 +1246,19 @@ function leaveDuel(uid) {
 }
 
 /* ---------------- leaderboards ---------------- */
+// Where this player stands on each difficulty's all-time best-time board.
+function placements(p) {
+  const out = {};
+  const live = Object.values(db.users).filter((u) => !u.hideStats && (!u.bannedUntil || u.bannedUntil < Date.now()));
+  for (const mode of ["beginner", "intermediate", "expert"]) {
+    const mine = p.best?.[mode];
+    if (!mine) continue;
+    const times = live.map((u) => u.best?.[mode]).filter((t) => t > 0);
+    out[mode] = { place: times.filter((t) => t < mine).length + 1, of: times.length };
+  }
+  return out;
+}
+
 function leaderboard(type) {
   const sid = season().id, users = Object.values(db.users).filter((u) => !u.bannedUntil || u.bannedUntil < Date.now()), cur = users.filter((u) => u.season === sid);
   const label = (u) => (db.clubs[u.club] ? `[${db.clubs[u.club].tag}] ` : "") + u.name;
@@ -1420,7 +1433,7 @@ const handlers = {
     const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
+    send(u.id, { t: "profile", p: { runs: hideStats ? null : Runs.summary(p.history), records: hideStats ? null : (p.records || {}), place: hideStats ? {} : placements(p), id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");

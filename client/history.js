@@ -40,6 +40,7 @@ const History = {
         <button id="h-open">Open ID</button>
         <button id="h-export" title="Download all your runs as a JSON file (works with BVForge Tracker for Mac)">Export JSON</button>
       </div>
+      ${this.glossary()}
       <p class="hint">Tick two runs to compare them. ✔ means the server verified the win.</p>${compare}
       ${list.length ? table(["", "Run", "Mode", "Result", "Time", "3BV/s", "Eff.", "Date", ""], body) : '<div class="sunk">No runs match. Finish a game and it will show up here.</div>'}
       <div class="row" style="margin-top:8px"><button id="h-prev" ${this.page ? "" : "disabled"}>Newer page</button><span>Page ${this.page + 1} of ${pages} · ${list.length} runs</span><button id="h-next" ${this.page < pages - 1 ? "" : "disabled"}>Next page</button></div>`;
@@ -68,4 +69,32 @@ const History = {
       if (share) { const url = location.origin + "/game/" + share.dataset.share; try { await navigator.clipboard.writeText(url); toast("Run link copied."); } catch { toast(url); } }
     });
   },
+};
+
+// Shown on a player's profile: how they have done per difficulty, and where they stand.
+History.profileBlock = function (p) {
+  if (!p.runs) return "";
+  const rows = Object.entries(p.runs).filter(([, s]) => s.played);
+  const place = (m) => (p.place?.[m] ? ` <span class="badge-pill" title="Position on the all-time best-time board">#${p.place[m].place} of ${p.place[m].of}</span>` : "");
+  if (!rows.length) return `<div class="sunk" style="margin-top:8px"><b>Performance by difficulty</b><br><small>No finished runs recorded yet. Runs have been recorded since version 2.3.0.</small></div>`;
+  return `<div class="sunk" style="margin-top:8px"><b>Performance by difficulty</b>${table(
+    ["Board", "Runs", "Wins", "Win rate", "Best", "Average", "Last 5", "Consistency", "Best 3BV/s", "Best eff."],
+    rows.map(([mode, s]) => `<tr><td>${this.names[mode] || esc(mode)}${place(mode)}</td><td>${s.played}</td><td>${s.wins}</td>
+      <td>${Math.round(s.wins / s.played * 100)}%</td><td>${this.secs(s.best)}</td><td>${this.secs(s.average)}</td>
+      <td>${this.secs(s.avg5)}</td><td>±${this.secs(s.spread)}</td><td>${s.bestBvs ?? "—"}</td><td>${s.bestEff == null ? "—" : s.bestEff + "%"}</td></tr>`).join(""))}
+    ${this.glossary()}</div>`;
+};
+
+// Plain explanations of the numbers used across the site.
+History.glossary = function () {
+  const terms = [
+    ["3BV", "The fewest left clicks that can clear a board, if you never waste one. It measures how much work the board is."],
+    ["3BV/s", "3BV divided by your time. Higher means you cleared more board per second."],
+    ["Efficiency", "3BV divided by the clicks you actually used, as a percentage. 100% means no wasted clicks."],
+    ["Consistency", "How far your winning times spread around your average. A smaller number means steadier play."],
+    ["Last 5", "The average of your five most recent wins on that board."],
+    ["Verified", "The server timed the run and found it possible for a human. Only verified runs reach the record boards."],
+    ["Assisted", "The run used a hint or another helper, so it is kept out of the record boards."],
+  ];
+  return `<details class="sunk"><summary>What these numbers mean</summary><dl class="glossary">${terms.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl></details>`;
 };
