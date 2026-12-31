@@ -5,6 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
+const Difficulty = require("./client/difficulty");
+const { analyze } = require("./lib/analysis");
 const { THEMES, NUM_STYLES, RETIRED, themeVars } = require("./themes");
 const ECON = require("./lib/economy");
 const Runs = require("./lib/runs");
@@ -1010,6 +1012,7 @@ function cacheReplay(id, record) {
   if (replayCache.size > REPLAY_CACHE_MAX) replayCache.delete(replayCache.keys().next().value);
 }
 
+const analysisCache = new Map();
 async function findReplay(u, id) {
   // old accounts carry full tapes in the account itself
   const own = (u.replays || []).find((r) => Number(r.gameId) === Number(id) && r.frames);
@@ -1066,12 +1069,15 @@ function keepReplay(u, replay) {
 }
 function finishSolo(u, g, won) {
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
-  const daily = g.kind === "daily", mode = daily ? ECON.modes.daily : MODES[g.mode];
+  const daily = g.kind === "daily";
+  // a custom board is paid according to how hard it is
+  const custom = !daily && g.mode === "custom";
+  const mode = daily ? ECON.modes.daily : custom ? { ...Difficulty.reward(g.w, g.h, g.m), dailyPaidWins: ECON.customPaidWins } : MODES[g.mode];
   if (g.cellsOpened > 0 && !g.assisted && g.mode !== "custom") { count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened; }
   const replay = saveRun(u, g, won ? "Won" : "Lost");
   const time = Math.max(0.01, (g.ended - g.started) / 1000), bv = won ? threeBV(g.board, g.w, g.h) : 0;
   const official = !g.assisted && (!won || Runs.plausible(time, bv, g.clicks));
-  if (mode && official) streak(u, won);
+  if (mode && !custom && official) streak(u, won);
   if (won) {
     const zini = estimateZiNi(g.board, g.w, g.h, bv);
     const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.min(100, Math.round((bv / clicks) * 100));
@@ -1085,11 +1091,11 @@ function finishSolo(u, g, won) {
       else if ((paid[paidKey] || 0) >= mode.dailyPaidWins) { note = `You've had today's ${mode.dailyPaidWins} paid wins on this board. XP is halved until midnight UTC.`; xp = Math.floor(xp / 2); }
       else if (rewardMult) {
         paid[paidKey] = (paid[paidKey] || 0) + 1;
-        gold = Math.floor(goldFor(u, mode.gold) * rewardMult);
+        gold = mode.gold ? Math.floor(goldFor(u, mode.gold) * rewardMult) : 0;
         iron = Math.floor((mode.iron + (mode.iron ? u.gear.gloves : 0)) * rewardMult);
       }
       u.gold += gold; u.iron += iron; addXP(u, xp);
-      if (official) {
+      if (official && !custom) {
         count(u, "wins");
         if (g.mode !== "beginner") count(u, "hardWins");
         if (!g.rightClicks) count(u, "noFlagWins");
@@ -1104,6 +1110,7 @@ function finishSolo(u, g, won) {
         }
       } else if (!g.assisted) note = "This run looked faster than is humanly possible, so it is not ranked.";
     }
+    if (custom) note = `${note} Difficulty ${Difficulty.score(g.w, g.h, g.m)}: ${Difficulty.name(Difficulty.score(g.w, g.h, g.m))}.`.trim();
     const trophies = official ? checkTrophies(u) : [];
     send(u.id, {
       t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: daily ? "Daily Board" : (g.mode[0].toUpperCase() + g.mode.slice(1)), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps, note,
@@ -1180,10 +1187,11 @@ function applyMove(u, g, type, i) {
     else g.cellsOpened = (g.cellsOpened || 0) + opened;
   }
   if (run) collect(u, run);
+  // the mine goes in first, so the replay shows the move that lost
+  if (hit >= 0) g.boom.push(hit);
   recordReplayFrame(g, i, type, pressedAt);
 
   if (hit >= 0) {
-    g.boom.push(hit);
     if (duel) return endDuel(duel, duel.players.find((p) => p !== u.id), `${u.name} hit a mine`);
     if (run) {
       if (chance(6 * u.gear.vest)) toast(u.id, "Your Blast Vest absorbed the blast!");
@@ -1458,6 +1466,20 @@ const handlers = {
   cursor(u, msg) {
     const g = games.get(u.id);
     if (g && Number(msg.gameId) === Number(g.gameId || runs.get(u.id)?.gameId)) Runs.addCursor(g, msg.points, msg.now);
+  },
+  async analyze(u, msg) {
+    const id = Number(msg.id);
+    if (!Number.isSafeInteger(id) || id < 1) return;
+    let report = analysisCache.get(id);
+    if (!report) {
+      const replay = await findReplay(u, String(id));
+      if (!replay?.nums || !replay.frames?.length) return send(u.id, { t: "analysis", gameId: id, error: "There are no saved moves to analyse for this run." });
+      const frames = replay.frames.map((f) => (Array.isArray(f) ? f : [f.at, f.opened || [], f.flags || [], f.boom || [], f.pressed ?? -1, f.action || "reveal"]));
+      report = analyze({ w: replay.w, h: replay.h, m: replay.m, nums: replay.nums, frames });
+      analysisCache.set(id, report);
+      if (analysisCache.size > 200) analysisCache.delete(analysisCache.keys().next().value);
+    }
+    send(u.id, { t: "analysis", gameId: id, ...report });
   },
   history(u) { send(u.id, { t: "history", rows: u.history || [], summary: Runs.summary(u.history), records: u.records || {} }); },
   profile(u, msg) {
@@ -1780,7 +1802,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -1848,7 +1870,7 @@ wss.on("connection", (ws, req) => {
       if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
-      if (["board", "history", "online", "clubs", "game_get", "replay_get"].includes(msg.t)) {
+      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze"].includes(msg.t)) {
         ws.heavy = ws.heavy.filter((t) => now - t < 10000);
         if (ws.heavy.length >= 40) return toast(u.id, "Slow down a little and try again.");
         ws.heavy.push(now);

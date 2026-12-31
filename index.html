@@ -110,7 +110,6 @@ label{cursor:pointer}
 .spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--dim);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
-h3::after,h4::after{content:"";display:block;height:4px;margin:3px 0 2px;background:currentColor;opacity:.45;-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 4'><path d='M0 3 Q3.5 0.6 7 2.6 T14 2.6 T21 2.6 T28 2.6' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'/></svg>") repeat-x left center/28px 4px;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 4'><path d='M0 3 Q3.5 0.6 7 2.6 T14 2.6 T21 2.6 T28 2.6' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'/></svg>") repeat-x left center/28px 4px}
 .glossary dt{font-weight:bold;margin-top:4px}.glossary dd{margin:0 0 2px 12px}
 details summary{cursor:pointer}
 #reconnect-now{margin-left:6px}
@@ -161,6 +160,8 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 
 /* run results beside the board */
 .run-results{width:280px;flex:0 0 280px;text-align:left}
+.rr-analysis{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+#custom-rating{align-self:center}
 .rr-heading{font-weight:700;font-size:15px;margin-bottom:3px}
 .rr-sub{font-size:11px;color:var(--dim);margin-bottom:8px}
 .rr-section{border-top:1px solid var(--lo);padding-top:8px;margin-top:8px}
@@ -306,16 +307,8 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,footer{display:none!important}body{background:#fff;padding:0}}
 
 /* a bit crooked on purpose. the board stays straight */
-.sidebar > :nth-child(1){transform:rotate(-.35deg)}
-.sidebar > :nth-child(2){transform:rotate(.6deg);margin-left:3px}
-.sidebar > :nth-child(3){transform:rotate(-.5deg);width:96%}
 .sidebar button:nth-of-type(3n){margin-left:2px}
 .sidebar button:nth-of-type(4n){width:97%}
-#app-footer{transform:rotate(-.2deg);padding-left:13px}
-#app-footer .app-version{margin-right:3px;position:relative;top:2px}
-#subnav button:nth-child(2n){position:relative;top:1px}
-.sunk > b:first-child:not(.block-head){display:inline-block;transform:rotate(-.4deg)}
-.sunk > b.block-head{transform:rotate(-.4deg);transform-origin:left center}
 </style>
 <link rel="icon" type="image/webp" href="data:image/webp;base64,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">
 <link rel="manifest" href="/manifest.json">
@@ -408,7 +401,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.11.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.12.0 - update log</button></footer>
   </div>
 </div>
 
@@ -426,6 +419,8 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 <script src="/client/history.js"></script>
 <script src="/client/polish.js"></script>
 <script src="/client/numbers.js"></script>
+<script src="/client/difficulty.js"></script>
+<script src="/client/analysis.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -433,6 +428,10 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.12.0</b><br>
+    - after a game, see which moves were guesses and your odds of surviving them<br>
+    - custom boards are rated and pay by difficulty, with skulls from 10000<br>
+    - straightened the tilted menus and headings<br><br>
     <b>2.11.1</b><br>
     - sounds are off unless you turn them on in Settings<br><br>
     <b>2.11.0</b><br>
@@ -841,12 +840,19 @@ function toast(text) {
 }
 
 function resetRunResults(){const panel=$("run-results");if(panel){panel.hidden=true;panel.innerHTML="";}}
+function showLossAnalysis(gameId) {
+  const panel = $("run-results");
+  panel.innerHTML = `<div class="rr-heading">Mine hit · run #${Number(gameId)}</div><div class="rr-analysis" data-analysis="${Number(gameId)}">Checking your guesses…</div>`;
+  panel.hidden = false;
+  Analysis.ask(gameId);
+}
 function showWinPopup(p) {
   if (p.pb) $("smiley").classList.add("face-record");
   const panel=$("run-results"),g=p.gains||{},date=p.created?new Date(p.created).toLocaleString():"Date unavailable";
   const size=p.w&&p.h?`${p.w} × ${p.h} · ${p.m??"—"} mines`:"Board details unavailable";
   const rewards=["gold","iron","gems","xp","tokens"].filter(k=>Number(g[k])>0).map(k=>`<span class="rr-reward">${amount(k,"+"+g[k])}</span>`).join("");
   const stats=[["Time",`${Number(p.time||0).toFixed(2)}s`],["3BV",p.bv??"—"],["3BV/s",p.bvs??"—"],["ZiNi",p.zini??"—"],["Clicks",p.clicks??"—"],["Clicks/sec",p.cps??"—"],["Efficiency",`${p.eff??"—"}%`],["Left / right / chord",`${p.leftClicks??"—"} / ${p.rightClicks??"—"} / ${p.chords??"—"}`],["Win streak",`${p.streak??"—"} · Best ${p.bestStreak??"—"}`]];
+  setTimeout(() => { if (!p.gameId) return; const box = document.createElement("div"); box.className = "rr-analysis"; box.dataset.analysis = p.gameId; box.textContent = "Checking your guesses…"; panel.appendChild(box); Analysis.ask(p.gameId); }, 0);
   panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}${p.pb?", personal best":""}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":"Ranked"}</div><div class="rr-label">Run statistics</div><div class="rr-grid">${stats.map(([k,v])=>`<div class="rr-stat"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div><div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
   panel.hidden=false; decorate(panel);
   const replayButton=panel.querySelector("#rr-replay");
@@ -908,6 +914,7 @@ function handle(m) {
     if (game.kind !== "duel") { duel = null; $("duel").hidden = true; }
     started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
     if (game.boom.length > boomsBefore && m.partial) beep(70, 350, "sawtooth", 0.14);
+    if (game.status === "lost" && was === "playing" && game.gameId && game.kind !== "duel" && game.kind !== "dungeon") showLossAnalysis(game.gameId);
     if (game.status !== was && (game.status === "won" || game.status === "lost")) Polish.announce?.(game.status === "won" ? `Board cleared in ${((m.elapsed || 0) / 1000).toFixed(2)} seconds.` : "Mine hit. Board lost.");
     if (game.status === "won" && was && was !== "won") [523, 659, 784, 1047].forEach((f, i) => beep(f, 130, "triangle", 0.08, i * 0.09));
   } else if (m.t === "replay") { const rb=$("rr-replay"); if(rb&&rb.disabled&&rb.textContent.startsWith("Loading")){rb.disabled=false;rb.textContent="Watch full replay";decorate(rb.parentElement);} if(m.gameId && location.pathname !== "/game/"+m.gameId){replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname;history.pushState({}, "", "/game/"+m.gameId);} openReplay(m.replay); }
@@ -937,6 +944,7 @@ function handle(m) {
     if (profileRequestActive) { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; $("panel").innerHTML = '<div class="sunk">This profile could not be opened.</div>'; }
     toast(m.text);
   }
+  else if (m.t === "analysis") Analysis.receive(m);
   else if (m.t === "history") { loaded("history"); History.data = m; if (tab === "history") drawPanel(); }
   else if (m.t === "clubs") { loaded("club"); clubList = m.list; drawPanel(); }
   else if (m.t === "board") { loaded("ranks"); boardType = m.type; rows = m.rows; drawPanel(); }
@@ -1114,7 +1122,7 @@ ${(me.blockedUsers||[]).map(id=>{const p=data.friends?.find(x=>x.id===id);return
 }
 
 $("modes").innerHTML = `<b>Mode:</b><select id="mode" aria-label="Game mode"></select><button id="mode-start" class="btn-go" type="button">Start game</button>`;
-$("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-go">Start</button></div>
+$("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input type="number" id="cw" value="20" min="5" max="50"> Height <input type="number" id="ch" value="20" min="5" max="40"> Mines <input type="number" id="cm" value="60" min="1"><button data-solo="custom" class="btn-go">Start</button> <span id="custom-rating" role="status"></span></div>
   <div class="row" data-catbox="dungeon"><label for="dungeon-difficulty"><b>Difficulty:</b></label><select id="dungeon-difficulty" aria-label="Dungeon difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
   <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
@@ -1445,6 +1453,14 @@ Recorder.init();
 History.init();
 Polish.init();
 NumberArt.init();
+function rateCustom() {
+  const w = Math.min(50, Math.max(5, Math.floor($("cw").value) || 5)), h = Math.min(40, Math.max(5, Math.floor($("ch").value) || 5));
+  const m = Math.min(w * h - 1, Math.max(1, Math.floor($("cm").value) || 1));
+  const s = Difficulty.score(w, h, m), r = Difficulty.reward(w, h, m);
+  $("custom-rating").innerHTML = `<b>${Difficulty.name(s)}</b> (${s}) · win pays ${r.gold ? Math.max(1, Math.floor(r.gold * 0.12)) : 0} gold, ${r.iron} iron, ${r.xp} XP`;
+}
+["cw", "ch", "cm"].forEach((id) => $(id).addEventListener("input", rateCustom));
+rateCustom();
 connect();
 </script>
 

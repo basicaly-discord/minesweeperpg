@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.12.0
+- Guess analysis: each guess with its mine risk, whether a safe square existed, and the combined chance of surviving them all. Shown after a game and in replays.
+- Custom boards get a difficulty score and tier (skulls from 10000) and pay gold, iron and XP by difficulty, at most 10 paid wins a day.
+- Removed the tilted menus, offset buttons and wavy heading underlines.
+
 ## 2.11.1
 - Sounds are off by default, including for players who had the old default. Turn them on under Settings & Controls.
 
