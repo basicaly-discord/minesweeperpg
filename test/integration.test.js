@@ -271,3 +271,25 @@ test("retired themes: an account that saved a removed theme loads on its replace
   }
   assert.equal(await s.stop(), 0);
 });
+
+/* ---------------- replay cursor path ---------------- */
+test("replays store the cursor path and exact click positions, and ignore junk samples", async () => {
+  const a = await register(srv.port, unique("Cur"));
+  a.c.send({ t: "solo", mode: "beginner" }); await a.c.next((m) => m.t === "game");
+  a.c.send({ t: "cur", s: [[300, 0.5, 0.5], [200, 1.25, 0.75], ["x", 1, 1], [10, 999, 999], [-5, 1, 1], [100, 2.5, 2.5]] });
+  await sleep(50);
+  a.c.send({ t: "reveal", i: 40, x: 4.37, y: 4.62 });
+  await sleep(40);
+  a.c.send({ t: "cur", s: [[10, 4.4, 4.6]] });
+  for (let k = 0; k < 81; k++) a.c.send({ t: "reveal", i: k });
+  await sleep(500);
+  a.c.send({ t: "accountPrefs" }); const me = (await a.c.next((m) => m.t === "me" && m.me.replays.length)).me;
+  a.c.skip(); a.c.send({ t: "replay_get", id: me.replays[0].id });
+  const { replay } = await a.c.next("replay");
+  assert.ok(Array.isArray(replay.cursor) && replay.cursor.length % 3 === 0 && replay.cursor.length >= 6, "cursor path stored: " + JSON.stringify(replay.cursor));
+  assert.ok(replay.cursor.every(Number.isFinite), "only numbers");
+  for (let q = 0; q < replay.cursor.length; q += 3) assert.ok(replay.cursor[q] >= 0 && replay.cursor[q + 1] < 1000, "no junk position");
+  const first = replay.frames[0];
+  assert.deepEqual([first[6], first[7]], [437, 462], "click position kept to a hundredth of a cell");
+  a.c.close();
+});

@@ -562,10 +562,41 @@ const MODES = {
   expert: { w: 30, h: 16, m: 99, gold: 90, xp: 150, iron: 2 },
 };
 
+// Cursor path for replays. Samples arrive from the client in batches; times are stored as server arrival time
+// minus the sample's age, positions in hundredths of a cell. Only the owner's own game can receive samples.
+const CURSOR_MAX = 6000;
+function addCursorSamples(g, list) {
+  if (!g || g.status === "won" || g.status === "lost" || !Array.isArray(list)) return;
+  const now = Date.now(), last = () => g.cursor[g.cursor.length - 1];
+  for (const sm of list.slice(0, 120)) {
+    if (g.cursor.length >= CURSOR_MAX) return;
+    if (!Array.isArray(sm)) continue;
+    const age = Number(sm[0]), x = Number(sm[1]), y = Number(sm[2]);
+    if (![age, x, y].every(Number.isFinite) || age < 0 || age > 5000) continue;
+    if (x < -2 || y < -2 || x > g.w + 2 || y > g.h + 2) continue;
+    const at = Math.round(now - age);
+    const prev = last();
+    if (prev && at < prev[0]) continue; // keep time monotonic
+    g.cursor.push([at, Math.round(x * 100), Math.round(y * 100)]);
+  }
+}
+// Compact form stored in replays: flat [dt, x, y, dt, x, y, ...] with dt relative to the previous sample.
+// Personal history keeps cursor paths for the 10 newest replays only (public copies keep theirs).
+const trimCursors = (u) => { (u.replays || []).forEach((r, n) => { if (n >= 10 && r.cursor) delete r.cursor; }); };
+function cursorOf(g) {
+  if (!g.started || !Array.isArray(g.cursor) || !g.cursor.length) return undefined;
+  let beforeStart = null; const kept = [];
+  for (const c of g.cursor) { if (c[0] < g.started) beforeStart = c; else kept.push(c); }
+  if (beforeStart) kept.unshift([g.started, beforeStart[1], beforeStart[2]]);
+  const out = []; let prevT = 0;
+  for (const [t, x, y] of kept.slice(0, CURSOR_MAX)) { const rel = Math.max(0, t - g.started); out.push(rel - prevT, x, y); prevT = rel; }
+  return out.length ? out : undefined;
+}
+
 const makeGame = (kind, mode, w, h, m) => ({
   kind, mode, w, h, m, board: null, open: new Set(), flags: new Set(),
   started: 0, ended: 0, status: "ready", assisted: false, boom: [], fresh: [],
-  clicks: 0, leftClicks: 0, rightClicks: 0, chords: 0, replayFrames: [],
+  clicks: 0, leftClicks: 0, rightClicks: 0, chords: 0, replayFrames: [], cursor: [],
 });
 
 function ensureBoard(g, start) {
@@ -854,7 +885,7 @@ function dungeonReplayFloor(run, g, result) {
     time: +Math.max(0, (ended - (g.started || ended)) / 1000).toFixed(2),
     w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num),
     mines: [...g.board.mine.keys()].filter(i => g.board.mine[i]),
-    frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated
+    frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated, cursor: cursorOf(g)
   };
 }
 function endRun(u, run, abandoned = false) {
@@ -873,9 +904,9 @@ function endRun(u, run, abandoned = false) {
       mode: "Dungeon (" + run.difficulty + ")", result, assisted: !!run.assisted,
       time: +floors.reduce((sum, f) => sum + (Number(f.time) || 0), 0).toFixed(2),
       created: Date.now(), w: last.w, h: last.h, m: last.m, nums: last.nums,
-      mines: last.mines, frames: last.frames, truncated: floors.some(f => f.truncated), floors
+      mines: last.mines, frames: last.frames, cursor: last.cursor, truncated: floors.some(f => f.truncated), floors
     };
-    u.replays = [replay, ...(u.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50);
+    u.replays = [replay, ...(u.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50); trimCursors(u);
     publishReplay(u, replay);
   }
   runs.delete(u.id);
@@ -993,8 +1024,8 @@ function finishSolo(u, g, won) {
     count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened;
   }
   if (g.board && g.kind !== "duel" && g.kind !== "dungeon" && g.replayFrames?.length) {
-    const replay = { id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId, mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated };
-    u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 50);
+    const replay = { id: crypto.randomBytes(8).toString("hex"), gameId: g.gameId, mode: g.kind === "daily" ? "Daily" : g.mode, result: won ? "Won" : "Lost", assisted: !!g.assisted, time: +((g.ended - g.started) / 1000).toFixed(2), created: g.ended, w: g.w, h: g.h, m: g.m, nums: Array.from(g.board.num), mines: [...g.board.mine.keys()].filter((i) => g.board.mine[i]), frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated, cursor: cursorOf(g) };
+    u.replays = [replay, ...(u.replays || []).filter((r) => r.id !== replay.id)].slice(0, 50); trimCursors(u);
     publishReplay(u, replay);
   }
   const daily = g.kind === "daily", mode = daily ? { gold: 70, xp: 80, iron: 1 } : MODES[g.mode];
@@ -1051,14 +1082,16 @@ function dailyBoard() {
   return (dailyCache = { id, w, h, m, start, board });
 }
 
-function recordReplayFrame(g, pressed, action, at) {
+function recordReplayFrame(g, pressed, action, at, pos) {
   if (!g.board || !g.replayFrames) return;
   if (g.replayFrames.length >= 5000) { g.replayTruncated = true; return; }
   const opened = [...g.open].slice(g._replayOpenCount || 0);
   g._replayOpenCount = g.open.size;
-  g.replayFrames.push([Math.max(0, at - g.started), opened, [...g.flags], [...g.boom], pressed, action]);
+  const frame = [Math.max(0, at - g.started), opened, [...g.flags], [...g.boom], pressed, action];
+  if (pos) frame.push(pos[0], pos[1]); // exact click position in hundredths of a cell
+  g.replayFrames.push(frame);
 }
-function applyMove(u, g, type, i) {
+function applyMove(u, g, type, i, pos) {
   const pressedAt = Date.now();
   if (g.status === "won" || g.status === "lost") return;
   const duel = g.kind === "duel" ? duels.get(u.id) : null;
@@ -1068,7 +1101,7 @@ function applyMove(u, g, type, i) {
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
-    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g, i, "flag", pressedAt); }
+    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g, i, "flag", pressedAt, pos); }
     return;
   }
   g.fresh = [];
@@ -1090,7 +1123,7 @@ function applyMove(u, g, type, i) {
     else g.cellsOpened = (g.cellsOpened || 0) + opened;
   }
   if (run) collect(u, run);
-  recordReplayFrame(g, i, type, pressedAt);
+  recordReplayFrame(g, i, type, pressedAt, pos);
 
   if (hit >= 0) {
     g.boom.push(hit);
@@ -1170,9 +1203,9 @@ function endDuel(duel, winnerId, reason) {
         created: g.ended, w: g.w, h: g.h, m: g.m,
         nums: Array.from(g.board.num),
         mines: [...g.board.mine.keys()].filter(i => g.board.mine[i]),
-        frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated
+        frames: g.replayFrames.slice(0, 5000), truncated: !!g.replayTruncated, cursor: cursorOf(g)
       };
-      player.replays = [replay, ...(player.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50);
+      player.replays = [replay, ...(player.replays || []).filter(r => r.gameId !== replay.gameId)].slice(0, 50); trimCursors(player);
       publishReplay(player, replay);
     }
     sendGame(id); sendMe(player);
@@ -1398,6 +1431,7 @@ const handlers = {
     if (msg.id === "heart") run.hearts++; else u[msg.id]++;
     touch(u); toast(u.id, `Bought ${WARES[msg.id].name}.`); games.set(u.id, run.game); sendGame(u.id); sendMe(u);
   },
+  cur(u, msg) { const g = games.get(u.id); if (g) addCursorSamples(g, msg.s); },
   reveal: (u, msg) => move(u, "reveal", msg), flag: (u, msg) => move(u, "flag", msg), chord: (u, msg) => move(u, "chord", msg),
   radar(u) {
     const g = games.get(u.id); if (!g || g.kind === "duel" || g.kind === "daily" || g.status !== "playing" || u.radar < 1) return;
@@ -1575,7 +1609,13 @@ const handlers = {
   },
 };
 
-function move(u, type, msg) { const g = games.get(u.id); if (g && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < g.w * g.h) applyMove(u, g, type, msg.i); }
+function move(u, type, msg) {
+  const g = games.get(u.id);
+  if (!g || !Number.isInteger(msg.i) || msg.i < 0 || msg.i >= g.w * g.h) return;
+  const x = Number(msg.x), y = Number(msg.y);
+  const pos = Number.isFinite(x) && Number.isFinite(y) && x >= -1 && y >= -1 && x <= g.w + 1 && y <= g.h + 1 ? [Math.round(x * 100), Math.round(y * 100)] : null;
+  applyMove(u, g, type, msg.i, pos);
+}
 
 /* ---------------- auth and server ---------------- */
 async function reserveGameId() {
