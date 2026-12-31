@@ -441,7 +441,7 @@ function newUser(name, pass) {
   const isAdmin = ADMIN_USERS.has(name.toLowerCase());
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
-    elo: 1000, peak: 1000, level: 1, xp: 0, gold: 25, iron: 0, gems: 0, tokens: 0,
+    elo: 1000, peak: 1000, level: 1, xp: 0, gold: 25 + (ECON.welcome.gold || 0), iron: ECON.welcome.iron || 0, gems: 0, tokens: 0,
     radar: 0, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
     isAdmin, textFont: isAdmin ? "neon" : "default",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
@@ -704,7 +704,8 @@ function profile(u) {
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
     me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
-    season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV },
+    season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV,
+      paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -1041,7 +1042,7 @@ function saveRun(u, g, result) {
   g.ended ||= Date.now();
   const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), bv = threeBV(g.board, g.w, g.h);
   const mode = g.kind === "daily" ? "daily" : g.mode, clicks = Math.max(1, g.clicks), won = result === "Won";
-  const verified = won && !g.assisted && mode !== "custom" && Runs.plausible(time, bv);
+  const verified = won && !g.assisted && mode !== "custom" && Runs.plausible(time, bv, g.clicks);
   const entry = { gameId: g.gameId, mode, result, assisted: !!g.assisted, verified, time, started: g.started, created: g.ended, w: g.w, h: g.h, m: g.m,
     bv, bvs: won ? +(bv / time).toFixed(2) : 0, eff: won ? Math.min(100, Math.round((bv / clicks) * 100)) : 0,
     clicks: g.clicks, leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords };
@@ -1068,7 +1069,7 @@ function finishSolo(u, g, won) {
   if (g.cellsOpened > 0 && !g.assisted && g.mode !== "custom") { count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened; }
   const replay = saveRun(u, g, won ? "Won" : "Lost");
   const time = Math.max(0.01, (g.ended - g.started) / 1000), bv = won ? threeBV(g.board, g.w, g.h) : 0;
-  const official = !g.assisted && (!won || Runs.plausible(time, bv));
+  const official = !g.assisted && (!won || Runs.plausible(time, bv, g.clicks));
   if (mode && official) streak(u, won);
   if (won) {
     const zini = estimateZiNi(g.board, g.w, g.h, bv);

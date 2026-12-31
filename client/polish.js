@@ -64,6 +64,16 @@ const Polish = {
     $("conn-state").after(now);
     setInterval(() => (now.hidden = !!ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)), 500);
 
+    // a board in progress is not lost by accident
+    addEventListener("beforeunload", (e) => {
+      if (game && game.status === "playing" && game.cells?.length) { e.preventDefault(); e.returnValue = ""; }
+    });
+
+    // results are spoken by screen readers
+    const say = $("toasts").cloneNode(); say.id = "announce"; say.className = "visually-hidden";
+    say.setAttribute("aria-live", "assertive"); document.body.appendChild(say);
+    Polish.announce = (text) => { say.textContent = ""; setTimeout(() => (say.textContent = text), 50); };
+
     // back to top on long pages
     const up = document.createElement("button"); up.id = "to-top"; up.type = "button"; up.textContent = "▲ Top"; up.hidden = true;
     up.onclick = () => scrollTo({ top: 0, behavior: "smooth" });

@@ -113,6 +113,7 @@ label{cursor:pointer}
 .glossary dt{font-weight:bold;margin-top:4px}.glossary dd{margin:0 0 2px 12px}
 details summary{cursor:pointer}
 #reconnect-now{margin-left:6px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #to-top{position:fixed;right:10px;bottom:10px;z-index:20}
 button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 :focus-visible{outline:2px solid #ff8c00;outline-offset:1px}
@@ -380,7 +381,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.8.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.9.0 - update log</button></footer>
   </div>
 </div>
 
@@ -404,6 +405,12 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.9.0</b><br>
+    - new accounts start with gold and iron<br>
+    - the shop shows how many paid wins you have left today<br>
+    - asks before you give up a board, and before you close the tab<br>
+    - scripted click rates are left off the record boards<br>
+    - wins and losses are announced for screen readers<br><br>
     <b>2.8.0</b><br>
     - saves and replay loads are faster<br>
     - the game idles while the tab is in the background<br>
@@ -855,6 +862,7 @@ function handle(m) {
     if (game.kind !== "duel") { duel = null; $("duel").hidden = true; }
     started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
     if (game.boom.length > boomsBefore && m.partial) beep(70, 350, "sawtooth", 0.14);
+    if (game.status !== was && (game.status === "won" || game.status === "lost")) Polish.announce?.(game.status === "won" ? `Board cleared in ${((m.elapsed || 0) / 1000).toFixed(2)} seconds.` : "Mine hit. Board lost.");
     if (game.status === "won" && was && was !== "won") [523, 659, 784, 1047].forEach((f, i) => beep(f, 130, "triangle", 0.08, i * 0.09));
   } else if (m.t === "replay") { const rb=$("rr-replay"); if(rb&&rb.disabled&&rb.textContent.startsWith("Loading")){rb.disabled=false;rb.textContent="Watch full replay";decorate(rb.parentElement);} if(m.gameId && location.pathname !== "/game/"+m.gameId){replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname;history.pushState({}, "", "/game/"+m.gameId);} openReplay(m.replay); }
    else if (m.t === "win_popup") showWinPopup(m);
@@ -1010,7 +1018,7 @@ function drawPanel() {
   } else if (tab === "craft") {
     h = table(["Item", "Effect", "Cost", "Owned", ""], Object.entries(data.craft).map(([id, c]) => `<tr><td>${id === "radar" ? ICONS.radar : ICONS.shield} ${c.name}</td><td>${c.text}</td><td>${costText(c.cost)}</td><td>${c.once ? (me[id] ? "Yes" : "No") : me[id]}</td><td><button data-act="craft" data-id="${id}" class="btn-go" ${c.once && me[id] ? "disabled" : ""}>Craft</button></td></tr>`).join(""));
   } else if (tab === "shop") {
-    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => { const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id); return `<tr><td>${it.vars ? ICONS.palette : ICONS.tag} ${esc(it.name)}${it.season ? " (this season only)" : ""}${it.vars ? themePreview(it.vars) : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}" class="btn-royal">${owned ? "Equip" : "Buy"}</button></td></tr>`; }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset look</button></div><div class="sunk"><b>Reward odds and limits</b><p class="hint">Everything here is earned by playing. Nothing is bought with real money.</p>${table(["Random reward", "Chance"], data.economy.odds.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join(""))}<p class="hint">Paid wins per day: ${Object.entries(data.economy.modes).map(([k, v]) => `${k} ${v.dailyPaidWins}`).join(", ")}. Boards under ${data.economy.min3BV} 3BV pay no materials.</p></div>`;
+    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => { const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id); return `<tr><td>${it.vars ? ICONS.palette : ICONS.tag} ${esc(it.name)}${it.season ? " (this season only)" : ""}${it.vars ? themePreview(it.vars) : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}" class="btn-royal">${owned ? "Equip" : "Buy"}</button></td></tr>`; }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset look</button></div><div class="sunk"><b>Reward odds and limits</b><p class="hint">Everything here is earned by playing. Nothing is bought with real money.</p>${table(["Random reward", "Chance"], data.economy.odds.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join(""))}<p class="hint">Paid wins left today: ${Object.entries(data.economy.paidToday).map(([k, v]) => `${k} ${v} of ${data.economy.modes[k].dailyPaidWins}`).join(", ")}. The board still counts for records and XP after that.<br> Boards under ${data.economy.min3BV} 3BV pay no materials.</p></div>`;
   } else if (tab === "club") {
     const c = data.club;
     h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (${data.economy.clubCost} gold)</button></form>` + table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join(""));
@@ -1057,7 +1065,8 @@ $("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input ty
   <div class="row" data-catbox="dungeon"><label for="dungeon-difficulty"><b>Difficulty:</b></label><select id="dungeon-difficulty" aria-label="Dungeon difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
   <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
-function newSolo(mode) { lastMode = mode; drawn = ""; resetRunResults(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
+function abandonOk() { return !(game && game.status === "playing" && game.cells.length) || confirm("Give up this board? It will be saved as an abandoned run."); }
+function newSolo(mode) { if (!abandonOk()) return; lastMode = mode; drawn = ""; resetRunResults(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 $("mode-start").addEventListener("click", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) { setIntroDone(); newSolo(selected); } else if (selected === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); } else { playCat = selected; drawModes(); if (selected === "dungeon") send("dungeon", { difficulty: $("dungeon-difficulty").value }); } });
 $("mode").addEventListener("change", () => { const selected = $("mode").value; if (["beginner","intermediate","expert"].includes(selected)) lastMode = selected; });
 $("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };

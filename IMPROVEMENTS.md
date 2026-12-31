@@ -1,4 +1,4 @@
-# Improvements, 2.2.1 to 2.6.0
+# Improvements, 2.2.1 to 2.9.0
 Each line is a change that is in the code. "Tested" means an automated or browser check exercised it;
 "Built" means it has no dedicated check. The list is shorter than the 100 that were asked for.
 
@@ -106,3 +106,28 @@ Each line is a change that is in the code. "Tested" means an automated or browse
 87. Automated server tests in CI (Tested)
 88. Stale checks replaced (Tested)
 89. Changelog (Built)
+
+## Profiles and explanations (2.7.0)
+90. Performance by difficulty on any profile: runs, wins, win rate, best, average, last 5, consistency (Tested)
+91. World placement per difficulty on profiles (Built)
+92. Glossary of 3BV, 3BV/s, efficiency, consistency, verified and assisted (Tested)
+93. Pages show a loading indicator while fetching (Tested)
+94. A page that fails to load offers a retry button (Tested)
+
+## Performance and reliability (2.8.0)
+95. Saves go to Redis as one pipelined request instead of one per key group (Tested)
+96. Replay publishing writes record and index in a single request (Built)
+97. Replays read from storage are cached in memory, capped at 100 (Tested)
+98. Boards of players who disconnected are dropped after two hours (Tested)
+99. Expired duel invites are cleared (Tested)
+100. Pings and cursor recording stop while the tab is hidden (Built)
+101. Returning to the tab refreshes the page you are on (Built)
+102. "Reconnect now" button while the connection is down (Tested)
+
+## Fairness and clarity (2.9.0)
+103. One-time welcome grant for new accounts (Tested)
+104. Shop shows paid wins remaining today per board (Tested)
+105. Confirmation before giving up a board in progress (Tested)
+106. Browser warning before closing the tab mid-game (Tested)
+107. Runs over 25 clicks a second are left unranked, with no punishment (Tested)
+108. Wins and losses are announced to screen readers (Built)

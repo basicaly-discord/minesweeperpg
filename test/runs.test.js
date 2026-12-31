@@ -175,3 +175,21 @@ test("boards of players who left are dropped, expired invites too", () => {
   assert.equal(S.games.has(u.id), false);
   assert.deepEqual([...S.invites.keys()], ["live"]);
 });
+
+test("a scripted click rate leaves a run unranked, and a human rate does not", () => {
+  assert.equal(Runs.plausible(30, 100, 60), true);
+  assert.equal(Runs.plausible(30, 100, 30 * (Runs.MAX_CLICKS_PER_SECOND + 5)), false);
+  assert.equal(Runs.plausible(30, 100, 0), true, "runs without a click count are not judged on it");
+});
+
+test("a new account starts with the welcome grant and sees its paid wins left", () => {
+  const { u, out } = addPlayer(S, "rookie");
+  assert.ok(u.gold >= ECON.welcome.gold, "welcome gold");
+  assert.equal(u.iron, ECON.welcome.iron);
+  S.sendMe(u);
+  const me = out.filter((m) => m.t === "me").pop();
+  assert.equal(me.economy.paidToday.expert, ECON.modes.expert.dailyPaidWins);
+  const g = start(u, "expert"); finish(u, g);
+  S.sendMe(u);
+  assert.equal(out.filter((m) => m.t === "me").pop().economy.paidToday.expert, ECON.modes.expert.dailyPaidWins - 1);
+});

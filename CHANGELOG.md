@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.0
+- New accounts receive a one-time welcome grant (ECON.welcome), so the rebalanced prices are reachable.
+- The shop shows paid wins remaining today per board.
+- Confirmation before abandoning a board in progress, and a browser warning before closing the tab mid-game.
+- Runs with an impossible click rate (over 25 clicks a second) are left unranked and unpaid. No account is punished.
+- Wins and losses are announced to screen readers.
+
 ## 2.8.0
 - Redis writes are sent as one pipelined request per save instead of one per key group.
 - Replays read from storage are cached in memory (bounded to 100), so popular runs load without a round trip.
