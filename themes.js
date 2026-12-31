@@ -44,6 +44,19 @@ const THEMES = {
   harvest: t("Harvest", "#5a3418", "#e3c596", "#fbe9c8", "#8a6938", "#2a1604", "#fdf4e2", "#6e2f0d", "#954f18", "#d29a55", "#f4e3c1", "#b8955f", { cost: { tokens: 120 }, season: "autumn" }),
 };
 
+// How the digits on the board are drawn. "classic" uses the tile sheet; the rest are
+// drawn from the fonts already on the player's computer, so nothing is downloaded.
+const NUM_STYLES = {
+  classic: { name: "Classic", desc: "The original tile sheet" },
+  skinny: { name: "Skinny", desc: "Tall and narrow" },
+  fat: { name: "Fat", desc: "Thick and heavy" },
+  round: { name: "Rounded", desc: "Soft and wide" },
+  book: { name: "Bookish", desc: "Serif, like print" },
+  hand: { name: "Handwritten", desc: "As if drawn by hand" },
+  type: { name: "Typewriter", desc: "Even-width digits" },
+  hollow: { name: "Outline", desc: "Drawn as outlines" },
+};
+
 // Themes that existed before the redesign, mapped to the closest one that exists now.
 const RETIRED = {
   teal95: "classic", paper: "graph", sand: "graph", linen: "graph", cream: "graph", parchment: "graph",
@@ -109,4 +122,4 @@ function themeVars(id) {
   return vars;
 }
 
-module.exports = { THEMES, RETIRED, SPRITE_NUMBERS, themeVars, contrast };
+module.exports = { THEMES, NUM_STYLES, RETIRED, SPRITE_NUMBERS, themeVars, contrast };

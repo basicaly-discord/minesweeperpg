@@ -73,4 +73,7 @@ check("board numbers, flag and mine come from one tile sheet", html.includes("--
 check("smiley has all four states", ["face-surprised", "face-lost", "face-won"].every((c) => html.includes("#smiley." + c)));
 check("every theme defines eight number colours", Object.keys(THEMES).every((id) => [1,2,3,4,5,6,7,8].every((n) => themeVars(id)["n" + n])));
 check("Classic keeps the sprite's own number colours", SPRITE_NUMBERS.every((c, i) => themeVars("classic")["n" + (i + 1)] === c));
+check("the settings page has its own address", server.includes('"/settings"') && html.includes('settings:"/settings"'));
+check("every number style has styling", require("../themes").NUM_STYLES && Object.keys(require("../themes").NUM_STYLES).every((id) => id === "classic" || html.includes(`[data-nums=${id}]`)));
+check("table buttons never break into single letters", /td button[^{]*\{[^}]*white-space:nowrap/.test(html));
 process.stdout.write("\n" + passed + " BVForge preflight checks passed.\n");

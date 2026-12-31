@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.0
+- Number styles: Classic, Skinny, Fat, Rounded, Bookish, Handwritten, Typewriter and Outline, picked under Customize. Theme colours still apply.
+- Placement: buttons and headers in tables no longer break into single letters on phones; cards are equal height with their buttons aligned at the bottom; headings no longer run into their text; statistic grids fill the row.
+- Settings has its own address (/settings); the old /profile link still opens it.
+- Icons redrawn with more character, including faces; headings carry a hand-drawn underline.
+- One gem is written as "1 gem", not "1 gems".
+
 ## 2.9.0
 - New accounts receive a one-time welcome grant (ECON.welcome), so the rebalanced prices are reachable.
 - The shop shows paid wins remaining today per board.

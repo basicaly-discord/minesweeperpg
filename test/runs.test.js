@@ -193,3 +193,16 @@ test("a new account starts with the welcome grant and sees its paid wins left", 
   S.sendMe(u);
   assert.equal(out.filter((m) => m.t === "me").pop().economy.paidToday.expert, ECON.modes.expert.dailyPaidWins - 1);
 });
+
+test("every number style can be equipped, and a bad one falls back to classic", () => {
+  const { u } = addPlayer(S, "stylist");
+  for (const id of Object.keys(S.NUM_STYLES)) {
+    S.handlers.equip(u, { kind: "numStyle", id });
+    assert.equal(u.numStyle, id);
+  }
+  S.handlers.equip(u, { kind: "numStyle", id: "nonsense" });
+  assert.notEqual(u.numStyle, "nonsense");
+  u.numStyle = "nonsense";
+  S.migrate(u);
+  assert.equal(u.numStyle, "classic");
+});

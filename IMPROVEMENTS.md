@@ -1,4 +1,4 @@
-# Improvements, 2.2.1 to 2.9.0
+# Improvements, 2.2.1 to 2.10.0
 Each line is a change that is in the code. "Tested" means an automated or browser check exercised it;
 "Built" means it has no dedicated check. The list is shorter than the 100 that were asked for.
 
@@ -131,3 +131,18 @@ Each line is a change that is in the code. "Tested" means an automated or browse
 106. Browser warning before closing the tab mid-game (Tested)
 107. Runs over 25 clicks a second are left unranked, with no punishment (Tested)
 108. Wins and losses are announced to screen readers (Built)
+
+## Look and placement (2.10.0)
+109. Eight number styles: Classic, Skinny, Fat, Rounded, Bookish, Handwritten, Typewriter, Outline (Tested)
+110. Number style picker with a live preview of each, on real squares (Tested)
+111. Theme colours still apply to every number style (Built)
+112. Buttons in tables no longer break into single letters on phones (Tested)
+113. Narrow screens scroll a wide table instead of squeezing it (Built)
+114. Table headers stay on one line (Built)
+115. Cards are equal height with their buttons aligned at the bottom (Built)
+116. Headings no longer run into the text beneath them (Built)
+117. Statistic grids fill the row evenly (Built)
+118. Settings has its own address, and the old one still opens it (Tested)
+119. Icons redrawn with faces and a hand-drawn feel (Built)
+120. Headings carry a hand-drawn underline (Built)
+121. "1 gem", not "1 gems" (Built)

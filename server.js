@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
-const { THEMES, RETIRED, themeVars } = require("./themes");
+const { THEMES, NUM_STYLES, RETIRED, themeVars } = require("./themes");
 const ECON = require("./lib/economy");
 const Runs = require("./lib/runs");
 
@@ -369,7 +369,7 @@ function checkTrophies(u) {
 }
 
 function unlockedCosmetics(u) {
-  const out = { textFont: new Set(["default"]), theme: new Set() };
+  const out = { textFont: new Set(["default"]), theme: new Set(), numStyle: new Set(Object.keys(NUM_STYLES)) };
   for (const a of ACH) if (a.reward && u.ach.includes(a.id)) out[a.reward.type].add(a.reward.id);
   if (u.isAdmin) Object.keys(TEXT_FONTS).forEach((k) => out.textFont.add(k));
   if (Array.isArray(u.grantedFonts)) u.grantedFonts.forEach((k) => out.textFont.add(k));
@@ -403,6 +403,7 @@ function migrate(u) {
   if (!u.publicId) { u.publicId = db.nextPublicUserId++; dirty.users.add(u.id); }
   else db.nextPublicUserId = Math.max(db.nextPublicUserId, Number(u.publicId) + 1);
   u.history ||= []; u.records ||= {};
+  if (!Object.hasOwn(NUM_STYLES, u.numStyle)) u.numStyle = "classic";
   u.counters ||= {}; u.claimed ||= {}; u.best ||= {}; u.seasonBest ||= {}; u.owned ||= [];
   u.gear = { pickaxe: u.pickaxe ? 5 : 0, gloves: 0, amulet: 0, helmet: 0, lantern: 0, vest: 0, ...u.gear };
   delete u.pickaxe;
@@ -443,7 +444,7 @@ function newUser(name, pass) {
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 25 + (ECON.welcome.gold || 0), iron: ECON.welcome.iron || 0, gems: 0, tokens: 0,
     radar: 0, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
-    isAdmin, textFont: isAdmin ? "neon" : "default",
+    isAdmin, textFont: isAdmin ? "neon" : "default", numStyle: "classic",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
     played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
   });
@@ -693,8 +694,8 @@ function profile(u) {
     gear: Object.entries(GEAR).map(([id, g]) => ({ id, ...g, level: u.gear[id], cost: u.gear[id] < GEAR_MAX ? gearCost(u.gear[id]) : null })),
     achievements: ACH.map((a) => ({ id: a.id, name: a.name, text: a.text, gems: a.gems, have: Math.min(a.val(u), a.goal), goal: a.goal, done: u.ach.includes(a.id), reward: a.reward })),
     trophies: TROPHIES.map((t) => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc, done: u.trophies.includes(t.id) })),
-    cosmetics: { textFont: TEXT_FONTS },
-    unlocked: { textFont: [...unl.textFont] },
+    cosmetics: { textFont: TEXT_FONTS, numStyle: NUM_STYLES },
+    unlocked: { textFont: [...unl.textFont], numStyle: [...unl.numStyle] },
     avatars: AVATARS, countries: COUNTRIES, themes: themeList(u),
     theme: { vars: themeVars(u.theme), night: !!THEMES[u.theme]?.night },
     canClaimDaily: u.loginDay !== dayId(),
@@ -1799,7 +1800,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/play","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   const page = fs.createReadStream(path.join(__dirname, "index.html"));
