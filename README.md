@@ -46,13 +46,13 @@ npm start
 
 The server listens on port `3000` by default. Open `http://localhost:3000`. The HTTP site and WebSocket connection use the same server.
 
-Run the project checks and automated tests before submitting changes:
+Run the project preflight checks before submitting changes:
 
 ```bash
 npm test
 ```
 
-`npm test` first runs the static preflight checks, then the automated tests in `test/` (unit tests of the game rules and a real server started on a spare port). The static checks compile the server and every inline frontend script, then verify important run-ID, replay, tutorial, accessibility, and browser-history features. They are static checks, not a substitute for testing a live deployment in a browser.
+The checks compile the server and every inline frontend script, then verify important run-ID, replay, tutorial, accessibility, and browser-history features. They are static checks, not a substitute for testing a live deployment in a browser.
 
 ## Environment variables
 
@@ -65,10 +65,8 @@ npm test
 | `ADMIN_USERS` | Comma-separated list of administrator usernames. |
 | `ADMIN_SECRET` | Secret used by the admin-claim flow. Keep it private. |
 | `IP_HASH_SECRET` | Secret used to create private network fingerprints for registration controls. |
-| `TRUST_PROXY` | Set to `true` when the server runs behind a reverse proxy, so the client address is read from `X-Forwarded-For`. |
-| `TRUST_PROXY_HOPS` | Optional. Number of trusted proxies in front of the server. With `1`, the last `X-Forwarded-For` entry is used, which a visitor cannot forge. Unset keeps the old behaviour (first entry). |
 
-Run a single server instance. Accounts, live games, duels and chat are held in that process's memory and written to the database in batches, so two instances sharing one database would overwrite each other's data. Set the Redis URL and token so data survives restarts. Registration requires `IP_HASH_SECRET`. Do not put Redis tokens, admin secrets, or other credentials into source files, screenshots, issues, or chat. Use private environment-variable settings and rotate credentials that may have been exposed.
+For a hosted multi-instance deployment, configure the Redis URL and token for the same persistent database on every instance. Registration requires `IP_HASH_SECRET`. Do not put Redis tokens, admin secrets, or other credentials into source files, screenshots, issues, or chat. Use private environment-variable settings and rotate credentials that may have been exposed.
 
 There is no built-in default administrator username. Configure `ADMIN_USERS` or use a strong, private `ADMIN_SECRET` claim flow.
 
