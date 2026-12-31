@@ -90,6 +90,7 @@ function openReplay(source) {
   const fit = Math.floor((Math.max(260, body.clientWidth) - 30) / r.w);
   board.style.setProperty("--cell", Math.max(12, Math.min(30, fit)) + "px");
   board.style.gridTemplateColumns = `repeat(${r.w},var(--cell))`;
+  board.dataset.nums = numberStyle;
   board.innerHTML = Array.from({ length: r.w * r.h }, () => '<div class="cell"></div>').join("") + '<div class="replay-cursor" aria-label="Recorded cursor" hidden></div>';
   const cells = [...board.children].slice(0, -1), pointer = board.lastElementChild;
   let now = 0, shown = -2, playing = false, speed = 1, previous = 0;

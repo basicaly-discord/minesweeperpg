@@ -50,11 +50,14 @@ const NUM_STYLES = {
   classic: { name: "Classic", desc: "The original tile sheet" },
   skinny: { name: "Skinny", desc: "Tall and narrow" },
   fat: { name: "Fat", desc: "Thick and heavy" },
-  round: { name: "Rounded", desc: "Soft and wide" },
+  round: { name: "Rounded", desc: "Soft and chunky" },
+  wide: { name: "Wide", desc: "Stretched out" },
   book: { name: "Bookish", desc: "Serif, like print" },
   hand: { name: "Handwritten", desc: "As if drawn by hand" },
   type: { name: "Typewriter", desc: "Even-width digits" },
   hollow: { name: "Outline", desc: "Drawn as outlines" },
+  slant: { name: "Slanted", desc: "Leaning forward" },
+  dots: { name: "Dotted", desc: "Made of dots" },
 };
 
 // Themes that existed before the redesign, mapped to the closest one that exists now.

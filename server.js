@@ -1780,7 +1780,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }

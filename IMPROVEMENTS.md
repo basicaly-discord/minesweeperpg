@@ -1,4 +1,4 @@
-# Improvements, 2.2.1 to 2.10.0
+# Improvements, 2.2.1 to 2.11.0
 Each line is a change that is in the code. "Tested" means an automated or browser check exercised it;
 "Built" means it has no dedicated check. The list is shorter than the 100 that were asked for.
 
@@ -146,3 +146,10 @@ Each line is a change that is in the code. "Tested" means an automated or browse
 119. Icons redrawn with faces and a hand-drawn feel (Built)
 120. Headings carry a hand-drawn underline (Built)
 121. "1 gem", not "1 gems" (Built)
+
+## Numbers, phones and testing (2.11.0)
+122. Number styles drawn as artwork, identical on every device (Tested)
+123. Wide, Slanted and Dotted styles (Tested)
+124. Preview bug fixed: each style shows itself, including the "1" (Tested)
+125. Table rows stack with labels on phones, buttons stay on screen (Tested)
+126. Confirmation before buying (Built)

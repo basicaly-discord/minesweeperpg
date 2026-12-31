@@ -44,6 +44,15 @@ const Polish = {
     };
     new MutationObserver(label).observe($("panel"), { childList: true, subtree: true });
 
+    // each cell remembers its column name, used when rows stack on a narrow screen
+    const stack = () => document.querySelectorAll("#panel table").forEach((t) => {
+      const heads = [...t.querySelectorAll("tr:first-child th")].map((th) => th.textContent.trim());
+      if (heads.length < 3) return;
+      t.classList.add("stack");
+      t.querySelectorAll("tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (td.tagName === "TD" && tr.children.length === heads.length) td.dataset.label = heads[i]; }));
+    });
+    new MutationObserver(stack).observe($("panel"), { childList: true, subtree: true });
+
     // the tab title says where you are
     const title = () => { const p = location.pathname.split("/")[1]; document.title = (p && p !== "play" ? p.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) + " · " : "") + "BVForge Minesweeper"; };
     const push = history.pushState.bind(history);

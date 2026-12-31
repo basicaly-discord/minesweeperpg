@@ -121,33 +121,6 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 @media(pointer:coarse){button,select{min-height:36px}}
 @media print{#toasts,#to-top,.sidebar{display:none}}
 
-/* Number styles. "classic" keeps the tile sheet; the others draw the digit as text,
-   so every theme's number colours still apply. */
-[data-nums]:not([data-nums=classic]) .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{
-  -webkit-mask:none;mask:none;background:none;color:var(--num);
-  display:flex;align-items:center;justify-content:center;
-  font:700 calc(var(--cell)*.72)/1 Tahoma,Verdana,sans-serif;image-rendering:auto}
-[data-nums]:not([data-nums=classic]) .cell.n1::after{content:"1"}
-[data-nums]:not([data-nums=classic]) .cell.n2::after{content:"2"}
-[data-nums]:not([data-nums=classic]) .cell.n3::after{content:"3"}
-[data-nums]:not([data-nums=classic]) .cell.n4::after{content:"4"}
-[data-nums]:not([data-nums=classic]) .cell.n5::after{content:"5"}
-[data-nums]:not([data-nums=classic]) .cell.n6::after{content:"6"}
-[data-nums]:not([data-nums=classic]) .cell.n7::after{content:"7"}
-[data-nums]:not([data-nums=classic]) .cell.n8::after{content:"8"}
-[data-nums=skinny] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-family:"Arial Narrow",Tahoma,sans-serif;font-weight:400;font-stretch:condensed;transform:translate(-50%,-50%) scaleX(.72)}
-[data-nums=fat] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-family:"Arial Black",Impact,Tahoma,sans-serif;font-weight:900;font-size:calc(var(--cell)*.66);transform:translate(-50%,-50%) scaleX(1.12)}
-[data-nums=round] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-family:Verdana,Geneva,sans-serif;font-weight:700;font-size:calc(var(--cell)*.64)}
-[data-nums=book] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-family:Georgia,"Times New Roman",serif;font-weight:700}
-[data-nums=hand] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-family:"Comic Sans MS","Segoe Print","Bradley Hand",cursive;font-weight:700;font-size:calc(var(--cell)*.66)}
-[data-nums=type] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-family:"Courier New",Courier,monospace;font-weight:700}
-[data-nums=hollow] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{font-weight:800}
-@supports (-webkit-text-stroke:1px red){[data-nums=hollow] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{color:transparent;-webkit-text-stroke:max(1px,calc(var(--cell)/14)) var(--num)}}
-/* a classic preview inside a page that is using another style keeps the sprite */
-[data-nums=classic][data-nums] .cell:is(.n1,.n2,.n3,.n4,.n5,.n6,.n7,.n8)::after{
-  content:"";background:var(--num);-webkit-mask:var(--tiles) var(--at) 0/1100% 100% no-repeat;mask:var(--tiles) var(--at) 0/1100% 100% no-repeat;
-  display:block;-webkit-text-stroke:0;transform:translate(-50%,-50%)}
-
 /* board squares. Numbers, flag and mine all come from the one tile sheet */
 #board,.replay-board{display:grid;width:max-content;max-width:100%;margin:auto;overflow:auto;overscroll-behavior:contain;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:var(--open);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #board{cursor:pointer}
@@ -182,9 +155,9 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 
 /* theme preview: a tiny real board in that theme's colours */
 .preview{display:grid;grid-template-columns:repeat(6,18px);--cell:18px;width:max-content;margin:6px 0;padding:4px;background:var(--win);border:1px solid var(--edge)}
-.num-preview{grid-template-columns:repeat(8,18px)}
-.num-preview i:first-child{grid-column:auto;height:18px;background:var(--open);margin:0}
 .preview i:first-child{grid-column:1/-1;height:7px;background:linear-gradient(90deg,var(--bar),var(--bar2));margin-bottom:3px}
+.preview.num-preview{grid-template-columns:repeat(4,30px);--cell:30px}
+.preview.num-preview i:first-child{grid-column:auto;height:var(--cell);background:var(--open);margin:0}
 
 /* run results beside the board */
 .run-results{width:280px;flex:0 0 280px;text-align:left}
@@ -209,6 +182,18 @@ th{white-space:nowrap}
    instead of squeezing words and buttons into single letters */
 @media(max-width:620px){#panel table{width:auto;min-width:100%}#panel td,#panel th{padding:6px}}
 .scroll{scrollbar-width:thin}
+@media(max-width:620px){
+  #panel table.stack,#panel table.stack tbody{display:block;width:100%}
+  #panel table.stack tr{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:7px;border:1px solid var(--line);margin-bottom:5px;background:var(--field)}
+  #panel table.stack tr:first-child:has(th){display:none}
+  #panel table.stack td{display:block;border:0;padding:0;width:auto;background:none;text-align:left}
+  #panel table.stack td[data-label]:not([data-label=""])::before{content:attr(data-label);display:block;font-size:10px;color:var(--dim)}
+  #panel table.stack td:first-child{flex:1 0 100%;font-weight:700}
+  #panel table.stack td:last-child{margin-left:auto}
+  #panel table.stack td[colspan]{flex:1 0 100%}
+  #panel table.stack td:first-child::before{content:none}
+  #panel table.stack td:first-child{padding-left:6px}
+}
 td button,td select,td .badge-pill,td a.who,td .player-name{white-space:nowrap}
 td:last-child{width:1%}
 th{background:var(--head);position:sticky;top:0}
@@ -423,7 +408,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.10.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.11.0 - update log</button></footer>
   </div>
 </div>
 
@@ -440,6 +425,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 <script src="/client/replay.js"></script>
 <script src="/client/history.js"></script>
 <script src="/client/polish.js"></script>
+<script src="/client/numbers.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -447,6 +433,10 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.11.0</b><br>
+    - number styles redrawn so they look the same on every device, plus wide, slanted and dotted<br>
+    - lists stack neatly on phones, with every button on screen<br>
+    - asks before you spend<br><br>
     <b>2.10.0</b><br>
     - eight number styles: skinny, fat, rounded, bookish, handwritten and more<br>
     - buttons and headings no longer squash on phones<br>
@@ -688,7 +678,8 @@ function tryTheme(id) {
   applyTheme(t ? { vars: t.vars, night: t.night } : equippedTheme, true);
   drawPanel();
 }
-function applyNumbers(id) { document.documentElement.dataset.nums = id || "classic"; }
+let numberStyle = "classic";
+function applyNumbers(id) { numberStyle = id || "classic"; $("board").dataset.nums = numberStyle; }
 function applyTheme(theme, preview) {
   if (!preview) { equippedTheme = theme; trying = ""; }
   for (const [key, value] of Object.entries(theme.vars)) document.documentElement.style.setProperty("--" + key, value);
@@ -1369,6 +1360,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "drop-send") send("admin_gift_drop", { label: $("drop-label").value, gold: $("drop-gold").value, iron: $("drop-iron").value, gems: $("drop-gems").value, tokens: $("drop-tokens").value });
   else if (d.adm) { const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first."); if (["ban","tempban","toggle_admin","adjust_elo","force_logout"].includes(d.adm) && !confirm(`Confirm ${d.adm.replaceAll("_"," ")} for this player?`)) return; send("admin_mod", { targetId, action: d.adm, eloDelta: $("adm-elo-delta")?.value, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value }); }
   else if (b.id === "give-apply") send("admin_give", { targetId: $("adm-target").value, gold: $("give-gold").value, iron: $("give-iron").value, gems: $("give-gems").value, tokens: $("give-tokens").value, xp: $("give-xp").value, title: $("give-title").value === "-" ? "" : $("give-title").value || undefined, textFont: $("give-font").value });
+  else if (d.act === "buy" && !confirm(`Buy this for your in-game currency? ${b.closest("tr,.card")?.querySelector("td,b")?.textContent.trim() || ""}`)) return;
   else if (d.try !== undefined) tryTheme(d.try);
   else if (d.equip) send("equip", { kind: d.equip, id: d.id });
   else if (d.replay) send("replay_get", { id: d.replay });
@@ -1450,6 +1442,7 @@ drawChat();
 Recorder.init();
 History.init();
 Polish.init();
+NumberArt.init();
 connect();
 </script>
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.11.0
+- Fixed: number style previews all showed the classic digits and hid the "1".
+- Number styles are now drawn artwork instead of system fonts, so they look the same on every device. Added Wide, Slanted and Dotted.
+- On phones, table rows stack with labels, so buttons are no longer off screen.
+- Buying something asks for confirmation.
+
 ## 2.10.0
 - Number styles: Classic, Skinny, Fat, Rounded, Bookish, Handwritten, Typewriter and Outline, picked under Customize. Theme colours still apply.
 - Placement: buttons and headers in tables no longer break into single letters on phones; cards are equal height with their buttons aligned at the bottom; headings no longer run into their text; statistic grids fill the row.
