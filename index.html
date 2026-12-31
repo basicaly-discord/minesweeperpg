@@ -130,8 +130,12 @@ label{cursor:pointer}
 .cell:focus-visible,.replay-pressed{outline:2px solid #ff8c00;outline-offset:-3px;z-index:2}
 
 .replay-board{position:relative;--cell:clamp(16px,3vw,28px);margin:8px auto}
-.replay-cursor{position:absolute;z-index:5;width:16px;height:16px;border:2px solid #14233a;border-radius:50%;background:rgba(70,145,255,.25);box-shadow:0 0 0 1px #fff;pointer-events:none;transform:translate(-50%,-50%)}
-.replay-cursor[data-action="flag"]{border-color:#a66b00;background:rgba(255,190,55,.3)}
+.replay-cursor{position:absolute;z-index:5;left:0;top:0;width:14px;height:19px;pointer-events:none;background:#fff;clip-path:polygon(0 0,0 82%,23% 63%,40% 100%,60% 91%,43% 56%,74% 56%);filter:drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000)}
+.replay-cursor::after{content:""}
+.replay-cursor[data-action="reveal"],.replay-cursor[data-action="chord"]{background:#4691ff}
+.replay-cursor[data-action="flag"]{background:#ffbe37}
+.replay-times{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums;font-size:11px}
+#replay-range{width:100%}
 
 /* theme preview: a tiny real board in that theme's colours */
 .preview{display:grid;grid-template-columns:repeat(6,18px);--cell:18px;width:max-content;margin:6px 0;padding:4px;background:var(--win);border:1px solid var(--edge)}
@@ -362,7 +366,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.2.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.3.0 - update log</button></footer>
   </div>
 </div>
 
@@ -376,6 +380,8 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 </div>
 <div id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
 
+<script src="/client/replay.js"></script>
+<script src="/client/history.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -383,6 +389,12 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.3.0</b><br>
+    - replays show the cursor, with play, scrub and speed controls<br>
+    - new Run History page with records and comparison<br>
+    - record leaderboards with filters<br>
+    - rewards are rarer and prices higher. what you already own stays<br>
+    - new accounts per network are limited for 30 days<br><br>
     <b>2.2.1</b><br>
     - popups no longer eat your clicks<br>
     - a save error can no longer freeze a finished board<br>
@@ -531,7 +543,7 @@ const decorateText = (html) => html.replace(/([+-]?\d[\d,]*)(g\b| (?:gold|iron|g
 });
 // which icon goes on which button
 const BUTTON_ICONS = [
-  ["[data-tab=play]", "play"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
+  ["[data-tab=play]", "play"], ["[data-tab=history]", "clock"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
   ["[data-tab=online]", "globe"], ["[data-tab=friends]", "people"], ["[data-tab=ranks]", "list"], ["[data-tab=club]", "shield"], ["[data-tab=styles]", "palette"], ["[data-tab=shop]", "cart"], ["[data-tab=settings]", "user"], ["[data-tab=admin]", "lock"],
   ["[data-cat=solo]", "mine"], ["[data-cat=dungeon]", "door"], ["[data-cat=duel]", "swords"], ["[data-cat=custom]", "grid"],
   ["[data-solo=beginner]", "bars1"], ["[data-solo=intermediate]", "bars2"], ["[data-solo=expert]", "bars3"], ["[data-solo=custom]", "play"], ["[data-daily]", "calendar"],
@@ -596,7 +608,7 @@ function themePreview(vars) {
   return `<div class="preview" style="${esc(style)}" aria-hidden="true"><i></i>${squares.map((c) => `<i class="cell ${c}"></i>`).join("")}</div>`;
 }
 
-$("modal-close").onclick = () => { if(replayTimer){clearInterval(replayTimer);replayTimer=null;} $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", profileReturnPath||"/play"); $("play").hidden=false; document.body.appendChild($("modal")); };
+$("modal-close").onclick = () => { stopReplay(); $("modal").hidden = true; $("modal").querySelector(".modal").style.cssText = ""; $("modal").querySelector(".modal").classList.remove("modal-profile","modal-replay"); if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", profileReturnPath||"/play"); $("play").hidden=false; document.body.appendChild($("modal")); };
 $("banner-close").onclick = () => ($("banner").hidden = true);
 
 const defaultBinds = { left: "reveal", right: "flag", chord: "left", fast: "on", sound: "on" };
@@ -615,7 +627,7 @@ const GROUPS = {
   progress: [["quests", "Quests"], ["awards", "Achievements"], ["trophies", "Trophies", 1], ["gear", "Gear", 1], ["craft", "Crafting", 1]],
   social: [["online", "Online"], ["friends", "Friends"], ["ranks", "Leaderboards"], ["club", "Clubs", 1]],
   style: [["styles", "Themes & Styles"], ["shop", "Shop & Titles"]],
-  me: [["profile", "My Profile"], ["settings", "Settings & Controls"]],
+  me: [["profile", "My Profile"], ["history", "Run History"], ["settings", "Settings & Controls"]],
   admin: [["admin", "Admin Panel"]],
 }; // a third value of 1 means: hidden in the simple menu
 let needBoard = false, moreOpen = false, drawnTab = "", playCat = "solo", styleSec = "themes", onlineCount = 0, unread = false, lastTab = {};
@@ -662,7 +674,7 @@ function resetModalPosition(kind) {
   modal.hidden=false;
 }
 addEventListener("popstate", () => {
-  if (replayTimer) { clearInterval(replayTimer); replayTimer = null; }
+  stopReplay();
   if (!me) return;
   const route = location.pathname.split("/");
   if (route[1] === "users" && route[2]) {
@@ -679,7 +691,7 @@ addEventListener("popstate", () => {
     const t = tabForPath(location.pathname); if (t) openTab(t);
   }
 });
-const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/profile", profile:"/my-profile", admin:"/admin" };
+const TAB_PATHS = { play:"/play", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/profile", profile:"/my-profile", history:"/history", admin:"/admin" };
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k]));
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
@@ -688,7 +700,7 @@ function openTab(t) {
   const nextPath=routeForTab(t); if(location.pathname!==nextPath) history.pushState({}, "", nextPath);
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
   if (t !== "profile") { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; }
-  if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
+  if (t === "history") send("history"); if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
   if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
   if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
   drawPanel();
@@ -816,6 +828,7 @@ function handle(m) {
     if (profileRequestActive) { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; $("panel").innerHTML = '<div class="sunk">This profile could not be opened.</div>'; }
     toast(m.text);
   }
+  else if (m.t === "history") { History.data = m; if (tab === "history") drawPanel(); }
   else if (m.t === "clubs") { clubList = m.list; drawPanel(); }
   else if (m.t === "board") { boardType = m.type; rows = m.rows; drawPanel(); }
   else if (m.t === "chat") { chat.push(m); if (chat.length > 80) chat.shift(); drawChat(); if (!chatOpen()) { unread = true; $("chat-label").textContent = "Chat (new message)"; } }
@@ -853,7 +866,9 @@ function drawPanel() {
   updateNavActive(); if (!data || tab === "play") return;
   let h = "";
   if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
-  if (tab === "admin") {
+  if (tab === "history") {
+    h = History.html();
+  } else if (tab === "admin") {
     const filtered = adminData.users.filter((u) => !adminFilter || (u.name + " " + u.id).toLowerCase().includes(adminFilter.toLowerCase()));
     const selectedId = $("adm-target")?.value || filtered[0]?.id || "";
     const selectedUser = adminData.users.find((u) => u.id === selectedId);
@@ -936,19 +951,22 @@ function drawPanel() {
   } else if (tab === "craft") {
     h = table(["Item", "Effect", "Cost", "Owned", ""], Object.entries(data.craft).map(([id, c]) => `<tr><td>${id === "radar" ? ICONS.radar : ICONS.shield} ${c.name}</td><td>${c.text}</td><td>${costText(c.cost)}</td><td>${c.once ? (me[id] ? "Yes" : "No") : me[id]}</td><td><button data-act="craft" data-id="${id}" class="btn-go" ${c.once && me[id] ? "disabled" : ""}>Craft</button></td></tr>`).join(""));
   } else if (tab === "shop") {
-    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => { const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id); return `<tr><td>${it.vars ? ICONS.palette : ICONS.tag} ${esc(it.name)}${it.season ? " (this season only)" : ""}${it.vars ? themePreview(it.vars) : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}" class="btn-royal">${owned ? "Equip" : "Buy"}</button></td></tr>`; }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset look</button></div>`;
+    h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => { const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id); return `<tr><td>${it.vars ? ICONS.palette : ICONS.tag} ${esc(it.name)}${it.season ? " (this season only)" : ""}${it.vars ? themePreview(it.vars) : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}" class="btn-royal">${owned ? "Equip" : "Buy"}</button></td></tr>`; }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset look</button></div><div class="sunk"><b>Reward odds and limits</b><p class="hint">Everything here is earned by playing. Nothing is bought with real money.</p>${table(["Random reward", "Chance"], data.economy.odds.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join(""))}<p class="hint">Paid wins per day: ${Object.entries(data.economy.modes).map(([k, v]) => `${k} ${v.dailyPaidWins}`).join(", ")}. Boards under ${data.economy.min3BV} 3BV pay no materials.</p></div>`;
   } else if (tab === "club") {
     const c = data.club;
-    h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (2,500 gold)</button></form>` + table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join(""));
+    h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (${data.economy.clubCost} gold)</button></form>` + table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join(""));
   } else if (tab === "ranks") {
+    const [prefix, pm = "expert", pk = "time", pp = "all"] = boardType.split(":"), pr = prefix === "pr";
+    const pick = (id, cur, list) => `<select id="${id}">${list.map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("")}</select>`;
     const types = {
+      "Records": { "pr:expert:time:all": "Records (filter by board, stat and period)" },
       "Best times": { "alltime:beginner": "Beginner", "alltime:intermediate": "Intermediate", "alltime:expert": "Expert", daily: "Today's Board" },
       "This season": { "season:beginner": "Season Beginner", "season:intermediate": "Season Intermediate", "season:expert": "Season Expert", dungeon: "Season Dungeon Depth" },
       "Skill": { speed: "Best 3BV/s", streak: "Win Streak", rating: "Duel Rating", duels: "Duel Wins" },
       "Competitive": { winrate: "Verified Win Rate (10+ games)", duelrate: "Duel Win Rate (10+ duels)" },
       "Totals": { wins: "Most Wins", level: "Level", trophies: "Trophies", achievements: "Achievements", deepest: "All-time Depth", cells: "Squares Opened", gold: "Richest", gems: "Gems", gear: "Gear", clubs: "Clubs" },
     };
-    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select></div><p class="muted"><small>no assists on these. click a time to watch it</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.map((r, i) => `<tr><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch this leaderboard run">${Number(r.value).toFixed(2)}s ${ICONS.play}</button>` : esc(r.value)}</td></tr>`).join(""));
+    h = `<div class="row"><b>Show:</b><select id="board-sel">${Object.entries(types).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, v]) => `<option value="${k}" ${k === boardType || pr && k.startsWith("pr:") ? "selected" : ""}>${v}</option>`).join("")}</optgroup>`).join("")}</select>${pr ? pick("pr-mode", pm, [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["expert", "Expert"]]) + pick("pr-metric", pk, [["time", "Best time"], ["avg5", "Average of last 5 wins"], ["bvs", "Best 3BV/s"], ["eff", "Best efficiency"], ["wins", "Most wins"]]) + pick("pr-period", pp, [["all", "All time"], ["month", "Last 30 days"], ["week", "Last 7 days"]]) : ""}<input id="rank-find" placeholder="Find player" size="12" aria-label="Find player"></div><p class="muted"><small>Only server-verified wins without assists count. Click a time to watch the run.</small></p>` + table(["#", "Player", /:|daily/.test(boardType) ? "Time · replay" : /dungeon|deepest/.test(boardType) ? "Floors" : "Score"], rows.length ? rows.map((r, i) => `<tr data-name="${esc(r.name.toLowerCase())}"><td>${i < 3 ? `<span class="amt" style="color:${["#b8860b", "#6b7280", "#a0522d"][i]}">${ICONS.trophy}${i + 1}</span>` : i + 1}</td><td>${r.id ? playerBadge(r, true) : esc(r.name)}</td><td>${r.gameId ? `<button class="link-btn" data-run="${Number(r.gameId)}" title="Watch run #${Number(r.gameId)}">${pr && pk === "bvs" ? r.value : pr && pk === "eff" ? r.value + "%" : Number(r.value).toFixed(2) + "s"} ${ICONS.play}</button>` : esc(pr && pk === "avg5" ? r.value + "s" : r.value)}</td></tr>`).join("") : '<tr><td colspan="3">Nobody is on this board yet. Win a game to claim it.</td></tr>');
   } else {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map((o) => `<option ${binds[key] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
     const STAT_ICONS = { "Games won": "trophy", "Win rate": "check", Streak: "streak", "Duel rating": "rank", Duels: "swords", "Best Beginner": "clock", "Best Intermediate": "clock", "Best Expert": "clock", "Best 3BV/s": "speed", "Deepest floor": "door", "Squares opened": "grid", Achievements: "rank", Trophies: "trophy" };
@@ -990,71 +1008,6 @@ function paintNumber([i, n]) {
 }
 function counter() { const flags = game.status === "won" ? game.m : game.flags.length; setLed("mines", Math.max(-99, game.m - flags)); }
 const RELIC_ICONS = { clover: "gems", midas: "gold", hourglass: "clock", heart: "heart", greed: "gold", scout: "radar", calm: "mine", medic: "heart", satchel: "radar", sage: "xp", miner: "iron", aegis: "shield", prism: "gems" };
-let replayTimer = null;
-function openReplay(r) {
- if(replayTimer)clearInterval(replayTimer);
- resetModalPosition("modal-replay");
- const source=r,allFloors=Array.isArray(r.floors)?r.floors:[];if(allFloors.length){const selected=allFloors.find(f=>Number(f.floor)===Number(r.selectedFloor))||allFloors[allFloors.length-1];r={...source,...selected,mode:source.mode+", floor "+selected.floor,result:selected.result||source.result,gameId:source.gameId,floors:allFloors,selectedFloor:selected.floor};}
- const modal=$("modal"),body=$("modal-body"),frames=r.frames||[]; $("modal-title").textContent="Replay"; $("play").hidden=true; $("subnav").hidden=true; if(modal.parentElement!==$("panel"))$("panel").appendChild(modal);
- $("panel").hidden=false;
- let frame=0,playing=false,speed=1;
- body.innerHTML=`<div class="sunk"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(r.mode)} · ${esc(r.result)} · Run #${r.gameId || "local"}</b></div><p><small>${new Date(r.created).toLocaleString()} · ${Number(r.time||0).toFixed(2)} seconds · ${frames.length} recorded actions · ${r.w}×${r.h} · ${r.m} mine${r.m===1?"":"s"}${r.assisted ? " · Assisted" : ""}</small></p>${r.truncated ? '<div class="banner" role="status">This replay reached the 5,000-action recording limit and may not include the final actions.</div>' : ""}<div id="replay-board" class="replay-board"></div><p id="replay-progress">Move 0/${frames.length}</p><input id="replay-range" type="range" min="0" max="${Math.max(0,frames.length-1)}" value="0" style="width:100%"><div class="row"><button id="replay-start" title="First move" aria-label="First move"></button><button id="replay-prev">Back</button><button id="replay-play" class="btn-go">Play</button><button id="replay-next">Forward</button><button id="replay-end" title="Last move" aria-label="Last move"></button><label>Speed <select id="replay-speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>${allFloors.length>1?`<label>Floor <select id="replay-floor">${allFloors.map(f=>`<option value="${f.floor}" ${Number(f.floor)===Number(r.selectedFloor)?"selected":""}>${f.floor} · ${esc(f.room||"Floor")} · ${esc(f.result)}</option>`).join("")}</select></label>`:""}<button id="replay-copy">Copy link</button><button id="replay-close" class="btn-info">Close</button></div></div>`;
- const board=body.querySelector("#replay-board");
- board.style.gridTemplateColumns=`repeat(${r.w},var(--cell))`;
- board.className="replay-board";
- const states=[];let opened=new Set();
- for(const f of frames){
-  const delta=Array.isArray(f)?(f[1]||[]):(f.opened||[]);
-  for(const i of delta)opened.add(i);
-  states.push({at:Array.isArray(f)?(f[0]||0):(f.at||0),opened:new Set(opened),flags:new Set(Array.isArray(f)?(f[2]||[]):(f.flags||[])),boom:new Set(Array.isArray(f)?(f[3]||[]):(f.boom||[])),pressed:Array.isArray(f)?(f[4]??-1):(f.pressed??-1),action:Array.isArray(f)?(f[5]||"reveal"):(f.action||"reveal")});
- }
- let cursorLast=null,cursorFrame=-1,cursorAnimation=null;
- const paint=()=>{
-  const st=states[frame];if(!st)return;
-  board.innerHTML=Array.from({length:r.w*r.h},(_,i)=>{
-   const o=st.opened.has(i),fl=st.flags.has(i),bo=st.boom.has(i),n=r.nums?.[i]||0;
-   const cls=["cell",o||bo?"open":"",fl?"flag":"",bo?"boom":"",o&&n?"n"+n:""].filter(Boolean).join(" ");
-   return `<div class="${cls}" data-i="${i}"></div>`;
-  }).join("");
-  body.querySelector("#replay-progress").textContent=`Move ${frame+1}/${frames.length} · ${(st.at/1000).toFixed(2)}s · ${st.action==="flag"?"Flag":st.action==="chord"?"Chord":"Reveal"}`;
-  const cursorEl=document.createElement("div");cursorEl.id="replay-cursor";cursorEl.className="replay-cursor";cursorEl.setAttribute("aria-label","Recorded cursor");
-  const cell=st.pressed>=0?board.querySelector(`.cell[data-i="${st.pressed}"]`):null;
-  if(cell){
-   const x=cell.offsetLeft+cell.offsetWidth/2,y=cell.offsetTop+cell.offsetHeight/2;cursorEl.hidden=false;cursorEl.dataset.action=st.action||"reveal";
-   const canGlide=playing&&cursorLast&&cursorFrame!==frame&&st.at>cursorLast.at;
-   if(canGlide){cursorEl.style.left=cursorLast.x+"px";cursorEl.style.top=cursorLast.y+"px";const duration=Math.max(35,Math.min(450,(st.at-cursorLast.at)/Math.max(.25,speed)));cursorAnimation=cursorEl.animate([{left:cursorLast.x+"px",top:cursorLast.y+"px"},{left:x+"px",top:y+"px"}],{duration,easing:"linear",fill:"forwards"});}
-   else{cursorEl.style.left=x+"px";cursorEl.style.top=y+"px";}
-   cursorLast={x,y,at:st.at};cursorFrame=frame;
-  }else{cursorEl.hidden=true;cursorLast=null;cursorFrame=frame;}
-  board.append(cursorEl);
-  body.querySelector("#replay-range").value=frame;
- };
- const stop=()=>{if(replayTimer)clearInterval(replayTimer);replayTimer=null;playing=false;const b=body.querySelector("#replay-play");if(b)b.innerHTML=ICONS.play+"Play";};
- body.querySelector("#replay-start").onclick=()=>{stop();seek(0);};
- body.querySelector("#replay-end").onclick=()=>{stop();seek(frames.length-1);};
- body.querySelector("#replay-speed").onchange=e=>{speed=Math.max(.25,Math.min(4,Number(e.target.value)||1));};
- const floorSelect=body.querySelector("#replay-floor");if(floorSelect)floorSelect.onchange=()=>openReplay({...source,selectedFloor:Number(floorSelect.value)});
- body.querySelector("#replay-copy").onclick=async()=>{if(!r.gameId)return toast("This replay has no public run ID.");const url=location.origin+"/game/"+r.gameId;try{await navigator.clipboard.writeText(url);toast("Replay link copied.");}catch{toast(url);}};
- body.tabIndex=-1;body.onkeydown=e=>{if(e.target.matches("input,select,button"))return;if(e.key==="ArrowLeft"){e.preventDefault();stop();seek(frame-1);}else if(e.key==="ArrowRight"){e.preventDefault();stop();seek(frame+1);}else if(e.code==="Space"){e.preventDefault();body.querySelector("#replay-play").click();}};body.focus();
- const seek=n=>{frame=Math.max(0,Math.min(Math.max(0,frames.length-1),n));paint();};
- body.querySelector("#replay-range").oninput=e=>{stop();seek(+e.target.value);};
- body.querySelector("#replay-prev").onclick=()=>{stop();seek(frame-1);};
- body.querySelector("#replay-next").onclick=()=>{stop();seek(frame+1);};
- body.querySelector("#replay-play").onclick=()=>{
-  if(playing){stop();return;}if(!frames.length)return;
-  if(frame>=frames.length-1)seek(0);
-  playing=true;body.querySelector("#replay-play").innerHTML=ICONS.pause+"Pause";
-  const base=states[frame]?.at||0,started=performance.now();
-  replayTimer=setInterval(()=>{
-   const target=base+(performance.now()-started)*speed;
-   const previousFrame=frame;while(frame<states.length-1&&states[frame+1].at<=target)frame++;
-   if(frame!==previousFrame)paint();if(frame>=states.length-1)stop();
-  },30);
- };
- body.querySelector("#replay-close").onclick=()=>{stop();modal.hidden=true;modal.querySelector(".modal").style.cssText="";modal.querySelector(".modal").classList.remove("modal-profile","modal-replay");if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath || "/play");else if(location.pathname.startsWith("/users/"))history.pushState({}, "", "/play"); document.body.appendChild(modal); updateNavActive();};
- modal.hidden=false; decorate(body);
- if(frames.length)seek(0);else body.querySelector("#replay-progress").textContent="No moves were saved for this game.";
-}
 const RUN_TUTORIAL_STEPS = [
   ["Reveal", "Click a covered square to reveal it. Your first square is safe."],
   ["Read numbers", "A number tells you how many mines touch that square, including diagonals."],
@@ -1193,7 +1146,7 @@ if(e.key==="Enter"||e.key===" "){e.preventDefault();const cell=$("board").childr
 else if(e.key.toLowerCase()==="f"){e.preventDefault();flag(keyboardCell);}else if(e.key.toLowerCase()==="c"){e.preventDefault();send("chord",{i:keyboardCell});}
 });
 document.addEventListener("keydown", (e) => {
-if (e.key === "Escape") { resetRunResults(); if(replayTimer){clearInterval(replayTimer);replayTimer=null;} if(!$("modal").hidden){$("modal").hidden=true;$("modal").querySelector(".modal").style.cssText="";document.body.appendChild($("modal"));if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");updateNavActive();} return; }
+if (e.key === "Escape") { resetRunResults(); stopReplay(); if(!$("modal").hidden){$("modal").hidden=true;$("modal").querySelector(".modal").style.cssText="";document.body.appendChild($("modal"));if(location.pathname.startsWith("/game/"))history.pushState({}, "", replayReturnPath||"/play");updateNavActive();} return; }
 if (e.target.matches("input,select") || e.target.closest("#board") || (e.code === "Space" && e.target.matches("button,a"))) return;
 if (e.key === "F2") { e.preventDefault(); $("smiley").click(); }
 if (e.key.toLowerCase()==="g" && tab==="play" && game){e.preventDefault();flagMode=!flagMode;$("flagmode").classList.toggle("on",flagMode);}
@@ -1324,12 +1277,14 @@ if (!autoFit() && store.get("ms_zoom")) setCell(store.get("ms_zoom"));
 
 document.addEventListener("input", (e) => {
   if (e.target.id === "adm-filter" || e.target.id === "adm-target") { if (e.target.id === "adm-filter") adminFilter = e.target.value; drawPanel(); }
+  if (e.target.id === "rank-find") { const q = e.target.value.toLowerCase(); $("panel").querySelectorAll("tr[data-name]").forEach((r) => (r.hidden = !r.dataset.name.includes(q))); }
   if (e.target.id === "online-filter") { onlineFilter = e.target.value; drawPanel(); }
 });
 document.addEventListener("change", (e) => {
   if (e.target.dataset.bind) { binds[e.target.dataset.bind] = e.target.value; store.set("ms_binds", JSON.stringify(binds)); }
   if (e.target.id === "mode") pickMode(e.target.value);
   if (e.target.id === "board-sel") send("board", { type: e.target.value });
+  if (/^pr-/.test(e.target.id)) send("board", { type: ["pr", $("pr-mode").value, $("pr-metric").value, $("pr-period").value].join(":") });
   if (e.target.id === "country-sel") send("setProfile", { country: e.target.value });
 });
 document.addEventListener("submit", (e) => {
@@ -1361,6 +1316,8 @@ document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x
 updateNavActive();
 decorate();
 drawChat();
+Recorder.init();
+History.init();
 connect();
 </script>
 

@@ -13,7 +13,7 @@ const unique = (p) => p + Math.random().toString(36).slice(2, 8);
 async function everythingSeen(clients) { return JSON.stringify(clients.flatMap((c) => c.inbox)); }
 
 /* ---------------- accounts and sessions ---------------- */
-test("registration: validation, duplicates (any case), and the two-accounts-per-network rule", async () => {
+test("registration: validation, duplicates (any case), and the per-network account limit", async () => {
   const ip = freshIp(), name = unique("Reg");
   const a = await register(srv.port, name, "secret123", ip);
   assert.ok(a.token && a.token.includes("."), "a session token is issued");
@@ -24,9 +24,10 @@ test("registration: validation, duplicates (any case), and the two-accounts-per-
   c.send({ t: "register", name: unique("Short"), pass: "123" }); assert.match((await c.next("toast")).text, /6 characters/);
   c.send({ t: "register", name: "bad<name>", pass: "secret123" }); assert.match((await c.next("toast")).text, /Name:/);
   await register(srv.port, unique("Net"), "secret123", ip);
+  await register(srv.port, unique("Net2"), "secret123", ip);
   const third = await connect(srv.port, ip);
   third.send({ t: "register", name: unique("Third"), pass: "secret123" });
-  assert.match((await third.next("toast")).text, /limit of 2 accounts/);
+  assert.match((await third.next("toast")).text, /limit of 3 new accounts/);
   [a.c, c, third].forEach((x) => x.close());
 });
 

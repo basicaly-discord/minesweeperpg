@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0
+- Replays: recorded cursor track, smooth playback, scrubbing, speeds 0.25x to 8x, step, restart, copy link.
+- Run History page: every run including abandoned ones, per-mode records and consistency, filters, run ID search, two-run comparison.
+- Record leaderboards: board, stat and period filters, player search. Impossibly fast wins are not ranked.
+- Economy: higher shop prices, lower quest and game rewards, daily cap on paid wins, reward odds shown in the shop. Existing balances and items are unchanged.
+- Registration: 3 new accounts per network per 30 days (REG_MAX_ACCOUNTS, REG_WINDOW_DAYS). Adds the Redis hash `ms:regs`.
+- Full replays are stored once in `ms:games`; accounts keep only a summary. Old replays still open.
+
 ## 2.2.1
 - Restored the backend fixes lost in the 2.2.0 rollback: server crash on `GET //`, network fingerprint sent to clients, daily board readable before playing, shared-network login lockout, dungeon goal crash, admin and WebSocket hardening, save retries.
 - A failure while recording a finished game no longer leaves the board frozen.

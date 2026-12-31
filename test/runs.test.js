@@ -1,0 +1,127 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { loadServer, addPlayer } = require("./helpers");
+const Runs = require("../lib/runs");
+const ECON = require("../lib/economy");
+
+const S = loadServer();
+let nextId = 1000;
+function start(u, mode) {
+  const M = S.MODES[mode], g = S.makeGame("solo", mode, M.w, M.h, M.m);
+  g.gameId = ++nextId; S.games.set(u.id, g);
+  S.handlers.reveal(u, { i: 0 });
+  return g;
+}
+function finish(u, g) {
+  for (let i = 0; i < g.w * g.h && g.status === "playing"; i++)
+    if (!g.board.mine[i] && !g.open.has(i)) { g.started -= 100; S.handlers.reveal(u, { i }); }
+}
+
+test("final safe click wins on every difficulty, repeatedly", () => {
+  for (const mode of ["beginner", "intermediate", "expert"])
+    for (let n = 0; n < 40; n++) {
+      const { u, out } = addPlayer(S, `win${mode}${n}`), g = start(u, mode);
+      finish(u, g);
+      assert.equal(g.status, "won");
+      assert.equal(out.filter((m) => m.t === "game").pop().status, "won");
+    }
+});
+
+test("flags block a reveal, count clicks, and can be removed", () => {
+  const { u } = addPlayer(S, "flagger"), g = start(u, "expert");
+  const i = g.board.mine.indexOf(1);
+  S.handlers.flag(u, { i }); assert.ok(g.flags.has(i));
+  S.handlers.reveal(u, { i }); assert.equal(g.status, "playing");
+  S.handlers.flag(u, { i }); assert.ok(!g.flags.has(i));
+  assert.equal(g.rightClicks, 2);
+});
+
+test("hitting a mine loses and is recorded in history", () => {
+  const { u } = addPlayer(S, "loser"), g = start(u, "expert");
+  S.handlers.reveal(u, { i: g.board.mine.indexOf(1) });
+  assert.equal(g.status, "lost");
+  assert.equal(u.history[0].result, "Lost");
+  assert.equal(u.history[0].gameId, g.gameId);
+});
+
+test("cursor samples are stored on the server clock, in order and clamped", () => {
+  const { u } = addPlayer(S, "mover"), g = start(u, "expert");
+  g.started -= 5000;
+  S.handlers.cursor(u, { gameId: g.gameId, now: 5000, points: [[4000, 1.5, 2.5], [3000, 999, -999], ["bad", 1, 1]] });
+  S.handlers.cursor(u, { gameId: g.gameId + 1, now: 5000, points: [[4999, 1, 1]] });
+  assert.equal(g.cursor.length, 2);
+  assert.ok(g.cursor[1][0] >= g.cursor[0][0]);
+  assert.deepEqual(g.cursor[1].slice(1), [31, -1]);
+});
+
+test("a finished run stores a full replay once and keeps the account copy small", async () => {
+  const { u, out } = addPlayer(S, "keeper"), g = start(u, "beginner");
+  g.started -= 2000;
+  S.handlers.cursor(u, { gameId: g.gameId, now: 2000, points: [[100, 1, 1], [200, 2, 2]] });
+  finish(u, g);
+  assert.equal(u.replays.length, 1);
+  assert.equal(u.replays[0].frames, undefined);
+  await S.handlers.game_get(u, { id: String(g.gameId) });
+  const replay = out.filter((m) => m.t === "replay").pop().replay;
+  assert.ok(replay.frames.length > 0);
+  assert.equal(replay.cursor.length, 2);
+});
+
+test("leaving a board half way records it as abandoned", () => {
+  const { u } = addPlayer(S, "quitter"), g = start(u, "expert");
+  S.handlers.solo(u, { mode: "beginner" });
+  assert.equal(g.status, "abandoned");
+  assert.equal(u.history[0].result, "Abandoned");
+});
+
+test("impossibly fast wins are not ranked and pay nothing", () => {
+  const { u } = addPlayer(S, "bot"), g = start(u, "expert");
+  const gold = u.gold;
+  for (let i = 0; i < g.w * g.h; i++) if (!g.board.mine[i]) S.handlers.reveal(u, { i });
+  assert.equal(g.status, "won");
+  assert.equal(u.best.expert, undefined);
+  assert.equal(u.history[0].verified, false);
+  assert.equal(u.gold, gold);
+});
+
+test("harder boards pay more, and paid wins are capped per day", () => {
+  assert.ok(ECON.modes.expert.gold > ECON.modes.intermediate.gold && ECON.modes.intermediate.gold > ECON.modes.beginner.gold);
+  const { u } = addPlayer(S, "farmer");
+  u.counters.daily = { id: S.dayId(), paid_expert: ECON.modes.expert.dailyPaidWins };
+  const g = start(u, "expert"), gold = u.gold;
+  finish(u, g);
+  assert.equal(u.gold, gold);
+});
+
+test("quest rewards can only be claimed once, and purchases need the money", () => {
+  const { u } = addPlayer(S, "claimer");
+  u.counters.daily = { id: S.dayId(), wins: 3 };
+  const gold = u.gold;
+  S.handlers.claim(u, { id: "d_win" }); S.handlers.claim(u, { id: "d_win" });
+  assert.equal(u.gold, gold + ECON.quests.d_win.gold);
+  const [id, item] = Object.entries(S.SHOP).find(([, v]) => v.cost.gold && !v.season);
+  u.gold = item.cost.gold - 1; S.handlers.buy(u, { id }); assert.ok(!u.owned.includes(id));
+  u.gold = item.cost.gold; S.handlers.buy(u, { id }); S.handlers.buy(u, { id });
+  assert.ok(u.owned.includes(id)); assert.equal(u.gold, 0);
+});
+
+test("record leaderboards use verified wins only and link to the run", () => {
+  const rows = [
+    { gameId: 1, mode: "expert", verified: true, time: 90, bvs: 2, eff: 60, created: Date.now() },
+    { gameId: 2, mode: "expert", verified: false, time: 1, bvs: 99, eff: 100, created: Date.now() },
+    { gameId: 3, mode: "expert", verified: true, time: 70, bvs: 1.5, eff: 80, created: Date.now() - 40 * 86400000 },
+  ];
+  assert.deepEqual(Runs.score(rows, "expert", "time", "all"), { value: 70, gameId: 3 });
+  assert.deepEqual(Runs.score(rows, "expert", "time", "week"), { value: 90, gameId: 1 });
+  assert.equal(Runs.score(rows, "expert", "avg5", "all"), null);
+  const { u } = addPlayer(S, "ranked"); u.history = rows;
+  assert.equal(S.leaderboard("pr:expert:time:all").find((r) => r.id === u.id).gameId, 3);
+});
+
+test("old accounts missing newer fields can still finish a game", () => {
+  const { u } = addPlayer(S, "veteran");
+  for (const k of ["history", "records", "replays"]) delete u[k];
+  const g = start(u, "beginner"); finish(u, g);
+  assert.equal(g.status, "won");
+});
