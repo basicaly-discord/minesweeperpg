@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.0
+- Themes have their own corner radius, square bevel and desk pattern. Classic is unchanged.
+- Preview any theme on the whole page before equipping or buying it.
+
 ## 2.3.0
 - Replays: recorded cursor track, smooth playback, scrubbing, speeds 0.25x to 8x, step, restart, copy link.
 - Run History page: every run including abandoned ones, per-mode records and consistency, filters, run ID search, two-run comparison.

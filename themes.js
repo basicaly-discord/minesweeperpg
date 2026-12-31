@@ -66,6 +66,25 @@ function readable(color, bg, min) {
   return toward;
 }
 
+// Shape and backdrop on top of the colours: [corner radius, covered-square bevel, desk pattern].
+// Classic keeps the original look.
+const flat = "none";
+const grid = (c, n) => `linear-gradient(${c} 1px,transparent 1px) 0 0/${n}px ${n}px,linear-gradient(90deg,${c} 1px,transparent 1px) 0 0/${n}px ${n}px`;
+const stripes = (c, deg, n) => `repeating-linear-gradient(${deg}deg,${c} 0 ${n}px,transparent ${n}px ${n * 2}px)`;
+const dots = (c, n, r) => `radial-gradient(${c} ${r}px,transparent ${r + 0.5}px) 0 0/${n}px ${n}px`;
+const SKINS = {
+  silver: ["5px", "2px", flat], graph: ["0px", "1px", grid("rgba(40,70,100,.22)", 16)],
+  clay: ["4px", "3px", stripes("rgba(0,0,0,.08)", 0, 14)], sage: ["3px", "3px", stripes("rgba(0,0,0,.09)", 90, 22)],
+  plum: ["9px", "2px", dots("rgba(255,255,255,.1)", 18, 2)], contrast: ["0px", "3px", flat],
+  handheld: ["3px", "1px", grid("rgba(0,0,0,.18)", 4)], ink: ["0px", "1px", stripes("rgba(0,0,0,.1)", 45, 2)],
+  hotdog: ["0px", "4px", flat], blueprint: ["0px", "1px", grid("rgba(255,255,255,.13)", 24)],
+  amber: ["0px", "1px", stripes("rgba(255,194,71,.06)", 0, 2)], matrix: ["0px", "1px", stripes("rgba(90,255,90,.07)", 90, 1)],
+  forest: ["4px", "3px", stripes("rgba(0,0,0,.14)", 90, 30)], ocean: ["7px", "2px", stripes("rgba(255,255,255,.05)", 170, 9)],
+  dark: ["6px", "2px", flat], frost: ["8px", "2px", dots("rgba(255,255,255,.35)", 26, 2)],
+  blossom: ["10px", "2px", dots("rgba(255,214,228,.28)", 30, 4)], beach: ["6px", "3px", stripes("rgba(255,255,255,.14)", 90, 24)],
+  harvest: ["4px", "3px", stripes("rgba(0,0,0,.12)", 135, 12)],
+};
+
 // The CSS custom properties the page needs for one theme.
 function themeVars(id) {
   const th = THEMES[Object.hasOwn(THEMES, id) ? id : "classic"];
@@ -85,6 +104,8 @@ function themeVars(id) {
     glow: th.night ? "drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)" : "none",
   };
   nums.forEach((c, i) => { vars["n" + (i + 1)] = c; });
+  const [radius, bevel, pattern] = SKINS[id] || ["0px", "max(2px,calc(var(--cell)/11))", flat];
+  Object.assign(vars, { radius, bevel, pattern });
   return vars;
 }
 

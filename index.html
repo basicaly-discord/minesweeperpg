@@ -19,7 +19,7 @@
 }
 *{box-sizing:border-box}
 html{scrollbar-gutter:stable}
-body{margin:0;padding:10px;min-height:100vh;background:var(--desk);color:var(--ink);font:13px/1.35 Tahoma,"MS Sans Serif",Geneva,Verdana,sans-serif;overflow-x:hidden}
+body{margin:0;padding:10px;min-height:100vh;background:var(--pattern,none),var(--desk);background-attachment:fixed;color:var(--ink);font:13px/1.35 Tahoma,"MS Sans Serif",Geneva,Verdana,sans-serif;overflow-x:hidden}
 [hidden]{display:none!important}
 h2,h3,h4{margin:8px 0 6px}
 h2{font-size:19px}h3{font-size:15px}h4{font-size:13px}
@@ -31,6 +31,7 @@ a{color:inherit;overflow-wrap:anywhere}
 .win,.packet,button,.modal,.welcome-card,#game{border:2px solid;border-color:var(--hi) var(--edge) var(--edge) var(--hi)}
 .sunk,input,select,table,.card,.wp-stat,.led{border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
 
+button,input,select,.win,.modal,.welcome-card,#game,.card{border-radius:var(--radius,0px)}
 .win{max-width:1360px;margin:0 auto;background:var(--win)}
 .title{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 6px;min-height:30px;background:linear-gradient(90deg,var(--bar),var(--bar2));color:var(--bar-ink);font-weight:700;user-select:none}
 .body{padding:10px}
@@ -108,7 +109,7 @@ label{cursor:pointer}
 /* board squares. Numbers, flag and mine all come from the one tile sheet */
 #board,.replay-board{display:grid;width:max-content;max-width:100%;margin:auto;overflow:auto;overscroll-behavior:contain;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:var(--open);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #board{cursor:pointer}
-.cell{position:relative;width:var(--cell);height:var(--cell);overflow:hidden;font-size:0;background:var(--cover);border:max(2px,calc(var(--cell)/11)) solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
+.cell{position:relative;width:var(--cell);height:var(--cell);overflow:hidden;font-size:0;background:var(--cover);border-radius:calc(var(--radius,0px)/2);border:var(--bevel,max(2px,calc(var(--cell)/11))) solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
 .cell.open,.cell.down{background:var(--open);border-width:1px 0 0 1px;border-color:var(--line)}
 .cell.boom{background:#ff2a2a}
 .cell.wait{filter:brightness(.9)}
@@ -366,7 +367,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.3.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v2.4.0 - update log</button></footer>
   </div>
 </div>
 
@@ -389,6 +390,9 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>2.4.0</b><br>
+    - every theme has its own shapes and background<br>
+    - "Try" a theme on the whole page before using or buying it<br><br>
     <b>2.3.0</b><br>
     - replays show the cursor, with play, scrub and speed controls<br>
     - new Run History page with records and comparison<br>
@@ -595,7 +599,15 @@ setLed("mines", 0); setLed("time", 0);
 function setFace(name) { $("smiley").className = "face-" + name; }
 const restFace = () => setFace(game?.status === "won" ? "won" : game?.status === "lost" ? "lost" : "normal");
 
-function applyTheme(theme) {
+let equippedTheme = null, trying = "";
+function tryTheme(id) {
+  trying = id;
+  const t = id ? data.themes.find((x) => x.id === id) : null;
+  applyTheme(t ? { vars: t.vars, night: t.night } : equippedTheme, true);
+  drawPanel();
+}
+function applyTheme(theme, preview) {
+  if (!preview) { equippedTheme = theme; trying = ""; }
   for (const [key, value] of Object.entries(theme.vars)) document.documentElement.style.setProperty("--" + key, value);
   document.documentElement.style.colorScheme = theme.night ? "dark" : "light";
   document.body.classList.toggle("night", theme.night);
@@ -700,6 +712,7 @@ function openTab(t) {
   const nextPath=routeForTab(t); if(location.pathname!==nextPath) history.pushState({}, "", nextPath);
   tab = t; const g = groupOf(t); if (g && t !== "profile") lastTab[g] = t;
   if (t !== "profile") { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; }
+  if (trying && t !== "styles") tryTheme("");
   if (t === "history") send("history"); if (t === "club") send("clubs"); if (t === "online") send("online"); if (t === "ranks") send("board", { type: boardType }); if (t === "admin") send("admin_state");
   if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
   if (t === "friends") { const fid = dmTarget || data?.friends?.[0]?.id; if (fid) send("dmHistory", { withId: fid }); }
@@ -911,7 +924,8 @@ function drawPanel() {
         : t.owned ? `<button data-equip="theme" data-id="${t.id}" class="btn-go">Use</button>`
         : t.cost ? (t.inSeason ? `<button data-act="buy" data-id="${t.id}">Buy for ${price}</button>` : `<small>Sold in ${esc(t.season)} only</small>`)
         : `<small>Earn "${esc(t.unlock)}": ${esc(t.how)}</small>`;
-      return `<div class="card ${me.theme === t.id ? "done" : ""}"><b>${esc(t.name)}</b>${themePreview(t.vars)}${action}</div>`;
+      const tryBtn = me.theme === t.id ? "" : `<button data-try="${trying === t.id ? "" : t.id}" title="Preview on the whole page without buying or saving">${trying === t.id ? "Stop preview" : "Try"}</button>`;
+      return `<div class="card ${me.theme === t.id ? "done" : ""}"><b>${esc(t.name)}</b>${themePreview(t.vars)}${action} ${tryBtn}</div>`;
     };
     const group = (title, list) => `<h4>${title}</h4><div class="cards">${list.map(card).join("")}</div>`;
     const fonts = Object.entries(data.cosmetics.textFont), unlocked = new Set(data.unlocked.textFont);
@@ -1239,6 +1253,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "drop-send") send("admin_gift_drop", { label: $("drop-label").value, gold: $("drop-gold").value, iron: $("drop-iron").value, gems: $("drop-gems").value, tokens: $("drop-tokens").value });
   else if (d.adm) { const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first."); if (["ban","tempban","toggle_admin","adjust_elo","force_logout"].includes(d.adm) && !confirm(`Confirm ${d.adm.replaceAll("_"," ")} for this player?`)) return; send("admin_mod", { targetId, action: d.adm, eloDelta: $("adm-elo-delta")?.value, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value }); }
   else if (b.id === "give-apply") send("admin_give", { targetId: $("adm-target").value, gold: $("give-gold").value, iron: $("give-iron").value, gems: $("give-gems").value, tokens: $("give-tokens").value, xp: $("give-xp").value, title: $("give-title").value === "-" ? "" : $("give-title").value || undefined, textFont: $("give-font").value });
+  else if (d.try !== undefined) tryTheme(d.try);
   else if (d.equip) send("equip", { kind: d.equip, id: d.id });
   else if (d.replay) send("replay_get", { id: d.replay });
   else if (d.solo) newSolo(d.solo); else if (d.send) send(d.send); else if (d.challenge) send("challenge", { id: d.challenge, mode: $("dmode").value });
