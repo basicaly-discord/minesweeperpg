@@ -15,6 +15,7 @@ Open the hosted site in a modern browser and create an account or log in. The fi
 | Expert | 30 × 16, 99 mines |
 | No Guess | Beginner, Intermediate or Expert, always solvable by logic |
 | Weekly event | Shared boards, one try each, new format every week |
+| Tools and market | Tradable tools with serials, wear, stones and effects; prices in in-game gold only |
 | Puzzles | Player-made positions that need patterns but never a guess |
 | Daily board | One daily challenge |
 | Dungeon run | Multi-floor run with rooms, relics, and rewards |

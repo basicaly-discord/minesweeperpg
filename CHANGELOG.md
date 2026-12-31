@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.0
+- Tools: six kinds, five rarities, four finishes, serial numbers per model, wear that grows with use, win counter, engraving and owner history.
+- Equipped tools add gold, XP, iron, gems or find luck to paid wins. They never touch the board.
+- Gemstones found on boards or cut with gems, set into tool sockets.
+- Forge (odds shown), fine forge, five-to-one fusing, iron repair, scrapping.
+- Market with a 5% fee, estimated prices that follow real sales, recent sales and filters. Direct trade offers between players.
+- Limits against passing gold to second accounts: level 5 to trade, 12 hour hold on new tools, prices and trades kept near estimated value.
+
 ## 3.1.1
 - Chat: game links pasted back to back with no space are now all shortened, and an exact repeat shows once.
 

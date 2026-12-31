@@ -173,6 +173,24 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 .event-foot{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:10px}
 .event-board{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
 tr.me-row td{font-weight:bold}
+.tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}
+.card.tl-card{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;margin:0;border-left:5px solid var(--rar);min-width:0}
+.r0{--rar:#8b8f94}.r1{--rar:#3f9a48}.r2{--rar:#2f6cb3}.r3{--rar:#8a49b8}.r4{--rar:#d98200}
+.rar{display:inline-block;padding:0 5px;background:var(--rar);color:#fff;font-size:11px;font-weight:700}
+.tl-pic{padding:4px;min-width:0;width:72px;height:72px;align-self:start}
+.tl-body{min-width:0;overflow-wrap:anywhere}
+.tl-buttons{grid-column:1/-1;display:flex;gap:5px;align-self:end}.tl-buttons button{flex:1}
+.wearbar{position:relative;height:7px;margin:5px 0;border:1px solid var(--lo);background:linear-gradient(90deg,#3f9a48 0 7%,#8bbf3f 7% 20%,#e0b52a 20% 45%,#d9772b 45% 70%,#b5352b 70%)}
+.wearbar i{position:absolute;top:-3px;width:3px;height:11px;margin-left:-1px;background:#000;outline:1px solid #fff}
+.tl-sockets{display:inline-flex;gap:3px;vertical-align:middle}.tl-hole{width:11px;height:11px;border:1px dashed currentColor;border-radius:50%}
+.tl-stone{display:inline-block;margin-right:10px;white-space:nowrap}.tl-stone svg,.tl-dialog td svg,.zini-dialog button svg{vertical-align:-2px}
+.tl-inspect{display:grid;grid-template-columns:190px 1fr;gap:12px;margin:8px 0}.tl-big{display:grid;place-content:center;justify-items:center;min-height:190px;border:2px solid var(--rar);background:#d8dade;color:#111}
+.tl-dialog{width:660px}.tl-inspect{align-items:start}.tl-inspect table{width:100%}.tl-inspect td{white-space:normal;width:auto}.tl-inspect td:first-child{width:112px;min-width:112px}.tl-inspect td:last-child{width:auto!important}.tl-buttons{align-self:end;margin:0;width:100%}.tl-buttons button{justify-content:center;text-align:center}.tl-dialog .row{flex-wrap:wrap}
+.tl-picks{display:flex;flex-wrap:wrap;gap:5px;max-height:300px;overflow:auto;margin:6px 0}
+.tl-mini{display:flex;align-items:center;gap:6px;text-align:left;font-size:11px;border-left:4px solid var(--rar)}
+.tl-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+.tl-found{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px;border:2px solid var(--rar,var(--lo))}.tl-found button{margin-left:auto}
+@media(max-width:640px){.tl-inspect,.tl-two{grid-template-columns:1fr}.tl-grid{grid-template-columns:1fr}}
 .zini-dialog{max-width:min(96vw,1000px);max-height:92vh;overflow:auto;background:var(--win);color:var(--ink);border:2px solid var(--lo);padding:10px}
 .cell.znow{outline:3px solid #e0a000;outline-offset:-3px}
 .rr-guesses{margin:4px 0 0;padding-left:18px;max-height:220px;overflow:auto}
@@ -353,6 +371,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
             <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
             <button data-group="compete" data-icon="medal"><span>Compete</span></button>
             <button data-group="puzzles" data-icon="puzzle"><span>Puzzles</span></button>
+            <button data-group="tools" data-icon="pick"><span>Tools & Market</span></button>
             <button data-group="progress" data-icon="trophy"><span>Progress</span></button>
             <button data-group="social" data-icon="people"><span id="social-btn">Social</span></button>
             <button data-group="style" id="style-btn" data-icon="cart"><span>Customize</span></button>
@@ -417,7 +436,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.1.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.2.0 - update log</button></footer>
   </div>
 </div>
 
@@ -441,6 +460,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 <script src="/client/zinicalc.js"></script>
 <script src="/client/puzzles.js"></script>
 <script src="/client/compete.js"></script>
+<script src="/client/tools.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -448,6 +468,11 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.2.0</b> - tools and the market<br>
+    - find, forge and fuse 6 kinds of tools. every one has its own serial number, condition and history<br>
+    - they boost gold, XP, iron, gems and luck. boards and records are not affected<br>
+    - gemstones: find them or cut them, then socket them<br>
+    - player market with estimated prices, and direct trades<br><br>
     <b>3.1.1</b><br>
     - fixed game links showing twice in chat when pasted twice in a row<br><br>
     <b>3.1.0</b><br>
@@ -658,7 +683,7 @@ const decorateText = (html) => html.replace(/([+-]?\d[\d,]*)(g\b| (?:gold|iron|g
 });
 // which icon goes on which button
 const BUTTON_ICONS = [
-  ["[data-tab=play]", "play"], ["[data-tab=zini]", "calc"], ["[data-tab=puzzles]", "puzzle"], ["[data-tab=pzedit]", "grid"], ["[data-tab=compete]", "medal"], ["[data-pz-play]", "play"], ["[data-tab=history]", "clock"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
+  ["[data-tab=play]", "play"], ["[data-tab=zini]", "calc"], ["[data-tab=puzzles]", "puzzle"], ["[data-tab=pzedit]", "grid"], ["[data-tab=compete]", "medal"], ["[data-tab=tools]", "pick"], ["[data-tab=market]", "cart"], ["[data-tab=trades]", "swords"], ["[data-tab=forge]", "hammer"], ["[data-pz-play]", "play"], ["[data-tab=history]", "clock"], ["[data-tab=quests]", "scroll"], ["[data-tab=awards]", "rank"], ["[data-tab=trophies]", "trophy"], ["[data-tab=gear]", "pick"], ["[data-tab=craft]", "hammer"],
   ["[data-tab=online]", "globe"], ["[data-tab=friends]", "people"], ["[data-tab=ranks]", "list"], ["[data-tab=club]", "shield"], ["[data-tab=styles]", "palette"], ["[data-tab=shop]", "cart"], ["[data-tab=settings]", "user"], ["[data-tab=admin]", "lock"],
   ["[data-cat=solo]", "mine"], ["[data-cat=dungeon]", "door"], ["[data-cat=duel]", "swords"], ["[data-cat=custom]", "grid"],
   ["[data-solo=beginner]", "bars1"], ["[data-solo=intermediate]", "bars2"], ["[data-solo=expert]", "bars3"], ["[data-solo=custom]", "play"], ["[data-daily]", "calendar"],
@@ -756,6 +781,7 @@ const GROUPS = {
   play: [["play", "Play"], ["zini", "ZiNi calculator"]],
   compete: [["compete", "Weekly event"], ["ranks", "Leaderboards"]],
   puzzles: [["puzzles", "Puzzles"], ["pzedit", "Make a puzzle"]],
+  tools: [["tools", "Tools"], ["market", "Market"], ["trades", "Trades"], ["forge", "Forge"]],
   progress: [["quests", "Quests"], ["awards", "Achievements"], ["trophies", "Trophies", 1], ["gear", "Gear", 1], ["craft", "Crafting", 1]],
   social: [["online", "Online"], ["friends", "Friends"], ["club", "Clubs", 1]],
   style: [["styles", "Themes & Styles"], ["shop", "Shop & Titles"]],
@@ -824,7 +850,7 @@ addEventListener("popstate", () => {
     const t = tabForPath(location.pathname); if (t) openTab(t);
   }
 });
-const TAB_PATHS = { play:"/play", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
+const TAB_PATHS = { play:"/play", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
 const PATH_TABS = { ...Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k])), "/profile": "settings" };
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
@@ -848,6 +874,7 @@ function openTab(t) {
   if (t !== "profile") { profileRequestId = null; profileRequestActive = false; profileRequestPushUrl = false; }
   if (trying && t !== "styles") tryTheme("");
   requestFor(t);
+  if (Tools.tabs.includes(t)) Tools.load(t);
   if (t === "puzzles") PuzzleTab.load();
   if (t === "compete") Compete.load();
   if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
@@ -935,7 +962,7 @@ function showWinPopup(p) {
   const stats=[["Time",`${Number(p.time||0).toFixed(2)}s`,"time"],["Efficiency",pct(p.eff),"eff"],["3BV/s",p.bvs??"—","bvs"],["3BV",p.bv??"—"],["ZiNi",p.zini??"—"],["Clicks",p.clicks??"—"],["Clicks/sec",p.cps??"—","cps"],["Left / right / chord",`${p.leftClicks??"—"} / ${p.rightClicks??"—"} / ${p.chords??"—"}`],["Win streak",`${p.streak??"—"} · Best ${p.bestStreak??"—"}`]];
   const pbs=[...new Set([...(p.pbs||[]),...(p.pb?["time"]:[])])];
   setTimeout(() => { if (!p.gameId) return; const box = document.createElement("div"); box.className = "rr-analysis"; box.dataset.analysis = p.gameId; box.textContent = "Checking your guesses…"; panel.appendChild(box); Analysis.ask(p.gameId); }, 0);
-  panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":p.puzzleId?"Puzzle":p.event?"Weekly event":p.custom?"Unranked":"Ranked"}</div><div class="rr-label">Run statistics</div>${statGrid(stats.filter(([k])=>!p.puzzleId||["Time","Clicks","Clicks/sec","Left / right / chord"].includes(k)),pbs)}${advancedStats(p.details,{pbs})}<div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
+  panel.innerHTML=`<div class="rr-heading">${esc(p.mode)} ${esc(p.result||"Cleared")}</div><div class="rr-sub">${esc(date)}<br>Run #${esc(p.gameId??"—")} · ${esc(size)} · ${p.assisted?"Assisted / unranked":p.puzzleId?"Puzzle":p.event?"Weekly event":p.custom?"Unranked":"Ranked"}</div><div class="rr-label">Run statistics</div>${statGrid(stats.filter(([k])=>!p.puzzleId||["Time","Clicks","Clicks/sec","Left / right / chord"].includes(k)),pbs)}${advancedStats(p.details,{pbs})}<div class="rr-section"><div class="rr-label">Rewards earned</div><div class="rr-rewards">${rewards||"<span class=rr-sub>No rewards awarded for this run.</span>"}</div>${Tools.results(p)}${p.note?`<div class="rr-sub">${esc(p.note)}</div>`:""}${p.trophies?.length?`<div class="rr-sub">Trophies: ${esc(p.trophies.join(", "))}</div>`:""}${p.assisted?`<div class="rr-sub">Radar was used; this run is unranked and rewards were reduced.</div>`:""}</div><div class="rr-actions"><button id="rr-replay" class="btn-go" ${p.replayId?"":"disabled"}>Watch full replay</button><button id="rr-hide">Hide results</button></div>`;
   if (p.puzzleId) { const b = document.createElement("button"); b.className = "btn-go"; b.dataset.pzNext = p.puzzleId; b.textContent = "Next puzzle"; panel.querySelector("#rr-replay").before(b, " "); PuzzleTab.load(); }
   if (p.event) { const b = document.createElement("button"); b.className = "btn-go"; b.dataset.tab = "compete"; b.textContent = "Back to the event"; panel.querySelector("#rr-replay").before(b, " "); }
   panel.hidden=false; decorate(panel);
@@ -1032,6 +1059,7 @@ function handle(m) {
   else if (m.t === "puzzles") PuzzleTab.receive(m.list);
   else if (m.t === "puzzle_report") { PuzzleMaker.report = m; if (tab === "pzedit") drawPanel(); }
   else if (m.t === "compete") Compete.receive(m);
+  else if (["tools", "market", "trade_view", "tool_new"].includes(m.t)) Tools.receive(m);
   else if (m.t === "history") { loaded("history"); History.data = m; if (tab === "history") drawPanel(); }
   else if (m.t === "clubs") { loaded("club"); clubList = m.list; drawPanel(); }
   else if (m.t === "board") { loaded("ranks"); boardType = m.type; rows = m.rows; drawPanel(); }
@@ -1076,6 +1104,7 @@ function drawPanel() {
   if (tab === "puzzles") h = PuzzleTab.html();
   else if (tab === "pzedit") h = PuzzleMaker.html();
   else if (tab === "compete") h = Compete.html();
+  else if (Tools.tabs.includes(tab)) h = Tools.html(tab);
   else if (tab === "history") {
     h = History.html();
   } else if (tab === "admin") {
@@ -1164,6 +1193,7 @@ function drawPanel() {
     <div class="sunk" style="margin-top:8px"><b class="block-head">Best times</b><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}</div>
     ${History.profileBlock(p)}
     <div class="sunk profile-trophy-case" style="margin-top:8px"><b class="amt block-head">${ICONS.trophy} Trophy case</b>${p.trophyList?.length ? `<div class="cards profile-trophies">${p.trophyList.map(t=>`<div class="card tier-${esc(t.tier)} done"><b>${ICONS.trophy} ${esc(t.name)}</b><br><small>${esc(t.desc)}</small><br><span class="badge-pill">${esc(t.tier.toUpperCase())}</span></div>`).join("")}</div>` : "<small>no trophies yet</small>"}</div>
+    ${p.tools?.length ? `<div class="sunk" style="margin-top:8px"><b class="block-head">Equipped tools</b><div class="tl-grid">${p.tools.map((t) => Tools.card(t, `<button type="button" data-tl-look="${t.id}">Inspect</button>`)).join("")}</div></div>` : ""}
     <div class="sunk" style="margin-top:8px"><b class="block-head">Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
   } else if (tab === "quests") {
     h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr class="${q.claimed ? "quest-claimed" : q.have >= q.goal ? "quest-ready" : "quest-progress"}"><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${Math.min(100, q.have / q.goal * 100)}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));

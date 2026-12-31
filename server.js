@@ -9,6 +9,7 @@ const Difficulty = require("./client/difficulty");
 const ZiNi = require("./client/zini");
 const { analyze } = require("./lib/analysis");
 const Puzzles = require("./lib/puzzles");
+const Tools = require("./lib/tools");
 const Events = require("./lib/events");
 const { THEMES, NUM_STYLES, RETIRED, themeVars } = require("./themes");
 const ECON = require("./lib/economy");
@@ -40,10 +41,12 @@ function pruneRegs() {
 }
 
 /* ---------------- storage ---------------- */
-const db = { users: {}, clubs: {}, modLog: [], regs: {}, games: {}, puzzles: {}, nextGameId: 1, nextPublicUserId: 1 };
-const dirty = { users: new Set(), clubs: new Set(), games: new Set(), puzzles: new Set() };
+const db = { users: {}, clubs: {}, modLog: [], regs: {}, games: {}, puzzles: {}, tools: {}, market: {}, nextGameId: 1, nextPublicUserId: 1 };
+const dirty = { users: new Set(), clubs: new Set(), games: new Set(), puzzles: new Set(), tools: new Set(), market: new Set() };
 let flushTimer = null, modDirty = false;
 const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
+const touchTool = (t) => { dirty.tools.add(t.id); scheduleFlush(); };
+const touchMarket = () => { dirty.market.add("state"); scheduleFlush(); };
 const touchPuzzle = (p) => { dirty.puzzles.add(p.id); scheduleFlush(); };
 const touchClub = (c) => { dirty.clubs.add(c.id); scheduleFlush(); };
 
@@ -84,7 +87,7 @@ async function loadDB() {
   if (REDIS_URL) {
     if (!/^https:\/\/\S+$/.test(REDIS_URL) || !REDIS_TOKEN)
       throw new Error("UPSTASH_REDIS_REST_URL must start with https:// and UPSTASH_REDIS_REST_TOKEN must be set");
-    for (const table of ["users", "clubs", "puzzles"]) {
+    for (const table of ["users", "clubs", "puzzles", "tools", "market"]) {
       const flat = (await redis(["HGETALL", "ms:" + table])) || [];
       for (let i = 0; i < flat.length; i += 2) db[table][flat[i]] = JSON.parse(flat[i + 1]);
     }
@@ -94,7 +97,7 @@ async function loadDB() {
     Object.assign(db, JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
   }
   if (!Array.isArray(db.modLog)) db.modLog = [];
-  db.regs ||= {}; db.games ||= {}; db.puzzles ||= {};
+  db.regs ||= {}; db.games ||= {}; db.puzzles ||= {}; db.tools ||= {}; db.market ||= {};
   Object.values(db.users).forEach(migrate);
   // a restart ends games in progress, so an event board that was being played can be started again
   for (const u of Object.values(db.users)) for (const [n, r] of Object.entries(u.event?.boards || {})) if (r.status === "playing") delete u.event.boards[n];
@@ -104,12 +107,12 @@ async function loadDB() {
 let saving = false, flushFailures = 0;
 const pendingReplays = new Map(); // public replays whose Redis write failed; retried on every flush
 const redact = (text) => (REDIS_TOKEN ? String(text).split(REDIS_TOKEN).join("***") : String(text));
-const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + dirty.puzzles.size + pendingReplays.size + (modDirty ? 1 : 0) + (regsDirty ? 1 : 0);
+const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + dirty.puzzles.size + dirty.tools.size + dirty.market.size + pendingReplays.size + (modDirty ? 1 : 0) + (regsDirty ? 1 : 0);
 async function flush() {
   if (saving || !pendingWrites()) return;
   saving = true;
-  const batch = { users: [...dirty.users], clubs: [...dirty.clubs], games: [...dirty.games], puzzles: [...dirty.puzzles] };
-  dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear(); dirty.puzzles.clear();
+  const batch = { users: [...dirty.users], clubs: [...dirty.clubs], games: [...dirty.games], puzzles: [...dirty.puzzles], tools: [...dirty.tools], market: [...dirty.market] };
+  dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear(); dirty.puzzles.clear(); dirty.tools.clear(); dirty.market.clear();
   const saveLog = modDirty;
   modDirty = false;
   const saveRegs = regsDirty;
@@ -117,7 +120,7 @@ async function flush() {
   try {
     if (REDIS_URL) {
       const cmds = [];
-      for (const table of ["users", "clubs", "games", "puzzles"]) {
+      for (const table of ["users", "clubs", "games", "puzzles", "tools", "market"]) {
         const set = [], del = [];
         for (const id of batch[table]) {
           if (db[table][id]) set.push(id, JSON.stringify(db[table][id]));
@@ -143,7 +146,7 @@ async function flush() {
   } catch (e) {
     // Nothing is dropped: everything in this batch goes back on the queue and is retried with a growing delay.
     flushFailures++;
-    for (const t of ["users", "clubs", "games", "puzzles"]) batch[t].forEach((id) => dirty[t].add(id));
+    for (const t of ["users", "clubs", "games", "puzzles", "tools", "market"]) batch[t].forEach((id) => dirty[t].add(id));
     modDirty ||= saveLog;
     regsDirty ||= saveRegs;
     console.error(`save failed (${flushFailures} in a row, ${pendingWrites()} records waiting), will retry:`, redact(e.message));
@@ -711,7 +714,7 @@ function profile(u) {
     })),
     me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV,
-      paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
+      tools: { types: Tools.TYPES, stones: Tools.STONES, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -1086,16 +1089,17 @@ function finishSolo(u, g, won) {
     const zini = replay?.zini ?? boardZiNi(g.board, g.w, g.h);
     const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.round((bv / clicks) * 100);
     if (official) u.won++;
-    let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "", pbs = [];
+    let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "", pbs = [], loot = null;
     const run = { gameId: g.gameId, time: +time.toFixed(2), bv, clicks, zini };
     if (mode) {
       const rewardMult = g.assisted ? 0.5 : official ? 1 : 0;
+      let paidWin = false;
       const paid = counter(u, "daily"), paidKey = "paid_" + (daily ? "daily" : g.mode);
       xp = Math.floor(mode.xp * rewardMult);
       if (bv < ECON.min3BV) note = `Boards under ${ECON.min3BV} 3BV pay no materials.`;
       else if ((paid[paidKey] || 0) >= mode.dailyPaidWins) { note = `You've had today's ${mode.dailyPaidWins} paid wins on this board. XP is halved until midnight UTC.`; xp = Math.floor(xp / 2); }
       else if (rewardMult) {
-        paid[paidKey] = (paid[paidKey] || 0) + 1;
+        paid[paidKey] = (paid[paidKey] || 0) + 1; paidWin = true;
         gold = mode.gold ? Math.floor(goldFor(u, mode.gold) * rewardMult) : 0;
         iron = Math.floor((mode.iron + (mode.iron ? u.gear.gloves : 0)) * rewardMult);
       }
@@ -1114,6 +1118,7 @@ function finishSolo(u, g, won) {
           if (!u.best[g.mode] || time < u.best[g.mode]) { u.best[g.mode] = +time.toFixed(2); pb = true; }
           if (!u.seasonBest[g.mode] || time < u.seasonBest[g.mode]) u.seasonBest[g.mode] = +time.toFixed(2);
         }
+        if (paidWin) { loot = Room.onWin(u, daily ? "daily" : g.mode, { gold, xp }); gold += loot.extra.gold; iron += loot.extra.iron; xp += loot.extra.xp; gems += loot.extra.gems; }
       } else if (!g.assisted) note = "This run looked faster than is humanly possible, so it is not ranked.";
     }
     if (custom) note = `${note} Difficulty ${Difficulty.score(g.w, g.h, g.m)}: ${Difficulty.name(Difficulty.score(g.w, g.h, g.m))}.`.trim();
@@ -1122,7 +1127,7 @@ function finishSolo(u, g, won) {
       t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: daily ? "Daily Board" : modeName(g.mode), time: +time.toFixed(2), bv, bvs: speed, zini, eff, clicks, cps, note,
       leftClicks: g.leftClicks || 0, rightClicks: g.rightClicks || 0, chords: g.chords || 0,
       gameId: g.gameId || null, created: g.ended, w: g.w, h: g.h, m: g.m,
-      custom, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, pbs, details: Runs.details(g, run), assisted: g.assisted, reducedRewards: g.assisted, trophies,
+      custom, toolBonus: loot?.extra, found: loot?.found, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb, pbs, details: Runs.details(g, run), assisted: g.assisted, reducedRewards: g.assisted, trophies,
     });
   }
   if (official) award(u);
@@ -1299,11 +1304,12 @@ function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
   if (g.cellsOpened > 0) { count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened; }
   // a board finished after the week rolled over no longer counts
   if (u.event?.week === week) u.event.boards[n] = { status: won && !counts ? "Lost" : result, time, clicks, gameId: g.gameId };
-  if (counts) { u.won++; count(u, "wins"); addXP(u, 80); award(u); }
+  let loot = null;
+  if (counts) { u.won++; count(u, "wins"); addXP(u, 80); loot = Room.onWin(u, "event", { gold: 0, xp: 80 }); award(u); }
   touch(u);
   if (won) send(u.id, { t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: `Weekly event, board ${n + 1}`, event: true, time, bv, bvs: +(bv / time).toFixed(2), zini: replay?.zini ?? null, details: Runs.details(g, { time, bv, clicks, zini: replay?.zini }),
     eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
-    note: counts ? "" : "This run looked faster than is humanly possible, so it does not count.", gains: { gold: 0, iron: 0, xp: counts ? 80 : 0, gems: 0 }, streak: u.streak, bestStreak: u.bestStreak });
+    note: counts ? "" : "This run looked faster than is humanly possible, so it does not count.", toolBonus: loot?.extra, found: loot?.found, gains: { gold: 0, iron: loot?.extra.iron || 0, xp: counts ? 80 + loot.extra.xp : 0, gems: loot?.extra.gems || 0 }, streak: u.streak, bestStreak: u.bestStreak });
   sendCompete(u);
 }
 function sendCompete(u) {
@@ -1478,7 +1484,9 @@ function abandon(u) {
   if (g.mode !== "custom" && g.kind !== "puzzle") streak(u, false);
 }
 
+const Room = require("./lib/toolroom")({ db, touch, touchTool, touchMarket, send, sendMe, toast, pay, clean, addXP, isOnline: (id) => sockets.has(id) });
 const handlers = {
+  ...Room.handlers,
   ping(u) { send(u.id, { t: "pong" }); },
   async solo(u, msg) {
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
@@ -1590,7 +1598,7 @@ const handlers = {
     const id = u.id;
     for (const p of Object.values(db.users)) { p.friends = (p.friends || []).filter(x => x !== id); p.blockedUsers = (p.blockedUsers || []).filter(x => x !== id); }
     for (const c of Object.values(db.clubs)) { c.members = c.members.filter(x => x !== id); if (c.owner === id) c.owner = c.members[0] || ""; if (!c.members.length) delete db.clubs[c.id]; }
-    delete db.users[id]; dirty.users.add(id); scheduleFlush(); games.delete(id); runs.delete(id); sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
+    Room.release(id); delete db.users[id]; dirty.users.add(id); scheduleFlush(); games.delete(id); runs.delete(id); sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
     for (const [key] of dmLog) if (key.split(":").includes(id)) dmLog.delete(key);
     flush();
   },
@@ -1651,7 +1659,7 @@ const handlers = {
     const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { runs: hideStats ? null : Runs.summary(p.history), records: hideStats ? null : (p.records || {}), place: hideStats ? {} : placements(p), id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
+    send(u.id, { t: "profile", p: { runs: hideStats ? null : Runs.summary(p.history), records: hideStats ? null : (p.records || {}), place: hideStats ? {} : placements(p), id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", tools: Room.showcase(p), isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1967,7 +1975,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|puzzles|compete)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|puzzles|compete|tools)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -1987,7 +1995,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/zini","/puzzles","/puzzles/new","/compete","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/play","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   const page = fs.createReadStream(path.join(__dirname, "index.html"));
@@ -2035,7 +2043,7 @@ wss.on("connection", (ws, req) => {
       if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
-      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze", "puzzle_check", "puzzle_list", "compete"].includes(msg.t)) {
+      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze", "puzzle_check", "puzzle_list", "compete", "tools", "market", "trade_view", "trade_offer"].includes(msg.t)) {
         ws.heavy = ws.heavy.filter((t) => now - t < 10000);
         if (ws.heavy.length >= 40) return toast(u.id, "Slow down a little and try again.");
         ws.heavy.push(now);
