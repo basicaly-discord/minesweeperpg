@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.5.1
+- Fixed: chording with the mouse made no sound.
+
 ## 3.5.0
 - Board animation: bob on click, ripple on openings, flag drop, explosion with shake, win wave and confetti. Full, Calm or Off; follows the system's reduced-motion setting.
 - Sounds: six click sets and 13 events made with Web Audio, a master volume and one per sound. On by default, M mutes.

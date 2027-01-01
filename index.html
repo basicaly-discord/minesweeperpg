@@ -465,7 +465,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.5.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.5.1 - update log</button></footer>
   </div>
 </div>
 
@@ -503,7 +503,7 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
-    <b>3.5.0</b> - the board update<br>
+    <b>3.5.1</b> - the board update<br>
     - squares bob when you click, openings ripple out, mines explode, wins throw confetti<br>
     - 6 click sound sets plus new sounds for everything. volume for each one<br>
     - every key can be changed, and you can play with just the keyboard<br>
@@ -1394,7 +1394,7 @@ function chord(i) {
   if (!send("chord", { i })) return toast("Connection lost. Reconnecting…");
   // only sounds when the flags match, so a wrong count is quiet
   const near = ZiNi.around(i, game.w, game.h), marked = near.filter((c) => game.flags.includes(c) || game.boom.includes(c)).length;
-  if (marked === Number(cell.textContent) && near.some((c) => /^cell( fx-\S+)*$/.test($("board").children[c].className))) { Sound.play("chord"); Fx.press(i, cell); }
+  if (marked === Number(cell.textContent) && near.some((c) => !["open", "flag"].some((k) => $("board").children[c].classList.contains(k)))) { Sound.play("chord"); Fx.press(i, cell); }
 }
 function reveal(i) {
   if (!game || game.status === "won" || game.status === "lost" || Date.now() < started || !validCellIndex(i)) return;
