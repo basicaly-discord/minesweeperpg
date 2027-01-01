@@ -420,6 +420,9 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 .welcome-card .row{justify-content:center;margin-bottom:0}
 .run-tutorial{margin-bottom:0}
 #app-footer{padding:5px 10px;color:var(--dim)}
+.give-tool{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:6px 0}
+.give-tool label{display:flex;flex-direction:column;gap:2px;font-size:11px}
+.give-tool select,.give-tool input{width:100%}
 @media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.packet button{min-height:34px}}
 @media(pointer:coarse){.play-bar button{min-height:36px}}
 </style>
@@ -519,7 +522,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.13.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.14.0 - update log</button></footer>
   </div>
 </div>
 
@@ -561,6 +564,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.14.0</b><br>
+    - admins can give any tool to anyone, and reset an account<br><br>
     <b>3.13.0</b><br>
     - fixed a blank square with flags all round it, from flags placed before your first click<br>
     - the tutorial is remembered on your account, so it only shows once<br>
@@ -1324,7 +1329,7 @@ function drawPanel() { markRun();
           <span>Chat</span><div class="row"><input type="number" id="adm-mins" value="10" aria-label="Mute minutes" style="width:65px"> minutes <button data-adm="mute">Mute</button><button data-adm="unmute">Unmute</button></div>
           <span>Access</span><div class="row"><input id="adm-reason" placeholder="Reason" aria-label="Ban reason" style="width:140px"><input type="number" id="adm-hrs" value="24" aria-label="Ban hours" style="width:65px"> hours <button data-adm="tempban">Ban for a time</button><button data-adm="ban" class="btn-danger">Ban for good</button><button data-adm="unban">Unban</button><button data-adm="kick">Kick</button><button data-adm="force_logout">Log out everywhere</button></div>
           <span>Duel rating</span><div class="row"><input type="number" id="adm-elo-delta" value="25" min="-1000" max="1000" style="width:90px" aria-label="Rating change"><button data-adm="adjust_elo">Change rating</button><button data-adm="reset_elo">Reset to 1000</button><button data-adm="reset_streak">Reset win streak</button></div>
-          <span>Account</span><div class="row"><button data-adm="toggle_admin">${selectedUser?.isAdmin ? "Remove admin" : "Make admin"}</button><button data-adm="grant_all_trophies">Give all trophies</button><button id="adm-delete" class="btn-danger" ${selectedUser && selectedUser.id !== me.id ? "" : "disabled"}>Delete account</button></div>
+          <span>Account</span><div class="row"><button data-adm="toggle_admin">${selectedUser?.isAdmin ? "Remove admin" : "Make admin"}</button><button data-adm="grant_all_trophies">Give all trophies</button><button id="adm-reset" class="btn-danger" ${selectedUser && selectedUser.id !== me.id ? "" : "disabled"}>Reset account</button><button id="adm-delete" class="btn-danger" ${selectedUser && selectedUser.id !== me.id ? "" : "disabled"}>Delete account</button></div>
         </div>
       </div>
       ${Mods.editor(selectedUser)}
@@ -1332,6 +1337,7 @@ function drawPanel() { markRun();
         <div class="row" style="margin-top:6px">${curIcon("gold")}<input type="number" id="give-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="give-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="give-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="give-tokens" placeholder="Tokens" style="width:75px">${curIcon("xp")}<input type="number" id="give-xp" placeholder="XP" style="width:75px"></div>
         <div class="row"><input id="give-title" placeholder="New title (- removes it)" style="width:200px"><select id="give-font"><option value="">Keep name font</option>${fOpts}</select><button id="give-apply" class="btn-go">Give / Apply</button></div>
       </div>
+      ${toolGiver(selectedUser)}
       <h4>Mod log</h4>` + table(["Time", "Admin", "Action", "Target", "Detail"], (adminData.modLog || []).map((l) => `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${esc(l.admin)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join(""));
   } else if (tab === "gear") {
     h = `<p>gear only does stuff in solo and dungeon.</p><div class="cards">${data.gear.map((g) => `<div class="card ${g.level === 5 ? "done" : ""}"><b>${ICONS[g.icon] || ""} ${g.name}</b> Lv ${g.level}/5<div class="bar"><i style="width:${g.level * 20}%"></i></div><p>${g.text}</p>${g.cost ? `<small>${costText(g.cost)}</small><br><button data-act="upgrade" data-id="${g.id}" class="btn-go">Upgrade</button>` : "<b>MAX</b>"}</div>`).join("")}</div>`;
@@ -1468,6 +1474,19 @@ const RUN_TUTORIAL_STEPS = [
   ["Mark mines", "Right-click a square, hold it on touch, or press F to place or remove a flag."],
   ["Chord and win", "When the flags around a number match it, click the number to open the remaining neighbours. Reveal every safe square to win."]
 ];
+function toolGiver(player) {
+  const T = data.economy.tools, opt = (list) => list.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
+  const pick = (id, label, list) => `<label>${label}<select id="${id}">${opt(list)}</select></label>`;
+  const num = (id, label, hint, extra) => `<label>${label}<input type="number" id="${id}" placeholder="${hint}" ${extra}></label>`;
+  const stones = [["", "None"], ...Object.entries(T.stones).map(([k, s]) => [k, s.name])];
+  return `<div class="sunk"><b>Give a tool${player ? " to " + esc(player.name) : ""}</b><div class="give-tool">
+    ${pick("gt-type", "Tool", Object.entries(T.types).map(([k, t]) => [k, t.name]))}${pick("gt-rarity", "Rarity", T.rarities.map((r, i) => [i, r]))}${pick("gt-finish", "Finish", [["plain", "Plain"], ["brass", "Brass"], ["blued", "Blued"], ["gilded", "Gilded"]])}
+    ${num("gt-wear", "Wear (0 to 0.999)", "0 = mint", 'min="0" max="0.999" step="0.001"')}${num("gt-best", "Best it repairs to", "same as wear", 'min="0" max="0.999" step="0.001"')}
+    ${pick("gt-stone1", "Stone 1", stones)}${pick("gt-stone2", "Stone 2", stones)}${pick("gt-stone3", "Stone 3", stones)}
+    ${num("gt-serial", "Serial number", "next in line", 'min="1"')}${num("gt-wins", "Wins on it", "0", 'min="0"')}${num("gt-copies", "How many", "1", 'min="1" max="20"')}
+    <label>Engraving<input id="gt-tag" maxlength="20" placeholder="none"></label>${pick("gt-bound", "Trading", [["0", "Can be traded"], ["1", "Bound to them"]])}
+  </div><button type="button" id="gt-give" class="btn-go">Give tool</button></div>`;
+}
 function renderRunTutorial(){
   if(!game||game.kind!=="solo"||tutorialClosed){const old=$("run-tutorial");if(old)old.remove();return;}
   let box=$("run-tutorial");if(!box){box=document.createElement("section");box.id="run-tutorial";box.className="sunk run-tutorial";box.setAttribute("aria-live","polite");$("game").appendChild(box);}
@@ -1712,6 +1731,18 @@ document.addEventListener("click", (e) => {
     const list = adminData.users.filter((x) => x.bannedUntil > Date.now() && x.id !== me.id); if (!list.length) return toast("Nobody is banned.");
     const names = list.slice(0, 40).map((x) => `${x.name} (level ${x.level})`).join("\n") + (list.length > 40 ? `\nand ${list.length - 40} more` : "");
     if (confirm(`Delete these ${list.length} banned account(s) for good? This cannot be undone. The players can register again.\n\n${names}`)) send("admin_clear_banned", { ids: list.map((x) => x.id) });
+  }
+  else if (b.id === "adm-reset") {
+    const target = adminData.users.find((u) => u.id === $("adm-target").value); if (!target) return toast("Select a player first.");
+    const typed = prompt(`This resets ${target.name} to a new account: level, currencies, statistics, run history, tools, unlocks and achievements are erased. Name, password, friends and settings stay. It cannot be undone.\n\nType the name to confirm:`);
+    if (typed === null) return;
+    if (typed.trim() !== target.name) return toast("The name did not match. Nothing was reset.");
+    send("admin_reset_account", { targetId: target.id, confirm: target.name });
+  }
+  else if (b.id === "gt-give") {
+    const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first.");
+    const v = (id) => $(id).value;
+    send("admin_give_tool", { targetId, type: v("gt-type"), rarity: Number(v("gt-rarity")), finish: v("gt-finish"), wear: v("gt-wear"), best: v("gt-best"), serial: v("gt-serial"), wins: v("gt-wins"), copies: v("gt-copies"), tag: v("gt-tag"), bound: v("gt-bound") === "1", stones: [v("gt-stone1"), v("gt-stone2"), v("gt-stone3")].filter(Boolean) });
   }
   else if (b.id === "adm-delete") {
     const target = adminData.users.find((u) => u.id === $("adm-target").value); if (!target) return toast("Select a player first.");

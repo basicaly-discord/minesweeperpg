@@ -474,12 +474,17 @@ function newUser(name, pass) {
   const isAdmin = ADMIN_USERS.has(name.toLowerCase());
   return migrate({
     id: crypto.randomBytes(8).toString("hex"), name, salt, hash: hashPass(pass, salt), tokenHash: "",
+    ...startingStats(isAdmin), isAdmin, created: Date.now(),
+  });
+}
+function startingStats(isAdmin) {
+  return {
     elo: 1000, peak: 1000, level: 1, xp: 0, gold: 25 + (ECON.welcome.gold || 0), iron: ECON.welcome.iron || 0, gems: 0, tokens: 0,
     radar: 0, shield: 0, owned: [], theme: "classic", title: isAdmin ? "Host" : "", club: "",
-    isAdmin, textFont: isAdmin ? "neon" : "default", numStyle: "classic",
+    textFont: isAdmin ? "neon" : "default", numStyle: "classic",
     season: season().id, counters: {}, claimed: {}, best: {}, seasonBest: {}, deepest: 0, seasonDeepest: 0,
-    played: 0, won: 0, duelsWon: 0, duelsLost: 0, created: Date.now(),
-  });
+    played: 0, won: 0, duelsWon: 0, duelsLost: 0,
+  };
 }
 const hashPass = (p, salt) => crypto.scryptSync(p, salt, 32).toString("hex");
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -1564,6 +1569,18 @@ function removeAccount(u) {
   for (const [key] of dmLog) if (key.split(":").includes(id)) dmLog.delete(key);
   flush();
 }
+const KEPT_ON_RESET = ["id", "name", "salt", "hash", "tokenHash", "publicId", "created", "isAdmin", "mod", "mutedUntil", "bannedUntil", "banReason", "ipFingerprint", "avatar", "country", "bio", "friends", "blockedUsers",
+  "privateProfile", "hideOnline", "hideStats", "hideCountry", "allowDMs", "allowFriendRequests", "club", "tutorialDone",
+  "dailyDone", "dailyDay", "loginDay"]; // the last three so a reset cannot hand out today's rewards twice
+function resetAccount(u) {
+  abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id); games.delete(u.id); runs.delete(u.id);
+  const kept = Object.fromEntries(KEPT_ON_RESET.filter((k) => u[k] !== undefined).map((k) => [k, u[k]]));
+  Room.release(u.id);
+  for (const k of Object.keys(u)) delete u[k];
+  Object.assign(u, migrate({ ...startingStats(kept.isAdmin), ...kept }));
+  touch(u); flush();
+  if (sockets.has(u.id)) { sendMe(u); toast(u.id, "An administrator reset your account's progress."); sockets.get(u.id).close(4001, "Account reset"); }
+}
 const Room = require("./lib/toolroom")({ db, touch, touchTool, touchMarket, send, sendMe, toast, pay, clean, addXP, isOnline: (id) => sockets.has(id) });
 let hideWords = Words.makeFilter();
 function sendLatestUpdate(id, fresh = false) {
@@ -2023,6 +2040,23 @@ const handlers = {
     touch(target); logMod(u, "GIVE", target.name, `gold=${msg.gold || 0} gems=${msg.gems || 0} title="${target.title}" font=${target.textFont}`);
     if (sockets.has(target.id)) { sendMe(target); toast(target.id, `Admin ${u.name} updated your rewards/title/name font!`); }
     sendAdminState(u); toast(u.id, `Updated ${target.name}.`);
+  },
+  admin_give_tool(u, msg) {
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    const out = Room.grant(target, { ...msg, tag: hideWords(String(msg.tag || "")) }, u.name); if (out.error) return toast(u.id, out.error);
+    const what = `${out.copies} x ${out.rarity} ${out.name}`;
+    logMod(u, "GIVE_TOOL", target.name, `${what}, wear ${msg.wear || 0}, serial ${msg.serial || "next"}${msg.bound ? ", bound" : ""}`);
+    if (target.id !== u.id) toast(target.id, `Admin ${u.name} gave you ${what}.`);
+    sendAdminState(u); toast(u.id, `Gave ${target.name} ${what}.`);
+  },
+  // back to a new account's progress. Name, password, friends, settings, rank as staff and any ban stay
+  admin_reset_account(u, msg) {
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    if (target.id === u.id) return toast(u.id, "You cannot reset your own account here.");
+    if (adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot reset an administrator of the same or higher rank.");
+    if (msg.confirm !== target.name) return toast(u.id, "The name did not match. Nothing was reset.");
+    logMod(u, "RESET_ACCOUNT", target.name, `Was level ${target.level}, ${target.won} wins, ${target.gold} gold, ${target.gems} gems`);
+    resetAccount(target); sendAdminState(u); toast(u.id, `Reset ${target.name}.`);
   },
   admin_gift_drop(u, msg) {
     if (!u.isAdmin) return;

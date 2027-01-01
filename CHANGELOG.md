@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.14.0
+- Admin panel: give any tool (rarity, finish, wear, stones, serial, wins, engraving, bound) to any player.
+- Admin panel: reset an account's progress, confirmed by typing the name.
+
 ## 3.13.0
 - Flags placed before the first click are cleared when the mines are laid, so the first opening is not blocked.
 - Finishing or skipping the tutorial is saved on the account. Accounts that have already played do not see it.
