@@ -1,9 +1,12 @@
 # Changelog
 
+## 3.17.1
+- The OWNER tag goes to MrMCC (the name was misspelled).
+
 ## 3.17.0
 - Tool Workshop: polish, oil, overclock, lightning, curse and lift, feed, awaken, runes, mutate, alchemy dip (new Prismatic finish), daily dig, talk.
 - Emeralds can be stacked on a tool (2 to 6 by rarity), +5% find luck each.
-- OWNER tag for the account MrMSS (cosmetic only, no extra powers).
+- OWNER tag for the account MrMCC (cosmetic only, no extra powers).
 
 ## 3.16.0
 - "How to get things" page under Rules, built from the game's own numbers.

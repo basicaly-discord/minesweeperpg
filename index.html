@@ -527,7 +527,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.17.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.17.1 - update log</button></footer>
   </div>
 </div>
 
@@ -570,10 +570,12 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.17.1</b><br>
+    - OWNER tag moved to the right name, MrMCC<br><br>
     <b>3.17.0</b><br>
     - Workshop in each tool's Inspect window: polish, oil, overclock, lightning, curses, feeding, awakening, runes, mutating, alchemy dip, digging and talking<br>
     - stack Emeralds on a tool for extra find luck<br>
-    - OWNER tag for MrMSS<br><br>
+    - OWNER tag for MrMCC<br><br>
     <b>3.16.0</b><br>
     - new page under Rules: how to get everything, from gold to legendary tools<br><br>
     <b>3.15.2</b><br>
@@ -887,7 +889,7 @@ const renderFlag = (code) => {
 };
 const renderTitleBadge = (title) => { if (!title) return ""; let hash = 0; for (const ch of String(title)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="player-title tone-${hash % 8}">${esc(title)}</span>`; };
 // the owner's tag goes by account name (which may carry a club tag in front), and replaces ADMIN or MOD
-const isOwner = (name) => /^(\[[^\]]*\] )?mrmss$/i.test(name || "");
+const isOwner = (name) => /^(\[[^\]]*\] )?mrmcc$/i.test(name || "");
 const staffTag = (name, admin, mod) => (isOwner(name) ? ' <span class="admin-tag owner-tag">OWNER</span>' : admin ? ' <span class="admin-tag">ADMIN</span>' : mod ? ' <span class="admin-tag mod-tag">MOD</span>' : "");
 const playerBadge = (p, link = false) => {
   const identity = `${renderPfp(p.avatar)}${p.online === true ? '<span class="dot" title="Online"></span>' : p.online === false ? '<span class="dot off" title="Offline"></span>' : ""}${renderFlag(p.country)}${renderTitleBadge(p.title)}<span class="tf-${esc(p.textFont || "default")}">${esc(p.name)}</span>`;
