@@ -6,6 +6,9 @@
 <title>BVForge Minesweeper</title>
 <meta name="description" content="Play classic Minesweeper, save replays, improve your times, and compete on BVForge.">
 <meta name="theme-color" content="#008080">
+<meta property="og:site_name" content="BVForge"><meta property="og:type" content="website"><meta property="og:title" content="BVForge Minesweeper">
+<meta property="og:description" content="Play Minesweeper in your browser. Duels, puzzles, weekly events, dungeons, replays and leaderboards.">
+<meta property="og:image" content="https://bvforge.onrender.com/assets/preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--tiles:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALAAAAAQCAYAAAC2q/WwAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGYktHRAAAAAAAAPlDu38AAATeSURBVGje7ZlLjxRVFMd/51Z1p6a7aaQHJkJiRFwpkpD4OfwOJiaGRGJMbB4xMDSPBajBFYm6cOnSjZ/DxISwMAZ1ZWRgEBp6uqce97io6qZf07eqZxhZ1D+pdNW99zzq9v+ee+4pKFGiRIkSLwXqGmD+bw9LlBjDQsKKyEy/OPRpAAwQx7hJVC5XVMVgxWKIQQ0JAXqtl0uPYvTF2oqz3wBhUMgPgKr5VK1tYbCEXHPKn6kHutYfYBSG06WAFdhYafDt1nOnDnPlmtqJ2JA+2avrefx3RR2njk6nozu0F5m/aR2FZU8BPx5+jWYY82bXOW8qIqiqiIiqpuYlo96wfXg/FJobgSvVe2qkrybHbE7j6GdHRiJGDV5SxbM+iOVQ+6hT3b3V1tQYM3LzbutYIXdqnFVsQLoI8m02QogBEg9iP70SH4yASOiUX71wSa1UwQaYpIZJamBrWKmyeuFS0eksjJ3I6+qbwnCc8IK4S/ve2n7Ob62ac2FmxFQRod/vp0ZVycisqirj5AXw53tvGEUNbCFnG/0mVgwPvnkg8CJ+SsdTGT3tjD+aTcBwcvPRhKNKqIhbfogmZzWmBYRjXrihAomB6/GciNNzEzhzFq63ZWLmrtzMS4B5kaoweaajbQHy7gVk3Od6BMe7W/yytqbvb2wsisQKEEURxhg8zyNJkul+N4Hj8J1skCoFCfz7d/dnHPQ7KCR4OnDKf/DnXzPyKihiMeKWh5S8UANCQm6KL21F85E4kirbJp+defA1xDCYnbWrF2VzOZXjxCucQi2JPbEjgGcNYqFqfaqxv3D8kLBRFBEEwSh9WNpRH1UhJqKy9AsdvLiig2qf+naFx7eiwnrurgX63mZKKEncE9vkjMLrQEyXGwLgS1sNllBvO+U/OtDQ1mDA5HHBoAJfRaFT/ti5tm4GAVbSvBlIM3o1bF935+BzML6d58Ie5cBL2x/KvQ3czyenxhisLRQsBRyJoQ/UdlGoOHj+oG5VYoLtA0uRF+DUxkC0sAs+4FNjXat8oagP6rPifejcRj1rRlfFgqfgqcVTy8f1Rg75TMZCJUmvtM3yxuftotv4fm77i+wv9d/9k3+oWGtHNkRkIvoOn7O28bychTE9YZgJF8eh83V9Un8KKjy99WxXW5KJEOuhv6419fRGd7EubyN1HJu9XoMhocmxEr7vzdd/2aAmVy5tsPgMbkxGu+BSR3dRtSwcfeflwNm1X2kIvWVedIq4LiwkcMRyIaB1rq69oIcAtqOFJuznt47rie7zmUOcVQMaAN2F8t3kp9kcnHUFQ9/+4PTlk1pVjwxCOnaSNB7g4T7ERVIllGCmPZSAqMAh9BXBvpF9aE/TetnczukKBOxIYNXhOTItQKmm2Yl7SRxuH9LH9X8BMFbgihmtgdVnh3l4+8FCHSe6Xd7dfILiZ3Kp5USroIsPAYuRP/qJwrqXrd3MW0nyySYGrAFz+WsVa0AsKhZrLMk+fjbao6rD0vnv1H2R+rcwJ24WqgPvZt1ZDFYqmGQFSRp4cWNUB41z/IEnNx/LtMYhiU8/+nsXnuUrgd3ZCiWW1KSxYNI8itjAnZ512n/45Q2BEOsNSCpbJP4A64VAmPW9XCxKEfYzfVgCI9/G673Ttd95UbhEiVcS8z4dlyhRokSJVwX/AdqJFLI2EOT8AAAAAElFTkSuQmCC");--tiles-pixel:var(--tiles);--faces:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAARCAYAAABkUAr2AAABr0lEQVR42u2Yu27CMBSG/4NSCisSEgMPEIkRKXNGXoA+Qrp3okuHLmXq3jwCvAAjMxIjUt7GHWxjx5dcDEgBcSSLyDn++P3HtwTDAQAA0wnOkSYAAGYWUV/Kf+3zcgljOFCM8Ujdn8/cDFFfyu+/8HIJQ2o4C1suVGNW2EXeE3klAx6GYQJcjV0wCRqPlMOhjOnkOjpkhDIAgCRguwNjBRoHxcByAdrulIguMES0ZkgvyAUQCWhYdzNGSIfEVAArgPcvIN/422VvwN+30gWAojQB9gcEh1ycjqdwhlxodR2aSKepZr2pQ8/zRb4pG5YmQLQ/hD0VKYhi9USuyfDxXPU+hm6KHA3mqDHyGYUO06ppcM+MHp5Ripsbss658+v8PgyJfEOvbt43NePzl1/L31UWNhVC/p/i6lzXfRK7jLVlMsZsAJG1aM1nfLs7nuy1qElnKAbShDOcOor6jlTpaMNIE5B3/2/amaozhD5CAODnwx4hPkabp1uno01feuKESGYjVtjFdULUjssWY5VxE6rM8DHqpoVuRp2OVn15pHeZa+h4vu2ajK58h+jKd5l/rTCI9MuvljwAAAAASUVORK5CYII=")}
 :root{
@@ -451,7 +454,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
               <p>dont click the mines. first square is safe, after that its up to you.</p>
               <b>Quick start</b>
               <ul style="margin:5px 0 8px;padding-left:20px"><li>Click a square to reveal it.</li><li>Numbers tell you how many mines touch that square.</li><li>Right-click (or use Flag mode) to mark a mine.</li></ul>
-              <div class="row"><button id="welcome-start" class="btn-go">Start Beginner</button><button id="welcome-modes">More game modes</button></div>
+              <div class="row"><button id="welcome-start" class="btn-go">Start Beginner</button><button id="welcome-modes">More game modes</button><button data-tab="rules">Rules</button></div>
             </div>
             <div class="row" id="modes"></div>
             <div id="controls"></div>
@@ -491,7 +494,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.10.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.11.0 - update log</button></footer>
   </div>
 </div>
 
@@ -533,6 +536,10 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.11.0</b><br>
+    - paste a run link in discord and the replay plays right there in the chat<br>
+    - copy link button when a run ends<br>
+    - the word filter checks new usernames, clubs, bios and puzzle names too<br><br>
     <b>3.10.0</b><br>
     - the rules have their own page in the menu. updates is just news now<br>
     - moderators. they have a MOD tag, and an admin picks what each one can do<br><br>
@@ -1049,6 +1056,7 @@ function gameLinks(text, keep) {
 const chatText = (text) => `<span class="msg${Text.onlyEmoji(text) ? " jumbo" : ""}">${Text.inline(text, { game: gameLinks })}</span>`;
 let quietRun = true;
 function markRun() { document.body.classList.toggle("in-run", quietRun && tab === "play" && game?.status === "playing" && ["solo", "daily", "puzzle"].includes(game.kind)); $("chat-arrow").textContent = chatOpen() && !document.body.classList.contains("in-run") ? "Hide" : "Show"; }
+async function copyRun(id) { const url = `${location.origin}/game/${id}`; try { await navigator.clipboard.writeText(url); toast("Link copied. Paste it in Discord and the replay plays there."); } catch { toast(url); } }
 // a small box over the board a moment after a run ends
 let endTimer = 0, endPb = false;
 function clearBoardEnd() { clearTimeout(endTimer); $("board-end")?.remove(); }
@@ -1059,9 +1067,9 @@ function showBoardEnd() {
     if (!game || game.gameId !== id || !["won", "lost"].includes(game.status)) return;
     const box = document.createElement("div"), b = $("board"), shown = Date.now(); box.id = "board-end";
     box.style.cssText = `left:${b.offsetLeft}px;top:${b.offsetTop}px;width:${b.offsetWidth}px;height:${b.offsetHeight}px`;
-    box.innerHTML = `<div role="group" aria-label="Result"><b>${game.status === "won" ? (game.puzzle ? "Solved" : "Board cleared") : "Mine hit"}</b>${endPb && game.status === "won" ? "<small>New personal best</small>" : ""}<output>${(ms / 1000).toFixed(2)}s</output><span class="row">${again ? `<button type="button" class="btn-go" data-end="again">${game.puzzle && game.status === "lost" ? "Try again" : "Play again"}</button>` : ""}<button type="button" data-end="look">See board</button></span></div>`;
+    box.innerHTML = `<div role="group" aria-label="Result"><b>${game.status === "won" ? (game.puzzle ? "Solved" : "Board cleared") : "Mine hit"}</b>${endPb && game.status === "won" ? "<small>New personal best</small>" : ""}<output>${(ms / 1000).toFixed(2)}s</output><span class="row">${again ? `<button type="button" class="btn-go" data-end="again">${game.puzzle && game.status === "lost" ? "Try again" : "Play again"}</button>` : ""}<button type="button" data-end="look">See board</button>${id ? `<button type="button" data-end="share">Copy link</button>` : ""}</span></div>`;
     // ignore the last clicks of the run landing on the box
-    box.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - shown < 350) return; const k = e.target.closest("[data-end]")?.dataset.end; clearBoardEnd(); if (k === "again") $("smiley").click(); });
+    box.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - shown < 350) return; const k = e.target.closest("[data-end]")?.dataset.end; if (k === "share") return copyRun(id); clearBoardEnd(); if (k === "again") $("smiley").click(); });
     box.addEventListener("contextmenu", (e) => e.preventDefault());
     $("game").appendChild(box);
   }, 900);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.11.0
+- Run links show the replay as a video in Discord and other chat apps. `lib/video.js` writes the MP4 and its still frame from the saved moves, with no extra packages. Runs over a minute are sped up to fit one.
+- Today's daily board and this week's event boards stay hidden in previews. Private profiles are not named.
+- Preview card for the site itself, and a Copy link button on the result box.
+- New usernames, clubs, bios and puzzle names go through the word filter.
+
 ## 3.10.0
 - Rules page of its own. Updates only holds news; an existing post titled "Rules" moves over by itself and other kinds become news.
 - Moderators: an admin picks from 13 powers per player and sets the longest mute and timed ban. Checked on the server. Moderators cannot act on staff, shorten a longer punishment or see wallets.

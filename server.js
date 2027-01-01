@@ -8,6 +8,7 @@ const { WebSocketServer } = require("ws");
 const Difficulty = require("./client/difficulty");
 const ZiNi = require("./client/zini");
 const Words = require("./lib/words");
+const Video = require("./lib/video");
 const { analyze } = require("./lib/analysis");
 const Puzzles = require("./lib/puzzles");
 const Tools = require("./lib/tools");
@@ -1584,7 +1585,7 @@ const handlers = {
   puzzle_check(u, msg) {
     const draft = Puzzles.parse(msg), report = draft.error ? draft : Puzzles.grade(draft);
     if (!msg.publish || report.error) return send(u.id, { t: "puzzle_report", ...report });
-    const name = clean(msg.name, 40), own = Object.values(db.puzzles).filter((p) => p.by === u.id), key = Puzzles.key(draft);
+    const name = hideWords(clean(msg.name, 40)), own = Object.values(db.puzzles).filter((p) => p.by === u.id), key = Puzzles.key(draft);
     const refuse = name.length < 3 ? "Give the puzzle a name of at least 3 characters."
       : u.mutedUntil > Date.now() ? "You are muted, so you cannot publish puzzles right now."
       : own.length >= Puzzles.MAX_PER_USER ? `You can have ${Puzzles.MAX_PER_USER} puzzles published. Delete one first.`
@@ -1636,7 +1637,7 @@ const handlers = {
     if (msg.avatar !== undefined && AVATARS.includes(msg.avatar)) u.avatar = msg.avatar;
     if (typeof msg.avatarData === "string" && msg.avatarData.length <= 120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(msg.avatarData)) u.avatar = msg.avatarData;
     if (msg.country !== undefined && COUNTRIES.includes(msg.country)) u.country = msg.country;
-    if (msg.bio !== undefined) u.bio = clean(msg.bio, 80);
+    if (msg.bio !== undefined) u.bio = hideWords(clean(msg.bio, 80));
     touch(u); sendMe(u);
   },
   accountPrefs(u, msg) {
@@ -1827,6 +1828,7 @@ const handlers = {
   clubCreate(u, msg) {
     const name = clean(msg.name, 24), tag = clean(msg.tag, 4).toUpperCase(); if (u.club) return toast(u.id, "Leave your club first.");
     if (name.length < 3 || !/^[A-Z0-9]{2,4}$/.test(tag)) return toast(u.id, "Name needs 3+ chars, tag 2-4 letters/digits.");
+    if (Words.badName(name, hideWords) || Words.badName(tag, hideWords)) return toast(u.id, "That name or tag is not allowed.");
     if (Object.values(db.clubs).some((c) => c.tag === tag || c.name.toLowerCase() === name.toLowerCase())) return toast(u.id, "That name or tag is taken.");
     if (!pay(u, { gold: ECON.clubCost })) return toast(u.id, `Founding a club costs ${ECON.clubCost} gold.`);
     const c = { id: crypto.randomBytes(6).toString("hex"), name, tag, owner: u.id, members: [u.id], season: season().id, points: 0 };
@@ -2066,6 +2068,7 @@ function authenticate(ws, msg, ip) {
       const attempts = bucket("reg:" + ip); attempts.n++;
       if (attempts.n > REGISTER_IP_LIMIT) return fail("Too many registration attempts from this network. Wait a few minutes.");
       if (!/^[A-Za-z0-9_ -]{3,16}$/.test(name)) return fail("Name: 3-16 letters, digits, spaces, _ or -.");
+      if (Words.badName(name, hideWords)) return fail("That name is not allowed. Pick another one.");
       if (pass.length < 6) return fail("Password needs at least 6 characters.");
       if (u) return fail("That name is taken.");
       if (!IP_HASH_SECRET) return fail("Registration is temporarily unavailable. Please try again later.");
@@ -2105,6 +2108,58 @@ function authenticate(ws, msg, ip) {
   award(u); send(u.id, { t: "count", n: sockets.size });
 }
 
+/* ---------------- link previews ---------------- */
+// Chat apps read a shared link without running the page. They get a small page with the run as a video.
+const PREVIEW_BOTS = /bot\b|facebookexternalhit|whatsapp|slack|embed|preview|crawler|spider/i;
+const SITE_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
+const previewCache = new Map(); // "id.mp4" -> Buffer
+let previewLookups = { until: 0, n: 0 };
+// a board that others still have to play must not be shown to anyone
+const stillHidden = (r) => (r.event ? r.event.week === weekId() : r.mode === "Daily" && utcDay(r.created) === dayId());
+async function previewReplay(id) {
+  if (!replayCache.has(id) && !db.games[id]) {
+    const now = Date.now(); if (now > previewLookups.until) previewLookups = { until: now + 60000, n: 0 };
+    if (++previewLookups.n > 120) return null; // guessing through run numbers must not wear out the database
+  }
+  const r = await findReplay({}, id);
+  return r && r.w > 0 && r.h > 0 && Array.isArray(r.nums) && Array.isArray(r.frames) && r.frames.length ? r : null;
+}
+async function previewFile(req, res, id, kind) {
+  const key = `${id}.${kind}`; let file = previewCache.get(key);
+  if (!file) {
+    const r = await previewReplay(id);
+    if (!r || stillHidden(r)) { res.writeHead(404, { "Cache-Control": "no-store" }); return res.end(); }
+    file = Video[kind](r); previewCache.set(key, file);
+    let total = 0; for (const f of previewCache.values()) total += f.length;
+    for (const [k, f] of previewCache) { if (total <= 40e6 || k === key) break; previewCache.delete(k); total -= f.length; }
+  }
+  // players ask for the file in pieces
+  const head = { "Content-Type": kind === "png" ? "image/png" : "video/mp4", "Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes", "Cross-Origin-Resource-Policy": "cross-origin", "Access-Control-Allow-Origin": "*" };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ""); let from = 0, to = file.length - 1;
+  if (range && (range[1] || range[2])) {
+    if (range[1]) { from = Number(range[1]); if (range[2]) to = Math.min(to, Number(range[2])); } else from = Math.max(0, file.length - Number(range[2]));
+    if (from > to) { res.writeHead(416, { ...head, "Content-Range": `bytes */${file.length}` }); return res.end(); }
+    head["Content-Range"] = `bytes ${from}-${to}/${file.length}`;
+  }
+  res.writeHead(head["Content-Range"] ? 206 : 200, { ...head, "Content-Length": to - from + 1 });
+  res.end(req.method === "HEAD" ? undefined : file.subarray(from, to + 1));
+}
+async function previewPage(req, res, id) {
+  const r = await previewReplay(id); if (!r) return false;
+  const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), site = SITE_URL || `http://${String(req.headers.host || "localhost").replace(/[^\w.:-]/g, "")}`;
+  const hidden = stillHidden(r), owner = db.users[r.ownerId], who = owner && !owner.privateProfile ? owner.name : "A player";
+  const board = r.event ? "a weekly event board" : r.mode === "puzzle" ? "a puzzle" : r.mode === "Daily" ? "the Daily board" : MODES[r.mode] ? modeName(r.mode) : r.mode === "custom" ? `a ${r.w}x${r.h} board` : r.mode;
+  const speed = Math.max(1, (r.time || 0) / Video.MAX_SECONDS), did = r.result === "Won" ? "cleared" : r.result === "Lost" ? "hit a mine on" : "played";
+  const title = `${who} ${did} ${board} in ${Number(r.time || 0).toFixed(2)}s${r.fast ? " (not counted)" : speed > 1.05 ? ` (${speed.toFixed(1)}x speed)` : ""}`;
+  const text = hidden ? "This board is still being played, so the replay stays hidden for now." : `${r.w}x${r.h}, ${r.m} mines. Watch the full replay on BVForge.`;
+  const { width, height } = Video.size(r), v = `${site}/preview/${id}`;
+  const tags = [["og:site_name", `BVForge Run #${id}`], ["og:title", title], ["og:description", text], ["og:url", `${site}/game/${id}`],
+    ...(hidden ? [["og:type", "website"], ["og:image", `${site}/assets/preview.png`]]
+      : [["og:type", "video.other"], ["og:image", `${v}.png`], ["og:image:width", width], ["og:image:height", height], ["og:video", `${v}.mp4`], ["og:video:secure_url", `${v}.mp4`], ["og:video:type", "video/mp4"], ["og:video:width", width], ["og:video:height", height]])];
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+  res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${safe(title)}</title><meta name="description" content="${safe(text)}"><meta name="theme-color" content="${r.result === "Lost" ? "#c81e1e" : "#1e8e3e"}">${tags.map(([k, c]) => `<meta property="${k}" content="${safe(c)}">`).join("")}<meta name="twitter:card" content="${hidden ? "summary" : "player"}"></head><body><a href="/game/${id}">${safe(title)}</a></body></html>`);
+  return true;
+}
 const requestHandler = (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -2128,6 +2183,13 @@ const requestHandler = (req, res) => {
       const image = fs.readFileSync(path.join(__dirname, routePath.slice(1)));
       res.writeHead(200, { "Content-Type": "image/png", "Content-Length": image.length, "Cache-Control": "public, max-age=86400" }); return res.end(image);
     } catch { res.writeHead(404); return res.end(); }
+  }
+  const failed = (e) => { console.error("preview failed:", redact(e?.message || e)); if (!res.headersSent) res.writeHead(500); res.end(); };
+  const clip = /^\/preview\/([1-9]\d{0,11})\.(mp4|png)$/.exec(routePath);
+  if (clip && ["GET", "HEAD"].includes(req.method)) return void previewFile(req, res, clip[1], clip[2]).catch(failed);
+  if (req.method === "GET" && routePath === "/assets/preview.png") {
+    res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "Cross-Origin-Resource-Policy": "cross-origin" });
+    return res.end(fs.readFileSync(path.join(__dirname, "assets", "preview.png")));
   }
   if (req.method === "GET" && /^\/assets\/sounds\/(win|lose)\.mp3$/.test(routePath)) {
     try {
@@ -2153,10 +2215,15 @@ const requestHandler = (req, res) => {
   }
 const appRoutes = new Set(["/play","/updates","/rules","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  const page = fs.createReadStream(path.join(__dirname, "index.html"));
-  page.on("error", () => { if (!res.headersSent) res.writeHead(500); res.end(); });
-  page.pipe(res);
+  const sendPage = () => {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    const page = fs.createReadStream(path.join(__dirname, "index.html"));
+    page.on("error", () => { if (!res.headersSent) res.writeHead(500); res.end(); });
+    page.pipe(res);
+  };
+  const run = /^\/game\/0*([1-9]\d{0,11})$/.exec(routePath);
+  if (run && PREVIEW_BOTS.test(req.headers["user-agent"] || "")) return void previewPage(req, res, run[1]).then((done) => { if (!done) sendPage(); }, failed);
+  sendPage();
 };
 // A malformed URL (for example "GET //") used to throw inside the handler and take the whole server down.
 const server = http.createServer((req, res) => {
