@@ -522,7 +522,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.15.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.15.1 - update log</button></footer>
   </div>
 </div>
 
@@ -564,6 +564,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.15.1</b><br>
+    - easier tool giving for admins, and a fix for signing in after a duel<br><br>
     <b>3.15.0</b><br>
     - bigger, clearer mine counter and timer<br>
     - the page scrolls with the mouse over the board again<br>
@@ -1179,6 +1181,7 @@ function handle(m) {
   else if (m.t === "chat_clear") { chat.length = 0; drawChat(); }
   else if (m.t === "chat_delete") { const idx = chat.findIndex((x) => x.id === m.id); if (idx >= 0) { chat.splice(idx, 1); drawChat(); } }
   else if (/^updates?(_|$)/.test(m.t)) Updates.receive(m);
+  else if (m.t === "tool_given") { toolResult = `<b>${m.ok ? "Done." : "Not given."}</b> ${esc(m.text)}`; if ($("gt-result")) $("gt-result").innerHTML = toolResult; }
   else if (m.t === "admin_state") { loaded("admin"); adminData = m; if (tab === "admin") drawPanel(); }
   else if (m.t === "me") {
     const firstLoad = !me;
@@ -1478,6 +1481,7 @@ const RUN_TUTORIAL_STEPS = [
   ["Mark mines", "Right-click a square, hold it on touch, or press F to place or remove a flag."],
   ["Chord and win", "When the flags around a number match it, click the number to open the remaining neighbours. Reveal every safe square to win."]
 ];
+let toolResult = "";
 function toolGiver(player) {
   const T = data.economy.tools, opt = (list) => list.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
   const pick = (id, label, list) => `<label>${label}<select id="${id}">${opt(list)}</select></label>`;
@@ -1485,11 +1489,12 @@ function toolGiver(player) {
   const stones = [["", "None"], ...Object.entries(T.stones).map(([k, s]) => [k, s.name])];
   return `<div class="sunk"><b>Give a tool${player ? " to " + esc(player.name) : ""}</b><div class="give-tool">
     ${pick("gt-type", "Tool", Object.entries(T.types).map(([k, t]) => [k, t.name]))}${pick("gt-rarity", "Rarity", T.rarities.map((r, i) => [i, r]))}${pick("gt-finish", "Finish", [["plain", "Plain"], ["brass", "Brass"], ["blued", "Blued"], ["gilded", "Gilded"]])}
-    ${num("gt-wear", "Wear (0 to 0.999)", "0 = mint", 'min="0" max="0.999" step="0.001"')}${num("gt-best", "Best it repairs to", "same as wear", 'min="0" max="0.999" step="0.001"')}
+    ${pick("gt-cond", "Condition", [["0", "Mint"], ["0.12", "Clean"], ["0.3", "Used"], ["0.55", "Worn"], ["0.9", "Battered"]])}
+    <label>Exact wear (0 to 1)<input id="gt-wear" inputmode="decimal" placeholder="from condition"></label><label>Best it repairs to<input id="gt-best" inputmode="decimal" placeholder="same as wear"></label>
     ${pick("gt-stone1", "Stone 1", stones)}${pick("gt-stone2", "Stone 2", stones)}${pick("gt-stone3", "Stone 3", stones)}
     ${num("gt-serial", "Serial number", "next in line", 'min="1"')}${num("gt-wins", "Wins on it", "0", 'min="0"')}${num("gt-copies", "How many", "1", 'min="1" max="20"')}
     <label>Engraving<input id="gt-tag" maxlength="20" placeholder="none"></label>${pick("gt-bound", "Trading", [["0", "Can be traded"], ["1", "Bound to them"]])}
-  </div><button type="button" id="gt-give" class="btn-go">Give tool</button></div>`;
+  </div><button type="button" id="gt-give" class="btn-go">Give tool</button><p id="gt-result" role="status">${toolResult}</p></div>`;
 }
 // wherever you are when a duel starts, go to the board
 function showDuelScreen() {
@@ -1752,7 +1757,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "gt-give") {
     const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first.");
     const v = (id) => $(id).value;
-    send("admin_give_tool", { targetId, type: v("gt-type"), rarity: Number(v("gt-rarity")), finish: v("gt-finish"), wear: v("gt-wear"), best: v("gt-best"), serial: v("gt-serial"), wins: v("gt-wins"), copies: v("gt-copies"), tag: v("gt-tag"), bound: v("gt-bound") === "1", stones: [v("gt-stone1"), v("gt-stone2"), v("gt-stone3")].filter(Boolean) });
+    send("admin_give_tool", { targetId, type: v("gt-type"), rarity: Number(v("gt-rarity")), finish: v("gt-finish"), wear: v("gt-wear").trim() || v("gt-cond"), best: v("gt-best"), serial: v("gt-serial"), wins: v("gt-wins"), copies: v("gt-copies"), tag: v("gt-tag"), bound: v("gt-bound") === "1", stones: [v("gt-stone1"), v("gt-stone2"), v("gt-stone3")].filter(Boolean) });
   }
   else if (b.id === "adm-delete") {
     const target = adminData.users.find((u) => u.id === $("adm-target").value); if (!target) return toast("Select a player first.");

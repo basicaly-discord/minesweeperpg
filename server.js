@@ -1416,8 +1416,8 @@ async function startDuel(a, b, mode) {
 }
 function sendDuel(duel, result) {
   const players = duel.players.map((id) => {
-    const u = db.users[id], g = games.get(id), total = g.w * g.h - g.m;
-    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isMod: !!u.mod, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
+    const u = db.users[id], g = games.get(id), total = g ? g.w * g.h - g.m : 1;
+    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isMod: !!u.mod, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel && g ? Math.floor((g.open.size / total) * 100) : 0 };
   });
   duel.players.forEach((id) => { if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result }); });
 }
@@ -2042,12 +2042,14 @@ const handlers = {
     sendAdminState(u); toast(u.id, `Updated ${target.name}.`);
   },
   admin_give_tool(u, msg) {
-    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
-    const out = Room.grant(target, { ...msg, tag: hideWords(String(msg.tag || "")) }, u.name); if (out.error) return toast(u.id, out.error);
+    if (!u.isAdmin) return; const target = userById(msg.targetId);
+    const say = (ok, text) => { send(u.id, { t: "tool_given", ok, text }); toast(u.id, text); };
+    if (!target) return say(false, "Target user not found.");
+    const out = Room.grant(target, { ...msg, tag: hideWords(String(msg.tag || "")) }, u.name); if (out.error) return say(false, out.error);
     const what = `${out.copies} x ${out.rarity} ${out.name}`;
     logMod(u, "GIVE_TOOL", target.name, `${what}, wear ${msg.wear || 0}, serial ${msg.serial || "next"}${msg.bound ? ", bound" : ""}`);
     if (target.id !== u.id) toast(target.id, `Admin ${u.name} gave you ${what}.`);
-    sendAdminState(u); toast(u.id, `Gave ${target.name} ${what}.`);
+    sendAdminState(u); say(true, `Gave ${target.name} ${what}. It is on their Tools page.`);
   },
   // back to a new account's progress. Name, password, friends, settings, rank as staff and any ban stay
   admin_reset_account(u, msg) {

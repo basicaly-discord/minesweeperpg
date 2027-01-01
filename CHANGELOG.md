@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.15.1
+- Tool giver: condition dropdown, comma decimals, wear of 1 accepted, and the result is shown under the button.
+- Signing in no longer fails part way when your duel opponent has left.
+
 ## 3.15.0
 - Mine counter and timer are bigger with higher contrast. The run line and footer are no longer dimmed.
 - The mouse wheel scrolls the page while the pointer is over the board.

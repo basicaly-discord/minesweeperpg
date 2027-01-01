@@ -7,7 +7,7 @@ test("an admin can make any tool; others cannot", () => {
   S.handlers.admin_give_tool(b, { ...msg, targetId: a.id }); assert.equal(tools(a).length, 0);
   S.handlers.admin_give_tool(a, msg); const [t] = tools(b); assert.deepEqual([t.rarity, t.finish, t.wear, t.serial, t.wins, t.tag, t.stones.length], [4, "gilded", 0, 1, 7, "gg", 3]);
   S.handlers.admin_give_tool(a, msg); assert.equal(tools(b).length, 1, "a serial is not handed out twice");
-  S.handlers.admin_give_tool(a, { ...msg, serial: "", wear: "2" }); S.handlers.admin_give_tool(a, { ...msg, serial: "", rarity: 9 }); assert.equal(tools(b).length, 1);
+  S.handlers.admin_give_tool(a, { ...msg, serial: "", wear: "abc" }); S.handlers.admin_give_tool(a, { ...msg, serial: "", rarity: 9 }); assert.equal(tools(b).length, 1);
   S.handlers.admin_give_tool(a, { ...msg, serial: "", copies: "3" }); assert.deepEqual(tools(b).map((x) => x.serial).sort(), [1, 2, 3, 4]);
 });
 test("reset erases progress and keeps the login", () => {
