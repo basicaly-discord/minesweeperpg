@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.21.0
+- Golden Wrench: red and black art and card, +25% gold and XP (was 15%), wears half as fast.
+
 ## 3.20.0
 - Contraband tier holding the Golden Wrench (+15% gold and XP). 0.1% chance per verified win on a custom board over 100 squares with difficulty 2,500 or more.
 

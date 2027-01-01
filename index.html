@@ -181,7 +181,9 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 tr.me-row td{font-weight:bold}
 .tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}
 .card.tl-card{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;margin:0;border-left:5px solid var(--rar);min-width:0}
-.r0{--rar:#8b8f94}.r1{--rar:#3f9a48}.r2{--rar:#2f6cb3}.r3{--rar:#8a49b8}.r4{--rar:#d98200}.r5{--rar:#9c0f1f}
+.r0{--rar:#8b8f94}.r1{--rar:#3f9a48}.r2{--rar:#2f6cb3}.r3{--rar:#8a49b8}.r4{--rar:#d98200}.r5{--rar:#d11a2a}
+.card.tl-card.r5,.tl-found.r5,.tl-mini.r5{background:linear-gradient(135deg,#050505 45%,#4a060d);color:#fff;border:2px solid #d11a2a;border-left-width:6px}.tl-card.r5 small,.tl-card.r5 b{color:#fff}
+.tl-card.r5 .tl-pic,.tl-big.r5{background:radial-gradient(circle,#5c0a12,#050505 72%);border-color:#d11a2a;color:#fff}.rar.r5{background:#000;color:#ff4b55;border:1px solid #d11a2a}
 .rar{display:inline-block;padding:0 5px;background:var(--rar);color:#fff;font-size:11px;font-weight:700}
 .tl-pic{padding:4px;min-width:0;width:72px;height:72px;align-self:start}
 .tl-body{min-width:0;overflow-wrap:anywhere}
@@ -528,7 +530,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.20.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.21.0 - update log</button></footer>
   </div>
 </div>
 
@@ -572,6 +574,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.21.0</b><br>
+    - the Golden Wrench is now red and black, gives +25% gold and XP and wears half as fast<br><br>
     <b>3.20.0</b><br>
     - new Contraband tier with one item, the Golden Wrench: 0.1% on wins on custom boards over 100 squares with difficulty 2,500+<br><br>
     <b>3.19.0</b><br>
