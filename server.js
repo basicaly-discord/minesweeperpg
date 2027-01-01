@@ -287,7 +287,7 @@ for (const item of Object.values(SHOP)) {
 }
 
 const GEAR = {
-  pickaxe: { name: "Pickaxe", icon: "pick", text: "+20% gold per level" },
+  pickaxe: { name: "Pickaxe", icon: "pick", text: "+5% gold per level" },
   gloves:  { name: "Gloves", icon: "gloves", text: "+1 bonus iron on every win per level" },
   amulet:  { name: "Amulet", icon: "amulet", text: "+10% XP per level" },
   helmet:  { name: "Helmet", icon: "helmet", text: "Dungeon: +1 starting heart at levels 1, 3 and 5" },
@@ -1581,6 +1581,7 @@ function resetAccount(u) {
   touch(u); flush();
   if (sockets.has(u.id)) { sendMe(u); toast(u.id, "An administrator reset your account's progress."); sockets.get(u.id).close(4001, "Account reset"); }
 }
+const Guide = require("./lib/guide");
 const Room = require("./lib/toolroom")({ db, touch, touchTool, touchMarket, send, sendMe, toast, pay, clean, addXP, isOnline: (id) => sockets.has(id) });
 let hideWords = Words.makeFilter();
 function sendLatestUpdate(id, fresh = false) {
@@ -1646,6 +1647,7 @@ const handlers = {
     await startFixed(u, "puzzle", { w: p.w, h: p.h, m: p.mines.length, start: p.start, board: { mine, num, noGuess: true } }, { puzzle: { id: p.id, name: p.name, tier: p.tier } });
     sendGame(u.id);
   },
+  guide(u) { send(u.id, { t: "guide", sections: Guide({ ECON, Tools, ACH, SHOP, GEAR, CRAFT, WARES, QUESTS, RANKS, THEMES, goldFor, prize: Events.prize }) }); },
   compete(u) { sendCompete(u); },
   async event_play(u, msg) {
     const week = weekId(), event = Events.forWeek(week), n = Number(msg.n);
@@ -2229,7 +2231,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|mods|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|mods|guide|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -2268,7 +2270,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/updates","/rules","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/guide","/play","/updates","/rules","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   const sendPage = () => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -2322,7 +2324,7 @@ wss.on("connection", (ws, req) => {
       if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin && !(u.mod && MOD_MESSAGES.has(msg.t))) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
-      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze", "puzzle_check", "puzzle_list", "compete", "tools", "market", "trade_view", "trade_offer"].includes(msg.t)) {
+      if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze", "puzzle_check", "puzzle_list", "compete", "guide", "tools", "market", "trade_view", "trade_offer"].includes(msg.t)) {
         ws.heavy = ws.heavy.filter((t) => now - t < 10000);
         if (ws.heavy.length >= 40) return toast(u.id, "Slow down a little and try again.");
         ws.heavy.push(now);

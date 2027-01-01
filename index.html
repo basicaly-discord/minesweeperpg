@@ -420,6 +420,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 .welcome-card .row{justify-content:center;margin-bottom:0}
 .run-tutorial{margin-bottom:0}
 #app-footer{padding:5px 10px}
+.guide details{border-bottom:1px solid var(--lo);padding:4px 0}.guide details:last-child{border-bottom:0}.guide summary{font-weight:700}.guide p{margin:4px 0 4px 14px}
 .give-tool{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:6px 0}
 .give-tool label{display:flex;flex-direction:column;gap:2px;font-size:11px}
 .give-tool select,.give-tool input{width:100%}
@@ -522,7 +523,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.15.2 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.16.0 - update log</button></footer>
   </div>
 </div>
 
@@ -547,6 +548,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 <script src="/client/art.js"></script>
 <script src="/client/sound.js"></script>
 <script src="/client/fx.js"></script>
+<script src="/client/guide.js"></script>
 <script src="/client/keys.js"></script>
 <script src="/client/difficulty.js"></script>
 <script src="/client/analysis.js"></script>
@@ -564,6 +566,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.16.0</b><br>
+    - new page under Rules: how to get everything, from gold to legendary tools<br><br>
     <b>3.15.2</b><br>
     - "play again" can no longer throw away an event or daily board while it loads<br><br>
     <b>3.15.1</b><br>
@@ -939,7 +943,7 @@ const chat = [];
 
 const GROUPS = {
   updates: [["updates", "Updates"]],
-  rules: [["rules", "Rules"]],
+  rules: [["rules", "Rules"], ["guide", "How to get things"]],
   play: [["play", "Play"], ["zini", "ZiNi calculator"]],
   compete: [["compete", "Weekly event"], ["ranks", "Leaderboards"]],
   puzzles: [["puzzles", "Puzzles"], ["pzedit", "Make a puzzle"]],
@@ -1015,11 +1019,11 @@ addEventListener("popstate", () => {
     const t = tabForPath(location.pathname); if (t) openTab(t);
   }
 });
-const TAB_PATHS = { play:"/play", updates:"/updates", rules:"/rules", controls:"/controls", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
+const TAB_PATHS = { guide:"/guide", play:"/play", updates:"/updates", rules:"/rules", controls:"/controls", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
 const PATH_TABS = { ...Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k])), "/profile": "settings" };
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
-const DATA_REQ = { history: ["history"], club: ["clubs"], online: ["online"], ranks: ["board"], admin: ["admin_state"] };
+const DATA_REQ = { history: ["history"], club: ["clubs"], online: ["online"], ranks: ["board"], admin: ["admin_state"], guide: ["guide"] };
 const loadState = {}, loadTimers = {};
 function requestFor(t) {
   if (!DATA_REQ[t]) return;
@@ -1183,6 +1187,7 @@ function handle(m) {
   else if (m.t === "chat_clear") { chat.length = 0; drawChat(); }
   else if (m.t === "chat_delete") { const idx = chat.findIndex((x) => x.id === m.id); if (idx >= 0) { chat.splice(idx, 1); drawChat(); } }
   else if (/^updates?(_|$)/.test(m.t)) Updates.receive(m);
+  else if (m.t === "guide") Guide.receive(m);
   else if (m.t === "tool_given") { toolResult = `<b>${m.ok ? "Done." : "Not given."}</b> ${esc(m.text)}`; if ($("gt-result")) $("gt-result").innerHTML = toolResult; }
   else if (m.t === "admin_state") { loaded("admin"); adminData = m; if (tab === "admin") drawPanel(); }
   else if (m.t === "me") {
@@ -1306,6 +1311,7 @@ function drawPanel() { markRun();
   else if (tab === "puzzles") h = PuzzleTab.html();
   else if (tab === "pzedit") h = PuzzleMaker.html();
   else if (tab === "compete") h = Compete.html();
+  else if (tab === "guide") h = Guide.html();
   else if (tab === "controls") h = Keys.html();
   else if (Tools.tabs.includes(tab)) h = Tools.html(tab);
   else if (tab === "history") {

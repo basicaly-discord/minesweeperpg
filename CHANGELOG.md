@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.16.0
+- "How to get things" page under Rules, built from the game's own numbers.
+- Pickaxe description now says +5% gold per level, which is what it always gave.
+
 ## 3.15.2
 - The old result box is removed as soon as an event board is requested, and a late "Play again" can no longer give up an event or daily board.
 
