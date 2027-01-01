@@ -83,3 +83,7 @@ There is no built-in default administrator username. Configure `ADMIN_USERS` or 
 - `scripts/check.js` — syntax and key-feature preflight checks.
 
 Numbers on the board come from the single sprite sheet `assets/tiles.png`; each theme only recolours them.
+
+## Art credits
+
+The extra board art is by howeverice (CC0), FrostC (CC BY-SA 4.0), Joe Strout, Clint Bellanger and Kenney (CC BY-SA 3.0) and Nathan Upchurch (CC BY-SA 4.0). Links, licences and changes: [assets/boards/CREDITS.md](assets/boards/CREDITS.md).

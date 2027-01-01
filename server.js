@@ -2009,6 +2009,12 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
+  if (req.method === "GET" && /^\/assets\/boards\/(retro|night|treasure|clean|cleandark)(-faces)?\.png$/.test(routePath)) {
+    try {
+      const image = fs.readFileSync(path.join(__dirname, routePath.slice(1)));
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Length": image.length, "Cache-Control": "public, max-age=86400" }); return res.end(image);
+    } catch { res.writeHead(404); return res.end(); }
+  }
   const spriteFiles = { "/assets/tiles.png": "tiles.png", "/assets/smileys.png": "smileys.png" };
   if (req.method === "GET" && spriteFiles[routePath]) {
     const assetPath = path.join(__dirname, "assets", spriteFiles[routePath]);

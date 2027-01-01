@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.0
+- Board art sets: Retro (howeverice), Night (FrostC), Treasure (Joe Strout, Clint Bellanger, Kenney), Clean and Clean Dark (Nathan Upchurch). Licences and changes are in assets/boards/CREDITS.md.
+- Animations redone as a few hard frames with pixel explosions. Openings uncover ring by ring, mines go off one after another, a win plants the last flags. Confetti, tumbling particles and the board wave are gone.
+
 ## 3.5.1
 - Fixed: chording with the mouse made no sound.
 

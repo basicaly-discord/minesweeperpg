@@ -64,8 +64,9 @@ const Keys = (() => {
   function html() {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map(([o, t]) => `<option value="${o}" ${binds[key] === o ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     const choice = (id, cur, list) => `<select id="${id}">${Object.entries(list).map(([k, t]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
-    return `<h3>Look and feel</h3><div class="sunk opt-grid">
-        <label for="opt-art">Board art</label>${choice("opt-art", Fx.cfg.art, Fx.ARTS)}<label for="opt-fx">Animation</label>${choice("opt-fx", Fx.cfg.level, Fx.LEVELS)}</div>
+    return `<h3>Board art</h3><div class="art-grid">${Object.entries(BoardArt.SETS).map(([k, a]) => `<button type="button" data-art-pick="${k}" aria-pressed="${Fx.cfg.art === k}" class="${Fx.cfg.art === k ? "on" : ""}"><span class="art-prev" aria-hidden="true">${BoardArt.preview(k)}</span><b>${a.name}</b><small>${a.by}</small></button>`).join("")}</div>
+      <p class="hint">Your theme colours and number style show on Sharp and Pixel. The other sets have their own colours.</p>
+      <h3>Animation</h3><div class="sunk opt-grid"><label for="opt-fx">Animation</label>${choice("opt-fx", Fx.cfg.level, Fx.LEVELS)}</div>
       <h3>Sound</h3><div class="sunk"><div class="opt-grid"><label>Sound</label>${sel("sfx", [["on", "On"], ["off", "Off"]])}<label for="opt-pack">Click sound</label><span class="row" style="margin:0">${choice("opt-pack", Sound.cfg.pack, Sound.PACKS)}<button type="button" data-sound="press">Try it</button></span>
         <label for="opt-vol">Volume</label><span><input type="range" id="opt-vol" min="0" max="100" value="${Sound.cfg.volume}"> <output>${Sound.cfg.volume}%</output></span></div>
         <details><summary>Set each sound</summary><p class="hint">Press a name to hear it.</p><div class="opt-grid">${Object.entries(Sound.EVENTS).map(([k, t]) => `<button type="button" data-sound="${k}">${t}</button><span><input type="range" min="0" max="100" value="${Sound.level(k)}" data-each="${k}" aria-label="${t} volume"> <output>${Sound.level(k)}%</output></span>`).join("")}</div></details></div>
@@ -77,6 +78,7 @@ const Keys = (() => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.key) { waiting = b.dataset.key; drawPanel(); document.querySelector(`[data-key="${waiting}"]`)?.focus(); }
     else if ("keyReset" in b.dataset) { for (const a of Object.keys(ACTIONS)) map[a] = ACTIONS[a][1]; save(); drawPanel(); }
+    else if (b.dataset.artPick) { Fx.set("art", b.dataset.artPick); drawPanel(); }
     else if (b.dataset.sound) Sound.test(b.dataset.sound);
     else if (waiting) { waiting = ""; if (tab === "controls") drawPanel(); }
   });
@@ -87,7 +89,7 @@ const Keys = (() => {
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.id === "opt-art") Fx.set("art", t.value); else if (t.id === "opt-fx") Fx.set("level", t.value);
+    if (t.id === "opt-fx") Fx.set("level", t.value);
     else if (t.id === "opt-pack") { Sound.cfg.pack = t.value; Sound.save(); Sound.test("press"); }
     else if (t.id === "opt-vol") Sound.test("press"); else if (t.dataset?.each) Sound.test(t.dataset.each);
   });

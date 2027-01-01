@@ -199,18 +199,18 @@ tr.me-row td{font-weight:bold}
 .key-grid{grid-template-columns:repeat(2,minmax(150px,1fr) 110px);margin-bottom:6px}.key-grid button{width:100%;justify-content:center;font-weight:700}
 @media(max-width:640px){.key-grid{grid-template-columns:1fr 110px}.opt-grid{grid-template-columns:110px minmax(0,1fr)}}
 #fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
-/* board feel; nothing grows past its own square, so the board never gets scrollbars */
-@keyframes fx-bob{0%{transform:scale(.8)}45%{transform:translateY(-10%) scale(.98)}75%{transform:translateY(2%) scale(.96)}100%{transform:none}}
-@keyframes fx-pop{0%{transform:scale(.72);filter:brightness(1.25)}60%{transform:translateY(-7%) scale(1)}100%{transform:none;filter:none}}
-@keyframes fx-flag{0%,100%{transform:none}30%{transform:scale(.86)}}
-@keyframes fx-drop{0%{transform:translate(-50%,-125%) rotate(-14deg)}55%{transform:translate(-50%,-46%) rotate(4deg)}75%{transform:translate(-50%,-56%)}100%{transform:translate(-50%,-50%)}}
-@keyframes fx-mine{0%{transform:scale(.2)}60%{transform:scale(1) translateY(-6%)}100%{transform:none}}
-@keyframes fx-wave{0%,100%{transform:none}40%{transform:translateY(-20%) scale(.94);filter:brightness(1.2)}}
-@keyframes fx-shake{0%,100%{transform:none}10%{transform:translate(-9px,5px)}25%{transform:translate(8px,-6px)}40%{transform:translate(-6px,-4px)}55%{transform:translate(5px,4px)}70%{transform:translate(-3px,2px)}85%{transform:translate(2px,-1px)}}
-.fx-bob{animation:fx-bob .2s ease-out}.fx-pop{animation:fx-pop .2s ease-out var(--wait,0ms) backwards}
-.fx-flag{animation:fx-flag .22s ease-out}.fx-flag::after{animation:fx-drop .22s ease-out}
-.fx-mine{animation:fx-mine .24s ease-out var(--wait,0ms) backwards}.fx-wave{animation:fx-wave .42s ease-in-out var(--wait,0ms)}
-.fx-shake{animation:fx-shake .42s linear}
+/* board feel: a few hard frames. Nothing leaves its own square to the right or below, so the board never gets scrollbars */
+@keyframes fx-bob{0%{transform:scale(.9)}34%{transform:translateY(-3px)}67%{transform:translateY(-2px)}100%{transform:none}}
+@keyframes fx-flag{0%{transform:translateY(-4px)}50%{transform:scale(.94)}100%{transform:none}}
+@keyframes fx-jolt{0%{transform:translate(-5px,3px)}25%{transform:translate(4px,-3px)}50%{transform:translate(-3px,-1px)}75%{transform:translate(1px,1px)}100%{transform:none}}
+@keyframes fx-blink{0%,40%,80%{visibility:hidden}20%,60%,100%{visibility:visible}}
+.fx-bob{animation:fx-bob .13s step-end}.fx-flag{animation:fx-flag .1s step-end}.fx-jolt{animation:fx-jolt .2s step-end}.fx-blink{animation:fx-blink .8s step-end}
+#board>.cell.late.late{background:var(--cover);border:var(--bevel,max(2px,calc(var(--cell)/11))) solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
+#board>.cell.late.late::after,#board>.cell.late.late::before{display:none}
+.art-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.art-grid button{display:grid;justify-items:start;justify-content:start;gap:3px;padding:8px;text-align:left;white-space:normal;align-content:start}
+.art-grid small{white-space:normal}
+.art-prev{--cell:26px;display:flex}.art-prev i{display:block;width:26px;height:26px;flex:none}.art-prev b{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
 @media(hover:hover){#board .cell:not(.open):not(.flag):hover{filter:brightness(1.07)}}
 [data-art=sharp] :is(#board,.replay-board,.mini-board) .cell:not(.open):not(.down){background-image:linear-gradient(145deg,rgba(255,255,255,.26),rgba(255,255,255,0) 45%,rgba(0,0,0,.09))}
 [data-art=sharp] :is(#board,.replay-board) .cell.open:not(.boom){background-image:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,0) 30%)}
@@ -465,7 +465,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.5.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.6.0 - update log</button></footer>
   </div>
 </div>
 
@@ -503,6 +503,9 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.6.0</b><br>
+    - 5 new board art sets by other artists, pick one under Profile, Keys, Sound & Effects<br>
+    - redid the animations. short and snappy like an arcade game, no confetti<br><br>
     <b>3.5.1</b> - the board update<br>
     - squares bob when you click, openings ripple out, mines explode, wins throw confetti<br>
     - 6 click sound sets plus new sounds for everything. volume for each one<br>
@@ -1333,12 +1336,15 @@ function drawGame(changed) {
   const cells = board.children;
   if (changed) { changed.forEach(paintNumber); board.querySelectorAll(".wait").forEach((c) => c.classList.remove("wait")); }
   else {
+    // a redraw in the middle of a blast or a win must not lift the covers early
+    const late = game.status === "ready" ? [] : [...board.querySelectorAll(".late")];
     for (const c of cells) { c.className = "cell"; c.textContent = ""; }
     game.cells.forEach(paintNumber); for (const i of game.flags) cells[i].className = "cell flag";
     if (game.status === "won") for (const i of game.mines) cells[i].className = "cell flag";
     else for (const i of game.mines) if (!game.flags.includes(i)) cells[i].className = "cell open mine";
     for (const i of game.boom) cells[i].className = "cell open boom";
     if (game.status === "lost" && game.kind !== "dungeon") for (const i of game.flags) if (!game.mines.includes(i)) cells[i].className = "cell open mine wrong";
+    for (const c of late) c.classList.add("late");
   }
   for(let i=0;i<cells.length;i++){const c=cells[i],open=c.classList.contains("open"),flagged=c.classList.contains("flag"),mine=c.classList.contains("mine")||c.classList.contains("boom"),n=Number(c.textContent)||0;c.setAttribute("role","gridcell");c.tabIndex=i===keyboardCell?0:-1;c.setAttribute("aria-label","Row "+(Math.floor(i/game.w)+1)+", column "+(i%game.w+1)+": "+(mine?"mine":flagged?"flagged":open?(n?n+" adjacent mines":"empty, safe"):"covered"));}
   board.setAttribute("aria-activedescendant","mine-cell-"+keyboardCell);
