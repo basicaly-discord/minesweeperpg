@@ -527,7 +527,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.17.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.18.0 - update log</button></footer>
   </div>
 </div>
 
@@ -570,6 +570,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.18.0</b><br>
+    - owner panel for the game owner<br><br>
     <b>3.17.1</b><br>
     - OWNER tag moved to the right name, MrMCC<br><br>
     <b>3.17.0</b><br>
@@ -1366,6 +1368,7 @@ function drawPanel() { markRun();
         <div class="row"><input id="give-title" placeholder="New title (- removes it)" style="width:200px"><select id="give-font"><option value="">Keep name font</option>${fOpts}</select><button id="give-apply" class="btn-go">Give / Apply</button></div>
       </div>
       ${toolGiver(selectedUser)}
+      ${me.isOwner ? `<div class="sunk"><b>Owner panel</b><p><small>Applies to the player picked above, which can be you.</small></p><div class="row"><label>Amount <input type="number" id="own-amount" min="1" max="999" value="10" style="width:75px"></label>${[["stones", "Give that many of every stone"], ["charms", "Give that many of both charms"], ["level", "Set level to that"], ["gear", "Max all gear"], ["unlock", "Unlock all cosmetics and awards"]].map(([k, t]) => `<button type="button" data-own="${k}">${t}</button>`).join("")}</div></div>` : ""}
       <h4>Mod log</h4>` + table(["Time", "Admin", "Action", "Target", "Detail"], (adminData.modLog || []).map((l) => `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${esc(l.admin)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join(""));
   } else if (tab === "gear") {
     h = `<p>gear only does stuff in solo and dungeon.</p><div class="cards">${data.gear.map((g) => `<div class="card ${g.level === 5 ? "done" : ""}"><b>${ICONS[g.icon] || ""} ${g.name}</b> Lv ${g.level}/5<div class="bar"><i style="width:${g.level * 20}%"></i></div><p>${g.text}</p>${g.cost ? `<small>${costText(g.cost)}</small><br><button data-act="upgrade" data-id="${g.id}" class="btn-go">Upgrade</button>` : "<b>MAX</b>"}</div>`).join("")}</div>`;
@@ -1793,6 +1796,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "adm-lock-duels") send("admin_toggle_duels");
   else if (b.id === "drop-send") send("admin_gift_drop", { label: $("drop-label").value, gold: $("drop-gold").value, iron: $("drop-iron").value, gems: $("drop-gems").value, tokens: $("drop-tokens").value });
   else if (d.adm) { const targetId = $("adm-target")?.value; if (!targetId) return toast("Select a player first."); if (["ban","tempban","toggle_admin","adjust_elo","force_logout"].includes(d.adm) && !confirm(`Confirm ${d.adm.replaceAll("_"," ")} for this player?`)) return; send("admin_mod", { targetId, action: d.adm, eloDelta: $("adm-elo-delta")?.value, minutes: $("adm-mins")?.value, hours: $("adm-hrs")?.value, reason: $("adm-reason")?.value }); }
+  else if (b.dataset.own) send("admin_owner", { targetId: $("adm-target").value, action: b.dataset.own, amount: $("own-amount").value });
   else if (b.id === "give-apply") send("admin_give", { targetId: $("adm-target").value, gold: $("give-gold").value, iron: $("give-iron").value, gems: $("give-gems").value, tokens: $("give-tokens").value, xp: $("give-xp").value, title: $("give-title").value === "-" ? "" : $("give-title").value || undefined, textFont: $("give-font").value });
   else if (d.act === "buy" && !confirm(`Buy this for your in-game currency? ${b.closest("tr,.card")?.querySelector("td,b")?.textContent.trim() || ""}`)) return;
   else if (d.try !== undefined) tryTheme(d.try);

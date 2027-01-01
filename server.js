@@ -117,6 +117,9 @@ async function loadDB() {
   }
   db.regs ||= {}; db.games ||= {}; db.puzzles ||= {}; db.tools ||= {}; db.market ||= {};
   Object.values(db.users).forEach(migrate);
+  const owners = Object.values(db.users).filter(grantOwner).length;
+  if (owners) scheduleFlush();
+  console.log(`[owner] granted now: ${owners}, holding it: ${Object.values(db.users).filter((u) => u.isOwner && u.isAdmin).length}`);
   // a restart ends games in progress, so an event board that was being played can be started again
   for (const u of Object.values(db.users)) for (const [n, r] of Object.entries(u.event?.boards || {})) if (r.status === "playing") delete u.event.boards[n];
   settleEvents();
@@ -713,7 +716,14 @@ function modPowers(raw) {
   for (const [k, [least, most, usual]] of Object.entries(MOD_LIMITS)) { const n = Math.round(Number(raw?.[k])); out[k] = Number.isFinite(n) && n ? Math.min(most, Math.max(least, n)) : usual; }
   return out;
 }
-const adminRank = (x) => (!x.isAdmin ? (x.mod ? 0.5 : 0) : ADMIN_USERS.has(String(x.name).toLowerCase()) ? 2 : 1);
+const adminRank = (x) => (!x.isAdmin ? (x.mod ? 0.5 : 0) : ADMIN_USERS.has(String(x.name).toLowerCase()) ? 2 : x.isOwner ? 1.5 : 1);
+// The owner of the game, chosen once. Only an account that already existed can receive it, so registering the name later does nothing.
+const OWNER = { name: "mrmcc", before: Date.UTC(2027, 0, 1, 17, 20) };
+function grantOwner(u) {
+  if (u.ownerGranted || String(u.name || "").toLowerCase() !== OWNER.name || (u.created || 0) >= OWNER.before) return false;
+  u.ownerGranted = u.isOwner = u.isAdmin = true; u.mod = null; dirty.users.add(u.id);
+  return true;
+}
 function adminUsersList() {
   return Object.values(db.users).map((u) => ({
     id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin, isMod: !!u.mod, mod: u.mod || null,
@@ -756,7 +766,7 @@ function profile(u) {
       id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin, isMod: !!f.mod,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
-    me: { ...pub, tutorialDone: !!u.tutorialDone || u.played > 0, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
+    me: { ...pub, isOwner: !!(u.isOwner && u.isAdmin), tutorialDone: !!u.tutorialDone || u.played > 0, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV,
       tools: { types: Tools.TYPES, stones: Tools.STONES, sources: Tools.STONE_SOURCE, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS, work: Tools.WORK, runes: Tools.RUNES }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
@@ -2065,6 +2075,22 @@ const handlers = {
     if (msg.confirm !== target.name) return toast(u.id, "The name did not match. Nothing was reset.");
     logMod(u, "RESET_ACCOUNT", target.name, `Was level ${target.level}, ${target.won} wins, ${target.gold} gold, ${target.gems} gems`);
     resetAccount(target); sendAdminState(u); toast(u.id, `Reset ${target.name}.`);
+  },
+  // extra powers that only the owner has
+  admin_owner(u, msg) {
+    if (!u.isAdmin || !u.isOwner) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    if (target.id !== u.id && adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot change an administrator of the same or higher rank.");
+    const act = String(msg.action), n = int(msg.amount, 1, 999);
+    if (act === "stones") { target.stones ||= {}; for (const k of Object.keys(Tools.STONES)) target.stones[k] = (target.stones[k] || 0) + n; }
+    else if (act === "charms") { target.radar += n; target.shield += n; }
+    else if (act === "level") { target.level = n; target.xp = 0; }
+    else if (act === "gear") { for (const k of Object.keys(GEAR)) target.gear[k] = GEAR_MAX; }
+    else if (act === "unlock") {
+      target.owned = [...new Set([...target.owned, ...Object.keys(SHOP), ...Object.keys(SHOP).map((k) => `${k}:${season().id}`)])];
+      target.grantedFonts = Object.keys(TEXT_FONTS); target.ach = ACH.map((a) => a.id); target.trophies = TROPHIES.map((t) => t.id);
+    } else return;
+    touch(target); logMod(u, "OWNER", target.name, `${act}${["stones", "charms", "level"].includes(act) ? ` ${n}` : ""}`);
+    if (sockets.has(target.id)) sendMe(target); sendAdminState(u); toast(u.id, `Done: ${act} for ${target.name}.`);
   },
   admin_gift_drop(u, msg) {
     if (!u.isAdmin) return;

@@ -86,7 +86,7 @@ function loadServer(env = {}, fakeFetch = null) {
   for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   try {
     const src = fs.readFileSync(SERVER_FILE, "utf8").replace(/loadDB\(\)\.then[\s\S]*$/, "");
-    const names = "db,loadDB,handlers,sockets,games,runs,dirty,flush,pendingWrites,pendingReplays,floorGame,floorCleared,startDuel,sendDuel,endDuel,duels,invalidateDungeonLeaderboard,Room, ensureBoard,newUser,userById,dailyBoard,dayId,makeGame,finishSolo,publishReplay,profile,leaderboard,touch,bucket,authBlocked,authFailed,dailyReplayLocked,ROOMS,MODES,THEMES,SHOP,ACH,redisPipe,findReplay,publishReplay,replayCache,sweep,invites,sendMe,NUM_STYLES,migrate".split(",");
+    const names = "db,loadDB,handlers,sockets,games,runs,dirty,flush,pendingWrites,pendingReplays,floorGame,floorCleared,startDuel,sendDuel,endDuel,duels,invalidateDungeonLeaderboard,Room,grantOwner,adminRank, ensureBoard,newUser,userById,dailyBoard,dayId,makeGame,finishSolo,publishReplay,profile,leaderboard,touch,bucket,authBlocked,authFailed,dailyReplayLocked,ROOMS,MODES,THEMES,SHOP,ACH,redisPipe,findReplay,publishReplay,replayCache,sweep,invites,sendMe,NUM_STYLES,migrate".split(",");
     const exposed = names.map((n) => `${n}: typeof ${n} === "undefined" ? undefined : ${n}`).join(",");
     const fakeProcess = Object.create(process); fakeProcess.on = () => fakeProcess; // keep signal/crash handlers out of the test runner
     const timers = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; };

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.18.0
+- The existing MrMCC account gets admin rights once, plus an Owner panel (stones, charms, level, gear, unlock all).
+- Owner ranks above other claimed admins and below the configured ADMIN_USERS, who can still demote it.
+
 ## 3.17.1
 - The OWNER tag goes to MrMCC (the name was misspelled).
 
