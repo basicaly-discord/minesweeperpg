@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.1
+- Scripted play no longer counts. Every move's timing is checked, not just the average: impossible bursts after a wait and machine-even clicking are caught. Applies to solo, puzzles, events, duels and dungeons. Lag is told apart by the browser's own click times.
+- Caught runs pay nothing, set no records and appear in the admin log as FAST_MOVES. Nobody is banned automatically.
+
 ## 3.9.0
 - Community updates page: admins write, edit, pin and delete posts with formatting, emojis and a live preview. Four kinds of post that readers can filter. Optional banner for everyone online.
 - Emojis in chat, whispers and updates, with a picker and suggestions after ":".

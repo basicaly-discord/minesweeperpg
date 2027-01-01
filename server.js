@@ -960,6 +960,7 @@ function endRun(u, run, abandoned = false) {
 }
 
 function floorCleared(u, run) {
+  if (!checkMoves(u, run.game, `Dungeon floor ${run.floor}`)) invalidateDungeonLeaderboard(u, run);
   const g = run.game, boss = !!ROOMS[run.room].boss;
   run.replayFloors ||= [];
   const floorReplay = dungeonReplayFloor(run, g, "Won");
@@ -989,8 +990,10 @@ function floorCleared(u, run) {
   if (run.relics.includes("prism") && run.floor % 2 === 0) gems++;
   const xp = Math.floor((5 + run.floor * 2) * 0.5 * (run.relics.includes("sage") ? 1.5 : 1) * (g.assisted ? 0.5 : 1));
   if (g.assisted) { gems = Math.floor(gems * 0.5); note = [note, "Radar used: this floor's material rewards were reduced by 50%."].filter(Boolean).join(" "); }
-  u.gold += gold; u.iron += iron; u.gems += gems; run.loot += gold;
-  addXP(u, xp);
+  const paid = g.fast ? 0 : 1; // a script earns nothing
+  if (!paid) { gold = gems = 0; note = FAST_NOTE; }
+  u.gold += gold; u.iron += iron * paid; u.gems += gems; run.loot += gold;
+  addXP(u, xp * paid);
   run.cellsOpened += g.cellsOpened || 0;
   const topaz = !run.assisted && !g.assisted && Room.onFloor(u, run.floor, boss);
   if (!run.assisted) {
@@ -1017,7 +1020,7 @@ function floorCleared(u, run) {
   send(u.id, {
     t: "win_popup", mode: "Dungeon Floor " + run.floor + (boss ? " (Boss)" : ""), note, time: +time.toFixed(2), bv, bvs: +(bv / time).toFixed(2), zini,
     eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2),
-    found: { stones: topaz ? ["topaz"] : [] }, gains: { gold, iron, xp, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: run.assisted || g.assisted, reducedRewards: g.assisted, runLoot: run.loot, trophies,
+    found: { stones: topaz ? ["topaz"] : [] }, gains: { gold, iron: iron * paid, xp: xp * paid, gems }, streak: u.streak, bestStreak: u.bestStreak, pb: false, assisted: run.assisted || g.assisted, reducedRewards: g.assisted, runLoot: run.loot, trophies,
   });
 }
 
@@ -1067,9 +1070,9 @@ function saveRun(u, g, result) {
   g.ended ||= Date.now();
   const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), bv = threeBV(g.board, g.w, g.h);
   const mode = g.kind === "daily" ? "daily" : g.mode, clicks = Math.max(1, g.clicks), won = result === "Won";
-  const verified = won && !g.assisted && !["custom", "puzzle", "event"].includes(mode) && Runs.plausible(time, bv, g.clicks);
+  const verified = won && !g.assisted && !["custom", "puzzle", "event"].includes(mode) && !g.fast && Runs.plausible(time, bv, g.clicks);
   const zini = won ? boardZiNi(g.board, g.w, g.h) : undefined;
-  const entry = { gameId: g.gameId, mode, result, zini, assisted: !!g.assisted, verified, time, started: g.started, created: g.ended, w: g.w, h: g.h, m: g.m,
+  const entry = { gameId: g.gameId, mode, result, zini, assisted: !!g.assisted, ...(g.fast && { fast: true }), verified, time, started: g.started, created: g.ended, w: g.w, h: g.h, m: g.m,
     bv, bvs: won ? +(bv / time).toFixed(2) : 0, eff: won ? Math.round((bv / clicks) * 100) : 0,
     clicks: g.clicks, leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords };
   Runs.addHistory(u, entry);
@@ -1090,6 +1093,7 @@ function keepReplay(u, replay) {
   u.replays = [meta, ...(u.replays || []).filter((r) => r.gameId !== replay.gameId)].slice(0, 50);
 }
 function finishSolo(u, g, won) {
+  if (won) checkMoves(u, g, modeName(g.mode));
   g.status = won ? "won" : "lost"; g.ended = Date.now(); u.played++;
   const daily = g.kind === "daily";
   // a custom board is paid according to how hard it is
@@ -1098,7 +1102,7 @@ function finishSolo(u, g, won) {
   if (g.cellsOpened > 0 && !g.assisted && g.mode !== "custom") { count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened; }
   const replay = saveRun(u, g, won ? "Won" : "Lost");
   const time = Math.max(0.01, (g.ended - g.started) / 1000), bv = won ? threeBV(g.board, g.w, g.h) : 0;
-  const official = !g.assisted && (!won || Runs.plausible(time, bv, g.clicks));
+  const official = !g.assisted && (!won || (!g.fast && Runs.plausible(time, bv, g.clicks)));
   if (mode && !custom && official) streak(u, won);
   if (won) {
     const zini = replay?.zini ?? boardZiNi(g.board, g.w, g.h);
@@ -1107,7 +1111,7 @@ function finishSolo(u, g, won) {
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "", pbs = [], loot = null;
     const run = { gameId: g.gameId, time: +time.toFixed(2), bv, clicks, zini };
     if (mode) {
-      const rewardMult = g.assisted ? 0.5 : official ? 1 : 0;
+      const rewardMult = g.fast ? 0 : g.assisted ? 0.5 : official ? 1 : 0;
       let paidWin = false;
       const paid = counter(u, "daily"), paidKey = "paid_" + (daily ? "daily" : g.mode);
       xp = Math.floor(mode.xp * rewardMult);
@@ -1134,7 +1138,7 @@ function finishSolo(u, g, won) {
           if (!u.seasonBest[g.mode] || time < u.seasonBest[g.mode]) u.seasonBest[g.mode] = +time.toFixed(2);
         }
         if (paidWin) { loot = Room.onWin(u, daily ? "daily" : g.mode, { gold, xp }, { eff, time, board: daily ? "intermediate" : baseMode(g.mode) }); gold += loot.extra.gold; iron += loot.extra.iron; xp += loot.extra.xp; gems += loot.extra.gems; }
-      } else if (!g.assisted) note = "This run looked faster than is humanly possible, so it is not ranked.";
+      } else if (!g.assisted) note = FAST_NOTE;
     }
     if (custom) note = `${note} Difficulty ${Difficulty.score(g.w, g.h, g.m)}: ${Difficulty.name(Difficulty.score(g.w, g.h, g.m))}.`.trim();
     const trophies = official ? checkTrophies(u) : [];
@@ -1166,13 +1170,21 @@ function dailyBoard() {
   return (dailyCache = { id, w, h, m, start, board });
 }
 
-function recordReplayFrame(g, pressed, action, at) {
+function recordReplayFrame(g, pressed, action, at, tap) {
   if (!g.board || !g.replayFrames) return;
+  if (tap && (g.taps ||= []).length < 5000) g.taps.push(tap);
   if (g.replayFrames.length >= 5000) { g.replayTruncated = true; return; }
   const opened = [...g.open].slice(g._replayOpenCount || 0);
   g._replayOpenCount = g.open.size;
   g.replayFrames.push([Math.max(0, at - g.started), opened, [...g.flags], [...g.boom], pressed, action]);
 }
+// Looks at how a won board was played. A script's win is kept in the history but earns nothing.
+function checkMoves(u, g, what) {
+  g.fast = Runs.tooFast(g.taps);
+  if (g.fast) logMod({ name: "System" }, "FAST_MOVES", u.name, `${what} #${g.gameId || runs.get(u.id)?.gameId || "?"}: ${g.fast}`);
+  return !g.fast;
+}
+const FAST_NOTE = "No person can click that fast, so this run does not count and pays nothing.";
 // The board result is already decided here; rewards and history must not stop it reaching the player.
 function settle(u, g, finish) {
   try { finish(); } catch (e) {
@@ -1181,7 +1193,7 @@ function settle(u, g, finish) {
     toast(u.id, "Your game finished, but some of its rewards or history could not be saved.");
   }
 }
-function applyMove(u, g, type, i) {
+function applyMove(u, g, type, i, tap) {
   const pressedAt = Date.now();
   if (g.status !== "ready" && g.status !== "playing") return;
   const duel = g.kind === "duel" ? duels.get(u.id) : null;
@@ -1192,7 +1204,7 @@ function applyMove(u, g, type, i) {
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
     if (g.noFlags) return toast(u.id, "Flags are off in this event.");
-    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g, i, "flag", pressedAt); }
+    if (!g.open.has(i) && !g.boom.includes(i)) { g.flags.has(i) ? g.flags.delete(i) : g.flags.add(i); g.clicks++; g.rightClicks++; recordReplayFrame(g, i, "flag", pressedAt, tap); }
     return;
   }
   g.fresh = [];
@@ -1216,7 +1228,7 @@ function applyMove(u, g, type, i) {
   if (run) collect(u, run);
   // the mine goes in first, so the replay shows the move that lost
   if (hit >= 0) g.boom.push(hit);
-  recordReplayFrame(g, i, type, pressedAt);
+  recordReplayFrame(g, i, type, pressedAt, tap);
 
   if (hit >= 0) {
     if (duel) return endDuel(duel, duel.players.find((p) => p !== u.id), `${u.name} hit a mine`);
@@ -1250,6 +1262,7 @@ function puzzleRow(u, p) {
 }
 const puzzleList = (u) => [...Puzzles.official.values(), ...Object.values(db.puzzles)].map((p) => puzzleRow(u, p));
 function finishPuzzle(u, g, won) {
+  const fair = !won || checkMoves(u, g, `Puzzle "${g.puzzle.name}"`);
   g.status = won ? "won" : "lost"; g.ended = Date.now();
   const replay = saveRun(u, g, won ? "Won" : "Lost"), p = puzzleById(g.puzzle.id);
   if (!won) return;
@@ -1257,16 +1270,16 @@ function finishPuzzle(u, g, won) {
   u.puzzles ||= {};
   const first = !u.puzzles[g.puzzle.id], own = p?.by === u.id;
   let xp = 0;
-  if (first && p && !own) {
+  if (fair && first && p && !own) {
     p.solves = (p.solves || 0) + 1;
     const day = counter(u, "daily");
     if ((day.puzzles || 0) < 15) { day.puzzles = (day.puzzles || 0) + 1; xp = 15 + 10 * p.score; xp = Math.min(150, xp); addXP(u, xp); }
   }
-  u.puzzles[g.puzzle.id] = Math.min(time, u.puzzles[g.puzzle.id] || Infinity);
-  if (p && !own && (!p.best || time < p.best.time)) p.best = { name: u.name, time };
+  if (fair) u.puzzles[g.puzzle.id] = Math.min(time, u.puzzles[g.puzzle.id] || Infinity);
+  if (fair && p && !own && (!p.best || time < p.best.time)) p.best = { name: u.name, time };
   if (p?.by) touchPuzzle(p);
   send(u.id, { t: "win_popup", result: "Solved", replayId: replay?.id || null, mode: `Puzzle: ${g.puzzle.name}`, puzzleId: g.puzzle.id, time, clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
-    note: first ? "" : "You had already solved this one, so it pays no XP.", gains: { gold: 0, iron: 0, xp, gems: 0 }, streak: u.streak, bestStreak: u.bestStreak });
+    note: !fair ? FAST_NOTE : first ? "" : "You had already solved this one, so it pays no XP.", gains: { gold: 0, iron: 0, xp, gems: 0 }, streak: u.streak, bestStreak: u.bestStreak });
   touch(u);
 }
 
@@ -1312,10 +1325,11 @@ function settleEvents() {
   }
 }
 function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
+  if (won) checkMoves(u, g, "Weekly event");
   g.status = won ? "won" : result === "Lost" ? "lost" : "abandoned"; g.ended = Date.now(); u.played++;
   const replay = saveRun(u, g, result), { n, week } = g.event;
   const time = +Math.max(0.01, (g.ended - g.started) / 1000).toFixed(2), bv = threeBV(g.board, g.w, g.h), clicks = Math.max(1, g.clicks);
-  const counts = won && Runs.plausible(time, bv, g.clicks);
+  const counts = won && !g.fast && Runs.plausible(time, bv, g.clicks);
   if (g.cellsOpened > 0) { count(u, "cells", g.cellsOpened); u.cellsTotal += g.cellsOpened; }
   // a board finished after the week rolled over no longer counts
   if (u.event?.week === week) u.event.boards[n] = { status: won && !counts ? "Lost" : result, time, clicks, gameId: g.gameId };
@@ -1324,7 +1338,7 @@ function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
   touch(u);
   if (won) send(u.id, { t: "win_popup", result: "Cleared", replayId: replay?.id || null, mode: `Weekly event, board ${n + 1}`, event: true, time, bv, bvs: +(bv / time).toFixed(2), zini: replay?.zini ?? null, details: Runs.details(g, { time, bv, clicks, zini: replay?.zini }),
     eff: Math.round((bv / clicks) * 100), clicks, cps: +(clicks / time).toFixed(2), leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords, gameId: g.gameId, created: g.ended, w: g.w, h: g.h, m: g.m,
-    note: counts ? "" : "This run looked faster than is humanly possible, so it does not count.", toolBonus: loot?.extra, found: loot?.found, gains: { gold: 0, iron: loot?.extra.iron || 0, xp: counts ? 80 + loot.extra.xp : 0, gems: loot?.extra.gems || 0 }, streak: u.streak, bestStreak: u.bestStreak });
+    note: counts ? "" : FAST_NOTE, toolBonus: loot?.extra, found: loot?.found, gains: { gold: 0, iron: loot?.extra.iron || 0, xp: counts ? 80 + loot.extra.xp : 0, gems: loot?.extra.gems || 0 }, streak: u.streak, bestStreak: u.bestStreak });
   sendCompete(u);
 }
 function sendCompete(u) {
@@ -1379,9 +1393,10 @@ function endDuel(duel, winnerId, reason) {
   if (duel.over) return;
   duel.over = true;
   const w = db.users[winnerId], l = db.users[duel.players.find((p) => p !== winnerId)];
-  const key = dayId() + ":" + [w.id, l.id].sort().join(":"), played = pairCount.get(key) || 0;
-  pairCount.set(key, played + 1);
-  const rated = played < 5; let delta = 0;
+  const key = dayId() + ":" + [w.id, l.id].sort().join(":"), played = pairCount.get(key) || 0, won = games.get(winnerId);
+  const fair = !won || checkMoves(w, won, `Duel against ${l.name}`);
+  if (fair) pairCount.set(key, played + 1); else reason += ", but no person can click that fast, so this duel does not count";
+  const rated = fair && played < 5; let delta = 0;
   if (rated) {
     delta = Math.max(1, Math.round(32 * (1 - 1 / (1 + 10 ** ((l.elo - w.elo) / 400)))));
     w.elo += delta; l.elo = Math.max(100, l.elo - delta); w.peak = Math.max(w.peak, w.elo);
@@ -1389,7 +1404,8 @@ function endDuel(duel, winnerId, reason) {
     w.gold += goldFor(w, mode.gold * 2); w.iron += mode.iron + w.gear.gloves;
     addXP(w, mode.xp); addXP(l, 10); count(w, "wins"); count(w, "pvpWins"); clubPoints(w, 5); Room.onDuel(w);
   }
-  w.duelsWon++; l.duelsLost++; w.played++; l.played++;
+  if (fair) { w.duelsWon++; l.duelsLost++; }
+  w.played++; l.played++;
   award(w); award(l); touch(w); touch(l);
   for (const id of duel.players) {
     if (duels.get(id) !== duel) continue;
@@ -1968,7 +1984,7 @@ const handlers = {
   },
 };
 
-function move(u, type, msg) { const g = games.get(u.id); if (g && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < g.w * g.h) applyMove(u, g, type, msg.i); }
+function move(u, type, msg) { const g = games.get(u.id); if (g && Number.isInteger(msg.i) && msg.i >= 0 && msg.i < g.w * g.h) applyMove(u, g, type, msg.i, msg.tap); }
 
 /* ---------------- auth and server ---------------- */
 async function reserveGameId() {
@@ -2122,13 +2138,14 @@ wss.on("connection", (ws, req) => {
   const sameIpConnections = [...wss.clients].filter((client) => client.clientIp === ip).length;
   if (sameIpConnections >= MAX_CONNECTIONS_PER_IP) { ws.close(1008, "Too many connections from this network"); return; }
   ws.clientIp = ip;
-  let tokens = 160, last = Date.now(), badMessages = 0;
+  let tokens = 160, last = Date.now(), badMessages = 0, quiet = [0, 0];
   ws.heavy = []; ws.alive = true; ws.on("pong", () => (ws.alive = true)); ws.on("error", () => {});
   // Sockets that never log in are dropped, so they cannot sit on the per-address connection quota.
   const authTimer = setTimeout(() => { if (!ws.uid) ws.close(1008, "Authentication timeout"); }, 5 * 60 * 1000);
   ws.on("close", () => clearTimeout(authTimer));
   ws.on("message", (raw, isBinary) => {
-    const now = Date.now(); tokens = Math.min(160, tokens + (now - last) / 12); last = now;
+    const now = Date.now(); if (now - last >= 250) quiet = [now, now - last];
+    tokens = Math.min(160, tokens + (now - last) / 12); last = now;
     if (--tokens < 0) { if (tokens < -40) ws.close(1008, "Rate limit exceeded"); return; }
     if (isBinary) { if (++badMessages >= 5) ws.close(1008, "Invalid messages"); return; }
     try {
@@ -2147,6 +2164,8 @@ wss.on("connection", (ws, req) => {
         if (ws.heavy.length >= 40) return toast(u.id, "Slow down a little and try again.");
         ws.heavy.push(now);
       }
+      // when the move arrived, when the browser says it was made, and how long the line was silent just before
+      if (["reveal", "flag", "chord"].includes(msg.t)) msg.tap = [now, typeof msg.at === "number" ? msg.at : NaN, now - quiet[0] < 500 ? quiet[1] : 0];
       const result = handlers[msg.t](u, msg);
       if (result && typeof result.then === "function") result.catch((e) => {
         console.error("handler failed:", msg.t, e?.message || e);

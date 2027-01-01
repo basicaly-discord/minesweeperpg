@@ -120,7 +120,8 @@ function themeVars(id) {
     glow: th.night ? "drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)" : "none",
   };
   nums.forEach((c, i) => { vars["n" + (i + 1)] = c; });
-  const [radius, bevel, pattern] = SKINS[id] || ["0px", "max(2px,calc(var(--cell)/11))", flat];
+  // "initial" leaves the bevel to the stylesheet, which scales it to each board's own squares
+  const [radius, bevel, pattern] = SKINS[id] || ["0px", "initial", flat];
   Object.assign(vars, { radius, bevel, pattern });
   return vars;
 }

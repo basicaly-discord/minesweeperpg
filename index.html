@@ -147,7 +147,7 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 .key{display:inline-block;width:16px;height:16px;background:center/contain no-repeat;vertical-align:middle}
 .cell:focus-visible,.replay-pressed{outline:2px solid #ff8c00;outline-offset:-3px;z-index:2}
 
-.replay-board{position:relative;--cell:clamp(16px,3vw,28px);margin:8px auto}
+.replay-board{overflow-y:hidden;position:relative;--cell:clamp(16px,3vw,28px);margin:8px auto}
 .replay-cursor{position:absolute;z-index:5;left:0;top:0;width:14px;height:19px;pointer-events:none;background:#fff;clip-path:polygon(0 0,0 82%,23% 63%,40% 100%,60% 91%,43% 56%,74% 56%);filter:drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000)}
 .replay-cursor::after{content:""}
 .replay-cursor[data-action="reveal"],.replay-cursor[data-action="chord"]{background:#4691ff}
@@ -488,7 +488,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.9.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.9.1 - update log</button></footer>
   </div>
 </div>
 
@@ -529,6 +529,9 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.9.1</b><br>
+    - runs clicked by a script dont count anymore: no xp, gold, records or rating. goes for solo, puzzles, events, duels and dungeons<br>
+    - replays of small boards dont get a scrollbar<br><br>
     <b>3.9.0</b><br>
     - community updates: a page for news and events<br>
     - emojis in chat, whispers and updates. board numbers, mines, 50/50, the smiley and about 80 normal ones. type : to search<br>
@@ -1474,7 +1477,7 @@ function act(i, button) {
 function chord(i) {
   if (!game || game.status !== "playing" || Date.now() < started || !validCellIndex(i)) return;
   const cell = $("board").children[i]; if (!cell.classList.contains("open") || !cell.textContent) return;
-  if (!send("chord", { i })) return toast("Connection lost. Reconnecting…");
+  if (!send("chord", { i, at: Math.round(performance.now()) })) return toast("Connection lost. Reconnecting…");
   // only sounds when the flags match, so a wrong count is quiet
   const near = ZiNi.around(i, game.w, game.h), marked = near.filter((c) => game.flags.includes(c) || game.boom.includes(c)).length;
   if (marked === Number(cell.textContent) && near.some((c) => !["open", "flag"].some((k) => $("board").children[c].classList.contains(k)))) { Sound.play("chord"); Fx.press(i, cell); }
@@ -1482,7 +1485,7 @@ function chord(i) {
 function reveal(i) {
   if (!game || game.status === "won" || game.status === "lost" || Date.now() < started || !validCellIndex(i)) return;
   const cell = $("board").children[i]; if (["flag", "open", "wait"].some((c) => cell.classList.contains(c))) return;
-  if (!send("reveal", { i })) return toast("Connection lost. Reconnecting…");
+  if (!send("reveal", { i, at: Math.round(performance.now()) })) return toast("Connection lost. Reconnecting…");
   cell.classList.add("wait"); Sound.play("press"); Fx.press(i, cell);
   const pendingCell = cell;
   setTimeout(() => { if (pendingCell.isConnected && pendingCell.classList.contains("wait")) pendingCell.classList.remove("wait"); }, 2200);
@@ -1492,7 +1495,7 @@ function flag(i) {
   const cell = $("board").children[i]; if (cell.classList.contains("open") || cell.classList.contains("wait") || game.run?.choices?.length) return;
   if (game.run?.room?.noFlags) return toast("The Frost Witch froze your flags!");
   const on = !cell.classList.contains("flag");
-  if (!send("flag", { i })) return toast("Connection lost. Reconnecting…");
+  if (!send("flag", { i, at: Math.round(performance.now()) })) return toast("Connection lost. Reconnecting…");
   cell.classList.toggle("flag", on); game.flags = on ? game.flags.concat(i) : game.flags.filter((x) => x !== i);
   counter(); Sound.play(on ? "flag" : "unflag"); Fx.flag(cell, on);
 }

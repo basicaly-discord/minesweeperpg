@@ -69,7 +69,7 @@ function openReplay(source) {
   const model = replayModel(r), { frames, cursor, duration } = model;
   const modal = $("modal"), body = $("modal-body");
   $("modal-title").textContent = "Replay"; $("play").hidden = true; $("subnav").hidden = true; $("panel").hidden = false;
-  const facts = [new Date(r.created).toLocaleString(), `${r.w}×${r.h}, ${r.m} mines`, r.bv != null && `3BV ${r.bv}`, r.bvs ? `${r.bvs} 3BV/s` : null, r.eff ? `${r.eff}% efficiency` : null, `${frames.length} actions`, r.assisted && "Assisted"].filter(Boolean);
+  const facts = [new Date(r.created).toLocaleString(), `${r.w}×${r.h}, ${r.m} mines`, r.bv != null && `3BV ${r.bv}`, r.bvs ? `${r.bvs} 3BV/s` : null, r.eff ? `${r.eff}% efficiency` : null, `${frames.length} actions`, r.assisted && "Assisted", r.fast && "Not counted: clicked too fast for a person"].filter(Boolean);
   body.innerHTML = `<div class="sunk">
     <b>${esc(r.mode)} · ${esc(r.result)} · Run #${esc(r.gameId || "local")}</b> ${r.verified ? '<span class="badge-pill" title="Timed and checked by the server">✔ Verified</span>' : ""}
     <p><small>${facts.map(esc).join(" · ")}</small></p>
