@@ -312,6 +312,8 @@ a.who:hover{text-decoration:underline}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9a36}
 .dot.off{background:#8a8a8a}
 .admin-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 4px;background:#a61c1c;color:#fff}
+.mod-tag{background:#1f5f3a}
+.mod-powers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.mod-powers fieldset{min-width:0;margin:0;padding:4px 8px 8px;border:1px solid var(--lo)}.mod-powers label{display:flex;gap:6px;align-items:center;padding:3px 0}.mod-powers legend{font-weight:700}
 .player-title{display:inline-block;margin-right:2px;padding:0 4px;border:1px solid rgba(255,255,255,.55);font-size:10px;font-weight:700;color:#fff;white-space:nowrap}
 .tone-0{background:#174a83}.tone-1{background:#765018}.tone-2{background:#285b3c}.tone-3{background:#713b55}
 .tone-4{background:#4a4380}.tone-5{background:#8a3c25}.tone-6{background:#315e68}.tone-7{background:#55545a}
@@ -421,6 +423,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
             <div class="packet-title">Menu</div>
             <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
             <button data-group="updates" data-icon="megaphone"><span>Updates</span><span id="updates-dot" class="nav-dot" hidden>New</span></button>
+            <button data-group="rules" data-icon="list"><span>Rules</span></button>
             <button data-group="compete" data-icon="medal"><span>Compete</span></button>
             <button data-group="puzzles" data-icon="puzzle"><span>Puzzles</span></button>
             <button data-group="tools" data-icon="pick"><span>Tools & Market</span></button>
@@ -432,7 +435,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
           </div>
           <div class="packet p-admin" id="admin-packet" hidden>
             <div class="packet-title">Admin &amp; Mod</div>
-            <button data-group="admin" data-icon="lock"><span>Admin Panel</span></button>
+            <button data-group="admin" data-icon="lock"><span id="admin-label">Admin Panel</span></button>
           </div>
           <div class="packet">
             <button id="menu-mode" data-icon="grid"><span id="menu-label">More options</span></button>
@@ -488,7 +491,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.9.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.10.0 - update log</button></footer>
   </div>
 </div>
 
@@ -523,12 +526,16 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 <script src="/client/tools.js"></script>
 <script src="/client/emoji.js"></script>
 <script src="/client/updates.js"></script>
+<script src="/client/mods.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.10.0</b><br>
+    - the rules have their own page in the menu. updates is just news now<br>
+    - moderators. they have a MOD tag, and an admin picks what each one can do<br><br>
     <b>3.9.1</b><br>
     - runs clicked by a script dont count anymore: no xp, gold, records or rating. goes for solo, puzzles, events, duels and dungeons<br>
     - replays of small boards dont get a scrollbar<br><br>
@@ -814,7 +821,7 @@ const renderFlag = (code) => {
 const renderTitleBadge = (title) => { if (!title) return ""; let hash = 0; for (const ch of String(title)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="player-title tone-${hash % 8}">${esc(title)}</span>`; };
 const playerBadge = (p, link = false) => {
   const identity = `${renderPfp(p.avatar)}${p.online === true ? '<span class="dot" title="Online"></span>' : p.online === false ? '<span class="dot off" title="Offline"></span>' : ""}${renderFlag(p.country)}${renderTitleBadge(p.title)}<span class="tf-${esc(p.textFont || "default")}">${esc(p.name)}</span>`;
-  return `<span class="pchip">${link && p.id ? `<a class="who" href="/users/${encodeURIComponent(p.id)}" data-who="${esc(p.id)}">${identity}</a>` : `<span class="player-name">${identity}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : ""}</span>`;
+  return `<span class="pchip">${link && p.id ? `<a class="who" href="/users/${encodeURIComponent(p.id)}" data-who="${esc(p.id)}">${identity}</a>` : `<span class="player-name">${identity}</span>`}${p.isAdmin ? ` <span class="admin-tag">ADMIN</span>` : p.isMod || p.mod ? ` <span class="admin-tag mod-tag">MOD</span>` : ""}</span>`;
 };
 
 document.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", ICONS[b.dataset.icon]));
@@ -877,6 +884,7 @@ const chat = [];
 
 const GROUPS = {
   updates: [["updates", "Updates"]],
+  rules: [["rules", "Rules"]],
   play: [["play", "Play"], ["zini", "ZiNi calculator"]],
   compete: [["compete", "Weekly event"], ["ranks", "Leaderboards"]],
   puzzles: [["puzzles", "Puzzles"], ["pzedit", "Make a puzzle"]],
@@ -949,7 +957,7 @@ addEventListener("popstate", () => {
     const t = tabForPath(location.pathname); if (t) openTab(t);
   }
 });
-const TAB_PATHS = { play:"/play", updates:"/updates", controls:"/controls", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
+const TAB_PATHS = { play:"/play", updates:"/updates", rules:"/rules", controls:"/controls", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
 const PATH_TABS = { ...Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k])), "/profile": "settings" };
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
@@ -974,7 +982,7 @@ function openTab(t) {
   if (trying && t !== "styles") tryTheme("");
   requestFor(t);
   if (Tools.tabs.includes(t)) Tools.load(t);
-  if (t === "updates") { Updates.load(); Updates.mark(); }
+  if (Updates.tabs.includes(t)) { Updates.load(); if (t === "updates") Updates.mark(); }
   if (t === "puzzles") PuzzleTab.load();
   if (t === "compete") Compete.load();
   if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
@@ -1122,7 +1130,7 @@ function handle(m) {
     data = m; me = m.me;
     applyTheme(m.theme); applyNumbers(m.me.numStyle);
     drawLayout();
-    $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !me.isAdmin;
+    $("gift").hidden = !m.canClaimDaily; $("admin-packet").hidden = !isStaff(); $("admin-label").textContent = me.isAdmin ? "Admin Panel" : "Mod Panel";
     if (game) drawGame(); drawStats(); drawPanel();
     if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && route[2]) { needBoard=false; profileRequestId=route[2]; profileRequestActive=true; profileRequestPushUrl=false; tab="profile"; viewed=null; $("play").hidden=false; $("panel").hidden=false; $("subnav").hidden=false; updateNavActive(); $("panel").innerHTML='<div class="sunk">Loading player profile...</div>'; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) { needBoard=false; send("game_get",{id:route[2]}); } else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
   } else if (m.t === "game") {
@@ -1226,12 +1234,12 @@ const table = (head, body) => `<div class="scroll"><table><tr>${head.map((h) => 
 function drawPanel() { markRun();
   updateNavActive(); if (!data || tab === "play") return;
   let h = "";
-  if (tab === "admin" && !me.isAdmin) { tab = "play"; updateNavActive(); return; }
+  if (tab === "admin" && !isStaff()) { tab = "play"; updateNavActive(); return; }
   if (loadState[tab] === "error") { $("panel").innerHTML = errorBlock(tab); decorate($("panel")); return; }
   if (loadState[tab] === "loading" && !{ history: History.data, club: clubList.length, online: onlineList.length, ranks: rows.length, admin: adminData }[tab]) { $("panel").innerHTML = loadingBlock(); return; }
   if (tab === "zini") return ZiniCalc.mount($("panel"));
-  if (tab === "updates" && Updates.keep()) return;
-  if (tab === "updates") h = Updates.html();
+  if (Updates.tabs.includes(tab) && Updates.keep()) return;
+  if (Updates.tabs.includes(tab)) h = Updates.html();
   else if (tab === "puzzles") h = PuzzleTab.html();
   else if (tab === "pzedit") h = PuzzleMaker.html();
   else if (tab === "compete") h = Compete.html();
@@ -1239,7 +1247,8 @@ function drawPanel() { markRun();
   else if (Tools.tabs.includes(tab)) h = Tools.html(tab);
   else if (tab === "history") {
     h = History.html();
-  } else if (tab === "admin") {
+  } else if (tab === "admin" && !me.isAdmin) h = Mods.panel();
+  else if (tab === "admin") {
     const filtered = adminData.users.filter((u) => !adminFilter || (u.name + " " + u.id).toLowerCase().includes(adminFilter.toLowerCase()));
     const selectedId = $("adm-target")?.value || filtered[0]?.id || "";
     const selectedUser = adminData.users.find((u) => u.id === selectedId);
@@ -1255,7 +1264,7 @@ function drawPanel() { markRun();
         <div class="card"><small>Log entries</small><h3>${(adminData.modLog || []).length}</h3></div>
       </div>
       <div class="sunk"><b>Server controls</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
-      <div class="sunk"><b>Community updates</b><div class="row" style="margin-top:6px"><button id="adm-write-update" class="btn-go">Write an update</button><button data-tab="updates">See all updates</button></div></div>
+      <div class="sunk"><b>Community</b><div class="row" style="margin-top:6px"><button id="adm-write-update" class="btn-go">Write an update</button><button data-tab="updates">All updates</button><button data-tab="rules">Rules</button></div></div>
       <div class="sunk"><b>Word filter</b><p><small>Slurs are always hidden in chat, private messages and updates. Add your own words here, one per line. A star at the end also catches longer words: <code>word*</code></small></p><textarea id="adm-words" rows="4" aria-label="Blocked words">${esc((adminData.blockedWords || []).join("\n"))}</textarea><div class="row"><button id="adm-words-save" class="btn-go">Save filter</button></div></div>
       <div class="sunk"><b>Gift drop (all players):</b><div class="row" style="margin-top:6px"><input id="drop-label" placeholder="Drop label" style="width:160px">${curIcon("gold")}<input type="number" id="drop-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="drop-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="drop-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="drop-tokens" placeholder="Tokens" style="width:75px"><button id="drop-send" class="btn-go">Send Drop to All</button></div></div>
       <div class="sunk">
@@ -1269,6 +1278,7 @@ function drawPanel() { markRun();
           <span>Account</span><div class="row"><button data-adm="toggle_admin">${selectedUser?.isAdmin ? "Remove admin" : "Make admin"}</button><button data-adm="grant_all_trophies">Give all trophies</button><button id="adm-delete" class="btn-danger" ${selectedUser && selectedUser.id !== me.id ? "" : "disabled"}>Delete account</button></div>
         </div>
       </div>
+      ${Mods.editor(selectedUser)}
       <div class="sunk"><b>Adjust player:</b>
         <div class="row" style="margin-top:6px">${curIcon("gold")}<input type="number" id="give-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="give-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="give-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="give-tokens" placeholder="Tokens" style="width:75px">${curIcon("xp")}<input type="number" id="give-xp" placeholder="XP" style="width:75px"></div>
         <div class="row"><input id="give-title" placeholder="New title (- removes it)" style="width:200px"><select id="give-font"><option value="">Keep name font</option>${fOpts}</select><button id="give-apply" class="btn-go">Give / Apply</button></div>
@@ -1321,7 +1331,7 @@ function drawPanel() { markRun();
     const winRate = p.played ? Math.round(p.won / p.played * 100) + "%" : "—";
     const stats = { "ELO": p.elo, "Level": p.level, "Games won": p.won, "Games played": p.played, "Win rate": winRate, "Duels won": p.duelsWon, "Duels lost": p.duelsLost, "Current streak": p.streak, "Best streak": p.bestStreak, "Deepest floor": p.deepest, "Achievements": p.achievements, "Trophies": p.trophies, "Gear score": p.gear, "Best 3BV/s": p.bestBvs || "—" };
     h = `<div class="sunk">
-      <div class="me-card">${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h2 style="margin:0" class="tf-${esc(p.textFont || "default")}">${renderTitleBadge(p.title)}${esc(p.name)}</h2>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
+      <div class="me-card">${renderPfp(p.avatar,true)}<div style="min-width:0;flex:1"><div class="row" style="margin:0;gap:5px">${renderFlag(p.country)}<h2 style="margin:0" class="tf-${esc(p.textFont || "default")}">${renderTitleBadge(p.title)}${esc(p.name)}</h2>${p.isAdmin ? '<span class="admin-tag">ADMIN</span>' : p.isMod ? '<span class="admin-tag mod-tag">MOD</span>' : ""}</div><div class="sub">${p.online ? '<span class="dot"></span> Online' : '<span class="dot off"></span> Offline'} · ${esc(p.rank)} rank · Level ${p.level}</div></div></div>
       ${p.bio ? `<div class="sunk">${esc(p.bio)}</div>` : '<small>No bio yet.</small>'}
       <div class="sub profile-meta">Profile ID: #${esc(p.publicId ?? "—")} · Joined: ${p.created ? new Date(p.created).toLocaleDateString() : "—"}</div>
       <div class="row" style="margin-top:8px"><button type="button" data-tab="settings">Edit profile</button></div>
@@ -1625,7 +1635,7 @@ document.addEventListener("click", (e) => {
     send("setProfile", { avatarData }); clearPfpEditor(); toast("Profile picture saved.");
   }
   else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
-  else if (b.id === "adm-write-update") { Updates.draft ||= Updates.blank(); Updates.writing = true; openTab("updates"); }
+  else if (b.id === "adm-write-update") { if (Updates.draft?.type !== "news") Updates.draft = Updates.blank("news"); Updates.writing = true; openTab("updates"); }
   else if (b.id === "adm-words-save") send("admin_words", { words: $("adm-words").value });
   else if (b.id === "adm-clear-banned") {
     const list = adminData.users.filter((x) => x.bannedUntil > Date.now() && x.id !== me.id); if (!list.length) return toast("Nobody is banned.");
@@ -1721,8 +1731,8 @@ function drawChat() {
     const who = id
       ? `<a class="who chat-who" href="/users/${encodeURIComponent(id)}" data-who="${esc(id)}">${renderPfp(m.avatar)}${renderFlag(m.country)}${m.clubTag ? `<span class="chat-clan-tag">[${esc(m.clubTag)}]</span>` : ""}${renderTitleBadge(m.title)}<span class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</span></a>`
       : `${renderPfp(m.avatar)}${renderFlag(m.country)}${m.clubTag ? `<span class="chat-clan-tag">[${esc(m.clubTag)}]</span>` : ""}${renderTitleBadge(m.title)}<b class="tf-${esc(m.textFont || "default")}">${esc(m.from)}</b>`;
-    const del = (me?.isAdmin && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
-    return `<div><span>${when(m.ts)}${who}: ${chatText(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : ""}</span>${del}</div>`;
+    const del = (can("delete_msg") && m.ch === "global" && m.id) ? `<button data-del-msg="${m.id}" class="btn-danger" style="padding:0 3px" aria-label="Delete message">${ICONS.cross}</button>` : "";
+    return `<div><span>${when(m.ts)}${who}: ${chatText(m.text)} ${m.isAdmin ? `<span class="admin-tag">ADMIN</span>` : m.isMod ? `<span class="admin-tag mod-tag">MOD</span>` : ""}</span>${del}</div>`;
   }).join("") || `<div><small>No messages yet.</small></div>`;
   log.scrollTop = log.scrollHeight;
 }

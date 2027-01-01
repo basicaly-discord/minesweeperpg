@@ -109,6 +109,11 @@ async function loadDB() {
   if (!Array.isArray(db.modLog)) db.modLog = [];
   for (const k of Object.keys(LISTS)) if (!Array.isArray(db[k])) db[k] = [];
   hideWords = Words.makeFilter(db.blockedWords);
+  // updates used to have four kinds. A post called "Rules" moves to the rules page, everything else is news
+  for (const p of db.updates) {
+    const type = p.type === "rules" || (!db.updates.some((x) => x.type === "rules") && /^[^\p{L}]*(?:the )?rules[^\p{L}]*$/iu.test(p.title)) ? "rules" : "news";
+    if (type !== p.type) { p.type = type; touchList("updates"); }
+  }
   db.regs ||= {}; db.games ||= {}; db.puzzles ||= {}; db.tools ||= {}; db.market ||= {};
   Object.values(db.users).forEach(migrate);
   // a restart ends games in progress, so an event board that was being played can be started again
@@ -438,7 +443,7 @@ function migrate(u) {
     dailyDone: "", dailyDay: "", dailyTime: 0,
     avatar: "shield", country: "", bio: "", friends: [],
     textFont: "default",
-    grantedFonts: [], isAdmin: false, mutedUntil: 0, bannedUntil: 0, banReason: "",
+    grantedFonts: [], isAdmin: false, mod: null, mutedUntil: 0, bannedUntil: 0, banReason: "",
     privateProfile: false, hideOnline: false, hideStats: false, hideCountry: false, allowDMs: true, allowFriendRequests: true, blockedUsers: [],
     dungeonStats: { easy: { runs: 0, floors: 0, deepest: 0 }, normal: { runs: 0, floors: 0, deepest: 0 }, hard: { runs: 0, floors: 0, deepest: 0 }, nightmare: { runs: 0, floors: 0, deepest: 0 } },
     dungeonDifficulty: "normal",
@@ -686,10 +691,23 @@ function logMod(admin, action, targetName, detail) {
   scheduleFlush();
 }
 
-const adminRank = (x) => (!x.isAdmin ? 0 : ADMIN_USERS.has(String(x.name).toLowerCase()) ? 2 : 1);
+/* Moderators. An admin picks what each one may do; admins can do everything.
+   Every admin action below asks can(), so a hidden button is never the only thing in the way. */
+const MOD_POWERS = ["delete_msg", "mute", "kick", "tempban", "ban", "unban", "clear_chat", "announce", "news", "rules", "words", "puzzles", "log"];
+const MOD_LIMITS = { maxMute: [1, 10080, 60], maxBan: [1, 720, 24] }; // minutes, hours: [least, most, usual]
+const MOD_MESSAGES = new Set(["admin_state", "admin_mod", "admin_delete_msg", "admin_clear_chat", "admin_announce", "admin_save_update", "admin_delete_update", "admin_words"]);
+const can = (u, power) => !!u.isAdmin || u.mod?.[power] === true;
+const isStaff = (u) => !!u.isAdmin || !!u.mod;
+function modPowers(raw) {
+  const out = {};
+  for (const k of MOD_POWERS) if (raw?.[k] === true) out[k] = true;
+  for (const [k, [least, most, usual]] of Object.entries(MOD_LIMITS)) { const n = Math.round(Number(raw?.[k])); out[k] = Number.isFinite(n) && n ? Math.min(most, Math.max(least, n)) : usual; }
+  return out;
+}
+const adminRank = (x) => (!x.isAdmin ? (x.mod ? 0.5 : 0) : ADMIN_USERS.has(String(x.name).toLowerCase()) ? 2 : 1);
 function adminUsersList() {
   return Object.values(db.users).map((u) => ({
-    id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin,
+    id: u.id, name: u.name, title: u.title, textFont: u.textFont, isAdmin: !!u.isAdmin, isMod: !!u.mod, mod: u.mod || null,
     level: u.level, elo: u.elo, peak: u.peak || u.elo, won: u.won || 0, played: u.played || 0, created: u.created || 0,
     streak: u.streak, gold: u.gold, gems: u.gems, iron: u.iron, tokens: u.tokens,
     mutedUntil: u.mutedUntil || 0, bannedUntil: u.bannedUntil || 0, banReason: u.banReason || "",
@@ -698,7 +716,10 @@ function adminUsersList() {
 }
 
 function sendAdminState(u) {
-  if (!u.isAdmin) return;
+  if (!isStaff(u)) return;
+  // moderators get what their job needs, not everyone's wallet
+  if (!u.isAdmin) return send(u.id, { t: "admin_state", users: adminUsersList().map(({ id, name, isAdmin, isMod, level, created, mutedUntil, bannedUntil, banReason, online }) => ({ id, name, isAdmin, isMod, level, created, mutedUntil, bannedUntil, banReason, online })),
+    modLog: can(u, "log") ? db.modLog.slice(0, 50) : [], blockedWords: can(u, "words") ? db.blockedWords : [] });
   send(u.id, { t: "admin_state", users: adminUsersList(), modLog: db.modLog.slice(0, 50), duelsLocked, textFonts: Object.keys(TEXT_FONTS), blockedWords: db.blockedWords });
 }
 
@@ -723,7 +744,7 @@ function profile(u) {
     canClaimDaily: u.loginDay !== dayId(),
     dailyPlayed: u.dailyDone === dayId(),
     friends: (u.friends || []).map((fid) => db.users[fid]).filter(Boolean).map((f) => ({
-      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin,
+      id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin, isMod: !!f.mod,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
     me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
@@ -734,7 +755,7 @@ function profile(u) {
       name: club.name, tag: club.tag, owner: club.owner,
       points: club.season === s.id ? club.points : 0,
       members: club.members.map((id) => db.users[id]).filter(Boolean)
-        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, isAdmin: m.isAdmin, rank: rankName(m.elo), online: sockets.has(m.id) })),
+        .map((m) => ({ name: m.name, avatar: m.avatar, country: m.country, textFont: m.textFont, isAdmin: m.isAdmin, isMod: !!m.mod, rank: rankName(m.elo), online: sockets.has(m.id) })),
     },
   };
 }
@@ -1344,7 +1365,7 @@ function finishEvent(u, g, won, result = won ? "Won" : "Lost") {
 function sendCompete(u) {
   settleEvents();
   const week = weekId(), event = Events.forWeek(week), mine = u.event?.week === week ? u.event.boards : {};
-  const person = (p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.hideCountry ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin });
+  const person = (p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.hideCountry ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, isMod: !!p.mod });
   const table = Events.standings(week, Object.values(db.users).filter((p) => p.event?.week === week && eligible(p)));
   const past = Object.values(db.users).filter((p) => p.lastEvent?.week === Events.previous(week) && p.lastEvent.place <= 3).sort((a, b) => a.lastEvent.place - b.lastEvent.place);
   send(u.id, { t: "compete", ends: Events.ends(week), name: event.name, rule: event.rule, unit: event.unit, noFlags: !!event.noFlags,
@@ -1385,7 +1406,7 @@ async function startDuel(a, b, mode) {
 function sendDuel(duel, result) {
   const players = duel.players.map((id) => {
     const u = db.users[id], g = games.get(id), total = g.w * g.h - g.m;
-    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
+    return { id, name: u.name, avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isMod: !!u.mod, elo: u.elo, rank: rankName(u.elo), progress: duels.get(id) === duel ? Math.floor((g.open.size / total) * 100) : 0 };
   });
   duel.players.forEach((id) => { if (duels.get(id) === duel) send(id, { t: "duel", players, you: id, over: duel.over, votes: duel.votes.size, result }); });
 }
@@ -1459,13 +1480,13 @@ function leaderboard(type) {
     .filter((r) => r.result === "Won" && !r.assisted && (daily ? r.mode === "Daily" && utcDay(r.created) === dayId() : r.mode === mode))
     .sort((a, b) => Number(a.time) - Number(b.time))[0]?.gameId || null;
   const top = (list, val, asc, replayMode = null, daily = false) => list.filter((u) => val(u) !== undefined && (asc || val(u) > 0)).sort((a, b) => (asc ? val(a) - val(b) : val(b) - val(a))).slice(0, 25)
-    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: val(u), gameId: replayMode ? replayFor(u, replayMode) : daily ? replayFor(u, "", true) : null }));
+    .map((u) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.country, textFont: u.textFont, isAdmin: u.isAdmin, isMod: !!u.mod, value: val(u), gameId: replayMode ? replayFor(u, replayMode) : daily ? replayFor(u, "", true) : null }));
   const [scope, mode, metric, period] = type.split(":");
   if (scope === "pr") {
     const lower = Runs.METRICS[metric];
     return users.filter((u) => !u.hideStats).map((u) => ({ u, s: Runs.score(u.history, mode, metric, period) })).filter((x) => x.s)
       .sort((a, b) => (lower ? a.s.value - b.s.value : b.s.value - a.s.value)).slice(0, 50)
-      .map(({ u, s }) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.hideCountry ? "" : u.country, textFont: u.textFont, isAdmin: u.isAdmin, value: s.value, gameId: s.gameId }));
+      .map(({ u, s }) => ({ id: u.id, name: label(u), avatar: u.avatar, country: u.hideCountry ? "" : u.country, textFont: u.textFont, isAdmin: u.isAdmin, isMod: !!u.mod, value: s.value, gameId: s.gameId }));
   }
   if (scope === "rating") return top(cur.filter((u) => u.duelsWon + u.duelsLost > 0), (u) => u.elo);
   if (scope === "season" && isMode(mode)) return top(cur, (u) => u.seasonBest[mode], true, mode);
@@ -1540,7 +1561,7 @@ function removeAccount(u) {
 const Room = require("./lib/toolroom")({ db, touch, touchTool, touchMarket, send, sendMe, toast, pay, clean, addXP, isOnline: (id) => sockets.has(id) });
 let hideWords = Words.makeFilter();
 function sendLatestUpdate(id, fresh = false) {
-  const last = db.updates.reduce((a, b) => (b.ts > (a?.ts || 0) ? b : a), null);
+  const last = db.updates.filter((p) => p.type !== "rules").reduce((a, b) => (b.ts > (a?.ts || 0) ? b : a), null);
   send(id, { t: "updates_latest", ts: last?.ts || 0, title: last?.title || "", fresh });
 }
 const handlers = {
@@ -1577,7 +1598,7 @@ const handlers = {
   },
   puzzle_delete(u, msg) {
     const p = typeof msg.id === "string" && Object.hasOwn(db.puzzles, msg.id) ? db.puzzles[msg.id] : null;
-    if (!p || (p.by !== u.id && !u.isAdmin)) return toast(u.id, "You can only delete your own puzzles.");
+    if (!p || (p.by !== u.id && !can(u, "puzzles"))) return toast(u.id, "You can only delete your own puzzles.");
     delete db.puzzles[p.id]; touchPuzzle(p);
     if (p.by !== u.id) logMod(u, "delete puzzle", p.byName, p.name);
     handlers.puzzle_list(u);
@@ -1671,7 +1692,7 @@ const handlers = {
   online(u) {
     const list = [...sockets.keys()].slice(0, 100).map((id) => db.users[id]).filter(Boolean)
       .filter((p) => !p.hideOnline || p.id === u.id)
-      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.hideCountry ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, online: true, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, country: p.hideCountry ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, isMod: !!p.mod, online: true, rank: rankName(p.elo), level: p.level, doing: doing(p.id) }));
     send(u.id, { t: "online", list });
   },
   async game_get(u, msg) {
@@ -1713,7 +1734,7 @@ const handlers = {
     const p = Object.hasOwn(db.users, msg.id) ? db.users[msg.id] : Object.values(db.users).find(x => String(x.publicId) === String(msg.id)); if (!p) return;
     if (p.privateProfile && p.id !== u.id && !p.friends.includes(u.id)) return toast(u.id, "This profile is private.");
     const owner = p.id === u.id, hideStats = p.hideStats && !owner;
-    send(u.id, { t: "profile", p: { runs: hideStats ? null : Runs.summary(p.history), records: hideStats ? null : (p.records || {}), place: hideStats ? {} : placements(p), id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", tools: Room.showcase(p), isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
+    send(u.id, { t: "profile", p: { runs: hideStats ? null : Runs.summary(p.history), records: hideStats ? null : (p.records || {}), place: hideStats ? {} : placements(p), id: p.id, publicId: p.publicId, name: p.name, title: p.title, avatar: p.avatar, country: p.hideCountry && !owner ? "" : p.country, textFont: p.textFont, isAdmin: p.isAdmin, isMod: !!p.mod, rank: rankName(p.elo), elo: p.elo, level: p.level, won: hideStats ? 0 : p.won, played: hideStats ? 0 : p.played, duelsWon: hideStats ? 0 : p.duelsWon, duelsLost: hideStats ? 0 : p.duelsLost, streak: hideStats ? 0 : p.streak, bestStreak: hideStats ? 0 : p.bestStreak, bestBvs: hideStats ? 0 : p.bestBvs, deepest: hideStats ? 0 : p.deepest, dungeonStats: hideStats ? {} : p.dungeonStats, best: hideStats ? {} : p.best, achievements: hideStats ? 0 : p.ach.length, trophies: hideStats ? 0 : p.trophies.length, trophyList: hideStats ? [] : TROPHIES.filter(t => p.trophies.includes(t.id)).map(t => ({ id: t.id, tier: t.tier, name: t.name, desc: t.desc })), trophyTotal: TROPHIES.length, gear: hideStats ? 0 : gearScore(p), bio: p.bio || "", tools: Room.showcase(p), isFriend: (u.friends || []).includes(p.id), club: db.clubs[p.club]?.name || "", created: p.created || 0, online: p.hideOnline && !owner ? false : sockets.has(p.id), replays: hideStats ? [] : (p.replays || []).filter(r => r.gameId).slice(0, 10).map(r => ({ gameId: r.gameId, mode: r.mode, result: r.result, time: r.time, created: r.created })) } });
   },
   challenge(u, msg) {
     if (duelsLocked) return toast(u.id, "Duels are currently locked by an admin.");
@@ -1818,7 +1839,7 @@ const handlers = {
     const text = hideWords(clean(msg.text, 300)), ch = msg.ch === "club" ? u.club : "global";
     if (!text || !ch || Date.now() - (u.lastChat || 0) < 500) return;
     u.lastChat = Date.now();
-    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", fromId: u.id, from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, clubTag: db.clubs[u.club]?.tag || "", isAdmin: u.isAdmin, text };
+    const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", fromId: u.id, from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, clubTag: db.clubs[u.club]?.tag || "", isAdmin: u.isAdmin, isMod: !!u.mod, text };
     if (ch === "global") { chatLog.global = [...chatLog.global.slice(-49), line]; for (const id of sockets.keys()) send(id, line); }
     else db.clubs[ch]?.members.forEach((id) => send(id, line));
   },
@@ -1847,7 +1868,7 @@ const handlers = {
     const text = hideWords(clean(msg.text, 300)); if (!text) return;
     dmLastSent.set(u.id, now);
     const key = [u.id, target.id].sort().join(":");
-    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
+    const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, isMod: !!u.mod, text };
     const arr = dmLog.get(key) || [];
     arr.push(line);
     dmLog.set(key, arr.slice(-50));
@@ -1871,42 +1892,62 @@ const handlers = {
   },
   updates(u) { send(u.id, { t: "updates", posts: [...db.updates].sort((a, b) => !!b.pin - !!a.pin || b.ts - a.ts) }); },
   admin_save_update(u, msg) {
-    if (!u.isAdmin) return;
-    const title = hideWords(clean(msg.title, 80)), text = hideWords(cleanLines(msg.text, 3000)), type = ["news", "event", "patch", "rules"].includes(msg.type) ? msg.type : "news", old = msg.id ? db.updates.find((p) => p.id === Number(msg.id)) : null;
+    const type = msg.type === "rules" ? "rules" : "news"; if (!can(u, type)) return;
+    const title = hideWords(clean(msg.title, 80)), text = hideWords(cleanLines(msg.text, 6000)), old = msg.id ? db.updates.find((p) => p.id === Number(msg.id)) : null;
     if (!title || !text) return toast(u.id, "Add a title and some text first.");
-    if (msg.id && !old) return toast(u.id, "That update no longer exists.");
+    if (msg.id && (!old || !can(u, old.type))) return toast(u.id, "That post no longer exists.");
     if (old) Object.assign(old, { title, text, type, pin: !!msg.pin, edited: Date.now() });
     else {
       db.updates.push({ id: Math.max(0, ...db.updates.map((p) => p.id)) + 1, ts: Date.now(), by: u.name, title, text, type, pin: !!msg.pin });
       // keeps the newest 100; pinned ones stay
       while (db.updates.length > 100) { const i = db.updates.findIndex((p) => !p.pin); db.updates.splice(Math.max(0, i), 1); }
     }
-    touchList("updates"); logMod(u, old ? "EDIT_UPDATE" : "POST_UPDATE", "ALL", title); send(u.id, { t: "update_saved" });
-    for (const id of sockets.keys()) sendLatestUpdate(id, !old && !msg.banner && id !== u.id);
+    touchList("updates"); logMod(u, `${old ? "EDIT" : "POST"}_${type.toUpperCase()}`, "ALL", title); send(u.id, { t: "update_saved" });
+    for (const id of sockets.keys()) sendLatestUpdate(id, !old && !msg.banner && type === "news" && id !== u.id);
     if (!old && msg.banner) broadcast({ t: "announce", from: u.name, text: title });
-    sendAdminState(u); toast(u.id, old ? "Update saved." : "Update posted.");
+    sendAdminState(u); toast(u.id, old ? "Saved." : "Posted.");
   },
   admin_delete_update(u, msg) {
-    if (!u.isAdmin) return; const i = db.updates.findIndex((p) => p.id === Number(msg.id)); if (i < 0) return;
-    const [gone] = db.updates.splice(i, 1); touchList("updates"); logMod(u, "DELETE_UPDATE", "ALL", gone.title);
-    for (const id of sockets.keys()) sendLatestUpdate(id); sendAdminState(u); toast(u.id, "Update deleted.");
+    const i = db.updates.findIndex((p) => p.id === Number(msg.id)); if (i < 0 || !can(u, db.updates[i].type)) return;
+    const [gone] = db.updates.splice(i, 1); touchList("updates"); logMod(u, `DELETE_${gone.type.toUpperCase()}`, "ALL", gone.title);
+    for (const id of sockets.keys()) sendLatestUpdate(id); sendAdminState(u); toast(u.id, "Deleted.");
   },
   admin_words(u, msg) {
-    if (!u.isAdmin) return;
+    if (!can(u, "words")) return;
     const list = Words.parse(msg.words); hideWords = Words.makeFilter(list); db.blockedWords = list; touchList("blockedWords");
     logMod(u, "WORD_FILTER", "ALL", `${list.length} added words`); sendAdminState(u); toast(u.id, `Filter saved with ${list.length} word(s) of your own.`);
   },
-  admin_state(u) { if (u.isAdmin) sendAdminState(u); },
-  admin_announce(u, msg) { if (!u.isAdmin) return; const text = hideWords(clean(msg.text, 240)); if (!text) return; logMod(u, "ANNOUNCE", "ALL", text); broadcast({ t: "announce", from: u.name, text }); sendAdminState(u); },
-  admin_clear_chat(u) { if (!u.isAdmin) return; chatLog.global = []; logMod(u, "CLEAR_CHAT", "global", "Cleared global chat"); broadcast({ t: "chat_clear" }); sendAdminState(u); },
-  admin_delete_msg(u, msg) { if (!u.isAdmin) return; const id = Number(msg.id); chatLog.global = chatLog.global.filter((m) => m.id !== id); logMod(u, "DELETE_MSG", `#${id}`, "Removed chat message"); broadcast({ t: "chat_delete", id }); sendAdminState(u); },
+  admin_state(u) { sendAdminState(u); },
+  admin_announce(u, msg) { if (!can(u, "announce")) return; const text = hideWords(clean(msg.text, 240)); if (!text) return; logMod(u, "ANNOUNCE", "ALL", text); broadcast({ t: "announce", from: u.name, text }); sendAdminState(u); },
+  admin_clear_chat(u) { if (!can(u, "clear_chat")) return; chatLog.global = []; logMod(u, "CLEAR_CHAT", "global", "Cleared global chat"); broadcast({ t: "chat_clear" }); sendAdminState(u); },
+  admin_delete_msg(u, msg) { if (!can(u, "delete_msg")) return; const id = Number(msg.id), by = chatLog.global.find((m) => m.id === id); if (!by) return; chatLog.global = chatLog.global.filter((m) => m.id !== id); logMod(u, "DELETE_MSG", by.from, by.text.slice(0, 120)); broadcast({ t: "chat_delete", id }); sendAdminState(u); },
   admin_toggle_duels(u) { if (!u.isAdmin) return; duelsLocked = !duelsLocked; logMod(u, "TOGGLE_DUELS", "ALL", duelsLocked ? "Locked" : "Unlocked"); broadcast({ t: "toast", text: `Admin ${u.name} ${duelsLocked ? "locked" : "unlocked"} duels.` }); sendAdminState(u); },
-  admin_mod(u, msg) {
+  // mod: null takes the role away, otherwise { power: true, ..., maxMute, maxBan }
+  admin_set_mod(u, msg) {
     if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    if (target.isAdmin) return toast(u.id, "Admins can already do everything.");
+    const before = !!target.mod; target.mod = msg.mod && typeof msg.mod === "object" ? modPowers(msg.mod) : null;
+    if (!before && !target.mod) return;
+    logMod(u, "MOD_ROLE", target.name, target.mod ? `${MOD_POWERS.filter((k) => target.mod[k]).join(", ") || "no powers"}; mute up to ${target.mod.maxMute}m, ban up to ${target.mod.maxBan}h` : "Removed");
+    touch(target); if (sockets.has(target.id)) { sendMe(target); sendAdminState(target); toast(target.id, !target.mod ? "You are no longer a moderator." : before ? "Your moderator powers were changed." : "You are a moderator now. Open the Mod Panel in the menu."); }
+    sendAdminState(u); toast(u.id, target.mod ? `${target.name} is a moderator.` : `${target.name} is no longer a moderator.`);
+  },
+  admin_mod(u, msg) {
+    if (!isStaff(u)) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
     const act = typeof msg.action === "string" ? msg.action : "";
+    if (!u.isAdmin) {
+      const need = { mute: "mute", unmute: "mute", kick: "kick", tempban: "tempban", ban: "ban", unban: "unban" }[act];
+      if (!need || !can(u, need)) return toast(u.id, "You do not have permission for that.");
+      if (target.id === u.id) return toast(u.id, "You cannot do that to yourself.");
+      if (act === "mute" && int(msg.minutes, 1, 10080) > u.mod.maxMute) return toast(u.id, `You can mute for up to ${u.mod.maxMute} minutes.`);
+      if (act === "tempban" && int(msg.hours, 1, 720) > u.mod.maxBan) return toast(u.id, `You can ban for up to ${u.mod.maxBan} hours.`);
+      // a shorter punishment would quietly undo a longer one
+      if (act === "tempban" && target.bannedUntil > Date.now() + int(msg.hours, 1, 720) * 3600000) return toast(u.id, "This player is already banned for longer.");
+      if (act === "mute" && target.mutedUntil > Date.now() + int(msg.minutes, 1, 10080) * 60000) return toast(u.id, "This player is already muted for longer.");
+    }
     // Admins can only act on admins ranked below them (configured ADMIN_USERS > claimed admins > players),
     // and nobody can lock themselves out.
-    if (target.id !== u.id && adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot moderate an administrator of the same or higher rank.");
+    if (target.id !== u.id && adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot moderate staff of the same or higher rank.");
     if (target.id === u.id && ["mute", "tempban", "ban"].includes(act)) return toast(u.id, "You cannot do that to yourself.");
     if (act === "mute") { const mins = int(msg.minutes, 1, 10080); target.mutedUntil = Date.now() + mins * 60000; toast(target.id, `You were muted for ${mins} minute(s) by ${u.name}.`); logMod(u, "MUTE", target.name, `${mins}m`); }
     else if (act === "unmute") { target.mutedUntil = 0; toast(target.id, `You were unmuted by ${u.name}.`); logMod(u, "UNMUTE", target.name, ""); }
@@ -1917,7 +1958,7 @@ const handlers = {
     else if (act === "toggle_admin") {
       if (target.id === u.id) return toast(u.id, "You cannot change your own admin role.");
       if (ADMIN_USERS.has(target.name.toLowerCase())) return toast(u.id, "Configured administrators cannot be changed here.");
-      target.isAdmin = !target.isAdmin; logMod(u, "ADMIN_ROLE", target.name, target.isAdmin ? "Promoted" : "Demoted");
+      target.isAdmin = !target.isAdmin; target.mod = null; logMod(u, "ADMIN_ROLE", target.name, target.isAdmin ? "Promoted" : "Demoted");
       if (sockets.has(target.id)) { sendMe(target); sendAdminState(target); }
     }
     else if (act === "reset_streak") { target.streak = 0; logMod(u, "RESET_STREAK", target.name, ""); }
@@ -2055,7 +2096,7 @@ function authenticate(ws, msg, ip) {
   ws.uid = u.id; sockets.set(u.id, ws);
   const notice = refresh(u);
   send(u.id, { t: "auth", token }); sendMe(u);
-  if (u.isAdmin) sendAdminState(u);
+  sendAdminState(u);
   if (notice) toast(u.id, notice);
   sendLatestUpdate(u.id);
   chatLog.global.forEach((line) => send(u.id, line));
@@ -2078,7 +2119,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|mods|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -2110,7 +2151,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/updates","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/play","/updates","/rules","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   const page = fs.createReadStream(path.join(__dirname, "index.html"));
@@ -2156,7 +2197,7 @@ wss.on("connection", (ws, req) => {
       if (["register", "login", "resume"].includes(msg.t)) return authenticate(ws, msg, ip);
       const u = ws.uid && db.users[ws.uid]; if (!u || !Object.hasOwn(handlers, msg.t)) return;
       // One gate for every admin action, on top of the check inside each handler.
-      if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin) return;
+      if (msg.t.startsWith("admin_") && msg.t !== "admin_claim" && !u.isAdmin && !(u.mod && MOD_MESSAGES.has(msg.t))) return;
       if (u.bannedUntil && u.bannedUntil > Date.now()) { ws.close(4003, "Banned"); return; }
       const notice = refresh(u); if (notice) { toast(u.id, notice); sendMe(u); }
       if (["board", "history", "online", "clubs", "game_get", "replay_get", "analyze", "puzzle_check", "puzzle_list", "compete", "tools", "market", "trade_view", "trade_offer"].includes(msg.t)) {

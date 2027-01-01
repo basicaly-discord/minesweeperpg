@@ -32,7 +32,7 @@ test("only admins can post updates, and posts are cleaned, filtered and listed",
   S.handlers.admin_words(boss.u, { words: "zonk\n\nzonk" }); assert.deepEqual([...S.db.blockedWords], ["zonk"]);
   S.handlers.admin_save_update(boss.u, { title: "**UNBAN FRIDAY**", text: "line 1\r\nline 2 zonk\u0000", type: "nonsense", pin: true });
   const post = S.db.updates[0]; assert.equal(post.title, "**UNBAN FRIDAY**"); assert.equal(post.text, "line 1\nline 2 \u2022\u2022\u2022\u2022"); assert.equal(post.type, "news");
-  S.handlers.admin_save_update(boss.u, { id: post.id, title: "New", text: "t", type: "event" }); assert.equal(S.db.updates.length, 1); assert.ok(S.db.updates[0].edited);
+  S.handlers.admin_save_update(boss.u, { id: post.id, title: "New", text: "t", type: "event" }); assert.equal(S.db.updates[0].type, "news"); assert.equal(S.db.updates.length, 1); assert.ok(S.db.updates[0].edited);
   S.handlers.admin_save_update(boss.u, { id: 99, title: "New", text: "t" }); assert.equal(S.db.updates.length, 1);
   S.handlers.admin_delete_update(p.u, { id: post.id }); assert.equal(S.db.updates.length, 1);
   S.handlers.admin_delete_update(boss.u, { id: post.id }); assert.equal(S.db.updates.length, 0);

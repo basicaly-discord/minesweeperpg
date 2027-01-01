@@ -22,7 +22,7 @@ const PuzzleTab = {
       ${this.tier !== "all" ? `<p class="hint">${this.tiers[this.tier]}</p>` : ""}
       ${rows.length ? table(["Puzzle", "By", "Board", "Type", "Solved by", "Fastest", "You", ""], rows.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.by)}</td><td>${p.w}x${p.h}, ${p.m} mines</td><td>${esc(p.tier)}</td>
         <td>${p.by === "BVForge" ? "—" : p.solves}</td><td>${p.best && p.by !== "BVForge" ? `${p.best.time.toFixed(2)}s by ${esc(p.best.name)}` : "—"}</td><td>${p.solved ? p.solved.toFixed(2) + "s" : "—"}</td>
-        <td><button type="button" data-pz-play="${p.id}" class="btn-go">${p.solved ? "Replay" : "Solve"}</button>${p.by !== "BVForge" && (p.mine || me.isAdmin) ? ` <button type="button" data-pz-del="${p.id}" class="btn-danger">Delete</button>` : ""}</td></tr>`).join("")) : '<div class="sunk">No puzzles here yet.</div>'}`;
+        <td><button type="button" data-pz-play="${p.id}" class="btn-go">${p.solved ? "Replay" : "Solve"}</button>${p.by !== "BVForge" && (p.mine || can("puzzles")) ? ` <button type="button" data-pz-del="${p.id}" class="btn-danger">Delete</button>` : ""}</td></tr>`).join("")) : '<div class="sunk">No puzzles here yet.</div>'}`;
   },
 };
 

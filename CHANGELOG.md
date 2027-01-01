@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.10.0
+- Rules page of its own. Updates only holds news; an existing post titled "Rules" moves over by itself and other kinds become news.
+- Moderators: an admin picks from 13 powers per player and sets the longest mute and timed ban. Checked on the server. Moderators cannot act on staff, shorten a longer punishment or see wallets.
+- Deleting a chat message logs who wrote it and what it said.
+
 ## 3.9.1
 - Scripted play no longer counts. Every move's timing is checked, not just the average: impossible bursts after a wait and machine-even clicking are caught. Applies to solo, puzzles, events, duels and dungeons. Lag is told apart by the browser's own click times.
 - Caught runs pay nothing, set no records and appear in the admin log as FAST_MOVES. Nobody is banned automatically.
