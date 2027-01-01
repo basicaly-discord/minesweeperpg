@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.7.0
+- Classic board art (Kazukiokumura, Wikimedia Commons, CC BY-SA 4.0) with theme colours. It is the default for anyone who has not picked a set.
+- Animations are short and smooth: flat press, flags fade in, openings spread in waves, the hit mine swells and a light red tint passes over the board. Pixel blasts, shaking and bobbing are gone.
+- Squares go up to 80px when the board still fits on screen. Help starts closed; chat and help are hidden while a run is going. The results no longer push the board sideways on wide screens.
+- Result box on the board after a loss with Play again.
+- New default "Click" sound. Move sounds are quieter and shorter than the explosion.
+
 ## 3.6.0
 - Board art sets: Retro (howeverice), Night (FrostC), Treasure (Joe Strout, Clint Bellanger, Kenney), Clean and Clean Dark (Nathan Upchurch). Licences and changes are in assets/boards/CREDITS.md.
 - Animations redone as a few hard frames with pixel explosions. Openings uncover ring by ring, mines go off one after another, a win plants the last flags. Confetti, tumbling particles and the board wave are gone.

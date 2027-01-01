@@ -2009,7 +2009,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
-  if (req.method === "GET" && /^\/assets\/boards\/(retro|night|treasure|clean|cleandark)(-faces)?\.png$/.test(routePath)) {
+  if (req.method === "GET" && /^\/assets\/boards\/(classic|retro|night|treasure|clean|cleandark)(-faces)?\.png$/.test(routePath)) {
     try {
       const image = fs.readFileSync(path.join(__dirname, routePath.slice(1)));
       res.writeHead(200, { "Content-Type": "image/png", "Content-Length": image.length, "Cache-Control": "public, max-age=86400" }); return res.end(image);

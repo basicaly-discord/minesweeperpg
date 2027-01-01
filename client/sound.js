@@ -2,10 +2,10 @@
 // Every sound is made here with Web Audio, so there is nothing to download and no delay on a click.
 const Sound = (() => {
   const EVENTS = { press: "Open a square", cascade: "Big opening", chord: "Chord", flag: "Place flag", unflag: "Remove flag", boom: "Explosion", win: "Win", pb: "New personal best", start: "New game", count: "Duel countdown", go: "Duel start", found: "Tool or stone found", notice: "Gift or announcement" };
-  const PACKS = { soft: "Soft pop", keys: "Mechanical keys", wood: "Wood blocks", glass: "Glass", arcade: "Arcade", stone: "Stone and gravel" };
+  const PACKS = { click: "Click", soft: "Soft pop", keys: "Mechanical keys", wood: "Wood blocks", glass: "Glass", arcade: "Arcade", stone: "Stone and gravel" };
   let ctx, out, saved = {};
   try { saved = JSON.parse(store.get("ms_sound") || "{}") || {}; } catch {}
-  const cfg = { pack: PACKS[saved.pack] ? saved.pack : "soft", volume: Number.isFinite(saved.volume) ? saved.volume : 50, each: saved.each && typeof saved.each === "object" ? saved.each : {} };
+  const cfg = { pack: PACKS[saved.pack] ? saved.pack : "click", volume: Number.isFinite(saved.volume) ? saved.volume : 50, each: saved.each && typeof saved.each === "object" ? saved.each : {} };
   const save = () => store.set("ms_sound", JSON.stringify(cfg));
   function wake() {
     try {
@@ -35,6 +35,7 @@ const Sound = (() => {
   }
   // one short hit per pack; p shifts the pitch and v the loudness
   const HIT = {
+    click: (b, p, v, at) => { hiss(b, { f: 2300 * p, q: 1.1, ms: 13, v: 0.85 * v, at, attack: 0.001 }); tone(b, { f: 1250 * p, to: 700 * p, ms: 16, v: 0.2 * v, at, attack: 0.001 }); },
     soft: (b, p, v, at) => { tone(b, { f: 420 * p, to: 260 * p, ms: 70, v: 0.42 * v, at }); hiss(b, { f: 1800, ms: 14, v: 0.12 * v, at }); },
     keys: (b, p, v, at) => { hiss(b, { f: 3600 * p, q: 2.5, ms: 16, v: 0.55 * v, at }); tone(b, { f: 190 * p, to: 120 * p, ms: 38, type: "triangle", v: 0.34 * v, at }); hiss(b, { f: 5200 * p, q: 3, ms: 10, v: 0.22 * v, at: at + 0.045 }); },
     wood: (b, p, v, at) => { tone(b, { f: 760 * p, to: 640 * p, ms: 55, v: 0.4 * v, at }); tone(b, { f: 1910 * p, ms: 24, v: 0.14 * v, at }); hiss(b, { f: 1200, ms: 10, v: 0.2 * v, at }); },
@@ -42,19 +43,20 @@ const Sound = (() => {
     arcade: (b, p, v, at) => tone(b, { f: 520 * p, to: 780 * p, ms: 55, type: "square", v: 0.13 * v, at }),
     stone: (b, p, v, at) => { hiss(b, { f: 900 * p, to: 420 * p, q: 0.8, ms: 65, v: 0.6 * v, at }); hiss(b, { f: 2600 * p, q: 4, ms: 22, v: 0.25 * v, at: at + 0.018 }); tone(b, { f: 130 * p, to: 80, ms: 50, v: 0.3 * v, at }); },
   };
-  const SCALE = [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25, 2.5, 3];
-  let combo = 0, lastPress = 0;
+  const SCALE = [1, 1.125, 1.25, 1.5, 1.667, 2];
+  // moves stay well under the explosion, or a fast game gets tiring
+  const MIX = { press: 0.42, cascade: 0.42, chord: 0.42, flag: 0.42, unflag: 0.36, start: 0.5 };
   const MAKE = {
-    // quick clicking climbs in pitch a little, then settles again after a pause
-    press: (b, hit) => { const now = performance.now(); combo = now - lastPress < 900 ? Math.min(14, combo + 1) : 0; lastPress = now; hit(b, (0.97 + Math.random() * 0.06) * (1 + combo * 0.022), 1, 0); },
-    cascade: (b, hit, size = 12) => { const n = Math.min(9, 3 + Math.floor(size / 9)); for (let i = 0; i < n; i++) hit(b, SCALE[i], 0.62 - i * 0.035, 0.03 + i * 0.034); },
+    press: (b, hit) => hit(b, 0.98 + Math.random() * 0.04, 1, 0),
+    // one light tick for each wave of the opening
+    cascade: (b, hit, size = 12) => { const n = Math.min(4, 1 + Math.floor(size / 12)); for (let i = 0; i < n; i++) hit(b, 1.06, 0.6 - i * 0.1, 0.05 + i * 0.055); },
     chord: (b, hit) => { hit(b, 0.84, 0.85, 0); hit(b, 1.26, 0.8, 0.035); },
-    flag: (b, hit) => { hit(b, 1.5, 0.7, 0); hiss(b, { f: 900, to: 2600, ms: 70, v: 0.09, at: 0.01 }); },
+    flag: (b, hit) => { hit(b, 1.3, 0.9, 0); },
     unflag: (b, hit) => hit(b, 0.7, 0.6, 0),
     boom: (b) => {
-      hiss(b, { f: 5000, type: "lowpass", ms: 60, v: 0.9 }); hiss(b, { f: 1400, to: 60, type: "lowpass", q: 0.6, ms: 1100, v: 1 });
-      tone(b, { f: 120, to: 32, ms: 620, v: 0.95 });
-      for (let i = 0; i < 9; i++) hiss(b, { f: 500 + Math.random() * 2600, q: 5, ms: 40, v: 0.16, at: 0.16 + Math.random() * 0.65 });
+      hiss(b, { f: 5000, type: "lowpass", ms: 60, v: 0.9 }); hiss(b, { f: 1400, to: 60, type: "lowpass", q: 0.6, ms: 480, v: 1 });
+      tone(b, { f: 120, to: 32, ms: 380, v: 0.95 });
+      for (let i = 0; i < 4; i++) hiss(b, { f: 500 + Math.random() * 2000, q: 5, ms: 30, v: 0.12, at: 0.1 + Math.random() * 0.25 });
     },
     win: (b, hit) => { [523, 659, 784, 1047].forEach((f, i) => { tone(b, { f, ms: 260, type: "triangle", v: 0.26, at: i * 0.085 }); hit(b, SCALE[i + 2], 0.3, i * 0.085); }); [523, 784, 1047].forEach((f) => tone(b, { f, ms: 750, v: 0.13, at: 0.36, attack: 0.02 })); },
     pb: (b) => [1047, 1319, 1568, 2093].forEach((f, i) => tone(b, { f, ms: 340, type: "triangle", v: 0.18, at: i * 0.07 })),
@@ -68,7 +70,7 @@ const Sound = (() => {
   function play(name, detail, force) {
     if (!ctx || (!force && binds.sfx !== "on") || !MAKE[name]) return;
     const v = (cfg.volume / 100) * (level(name) / 100); if (v <= 0) return;
-    const bus = ctx.createGain(); bus.gain.value = v * v * 1.6; bus.connect(out);
+    const bus = ctx.createGain(); bus.gain.value = v * v * 1.6 * (MIX[name] || 1); bus.connect(out);
     MAKE[name](bus, HIT[cfg.pack], detail);
     setTimeout(() => bus.disconnect(), 2500);
   }

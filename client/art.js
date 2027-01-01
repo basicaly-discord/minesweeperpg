@@ -1,8 +1,9 @@
 "use strict";
 // Board art. "Sharp" is drawn here as SVG; the picture sets are in assets/boards, with their credits.
 const BoardArt = (() => {
-  // by: shown in the picker. Sets with a sheet bring their own colours; the first two follow the theme and number style.
+  // by: shown in the picker. Sets with a sheet bring their own colours; the first three follow the theme and number style.
   const SETS = {
+    classic: { name: "Classic", by: "Kazukiokumura, CC BY-SA 4.0" },
     sharp: { name: "Sharp", by: "BVForge" }, pixel: { name: "Pixel", by: "BVForge" },
     retro: { name: "Retro", by: "howeverice, CC0", sheet: 1, faces: "retro" },
     night: { name: "Night", by: "FrostC, CC BY-SA 4.0", sheet: 1, faces: "retro" },
@@ -17,7 +18,7 @@ const BoardArt = (() => {
     const b = `[data-art=${id}] :is(#board,.replay-board,.mini-board)>.cell`, base = `{background:url(/assets/boards/${id}.png) ${at(0)}/calc(var(--cell)*15.75) auto no-repeat;border:0;border-radius:0}`, tile = (k) => `{background-position:${at(ORDER.indexOf(k))}}`;
     return `${b}${base}
 ${b}::after{display:none}
-${b}:is(.open,.down)${tile("open")}
+${b}:is(.open,.down,.wait)${tile("open")}
 ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${b}.open.n${n}${tile(n)}`).join("\n")}
 ${b}.flag${tile("flag")}
 ${b}:is(.mine,.zmine)${tile("mine")}
@@ -29,13 +30,14 @@ ${b}.late.late.late${base}`;
   function preview(id) {
     const s = SETS[id], show = ["cover", "flag", 1, 2, 3, "mine"];
     if (s.sheet) return show.map((k) => `<i style="background:url(/assets/boards/${id}.png) ${at(ORDER.indexOf(k))}/calc(var(--cell)*15.75) auto"></i>`).join("");
-    // the first two are drawn by hand here, so the art in use cannot restyle its neighbour's preview
+    // the first three are drawn by hand here, so the art in use cannot restyle its neighbour's preview
     const sharp = id === "sharp", pic = (k) => (sharp ? `${url(k === "flag" ? flag : mine)} center/88% no-repeat` : `var(--tiles) ${k === "flag" ? 90 : 100}% 0/1100% 100% no-repeat`);
-    const raised = "border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);background:var(--cover)", flat = "box-shadow:inset 1px 1px var(--line);background:var(--open)", crisp = sharp ? "" : "image-rendering:pixelated;";
+    const raised = "border:3px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);background:var(--cover)", flat = "box-shadow:inset 1px 1px var(--line);background:var(--open)", crisp = id !== "pixel" ? "" : "image-rendering:pixelated;";
+    const sheet = id === "classic" ? classicSheet : "var(--tiles-pixel)";
     return show.map((k) => {
       const digit = typeof k === "number", m = digit && (sharp ? `${numberMask(k)}` : `var(--tiles) ${(k - 1) * 10}% 0/1100% 100% no-repeat`);
       const inner = k === "cover" ? "" : digit ? `<b style='${crisp}background:var(--n${k});-webkit-mask:${m};mask:${m}'></b>` : `<b style='${crisp}background:${pic(k)}'></b>`;
-      return `<i style="position:relative;${k === "cover" || k === "flag" ? raised : flat}">${inner}</i>`;
+      return `<i style="--tiles:${sheet};position:relative;${k === "cover" || k === "flag" ? raised : flat}">${inner}</i>`;
     }).join("");
   }
   const wrap = (view, body) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${view}'>${body}</svg>`;
@@ -55,8 +57,9 @@ ${on} .cell.flag::after{background:var(--flag) center/86% no-repeat;filter:drop-
 ${on} .cell.mine::after,${on} .cell.boom::after,${on} .cell.zmine::after{background:var(--mine) center/90% no-repeat;filter:drop-shadow(0 0 1px rgba(255,255,255,.75))}
 ${on} #smiley::before{background-image:var(--face-set);image-rendering:auto}
 ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const m = `${url(NumberArt.svg("sharp", n))} center 55%/84% 84% no-repeat`; return [`#board`, `.replay-board`, `.mini-board`].map((b) => `${on} ${b}${b === ".mini-board" ? "" : ":not([data-nums]),"}${b === ".mini-board" ? "" : `${on} ${b}[data-nums=classic]`}>.cell.n${n}::after`).join(",").replace(/:not\(\[data-nums\]\),/g, `:not([data-nums])>.cell.n${n}::after,`) + `{-webkit-mask:${m};mask:${m}}`; }).join("\n")}`;
+  const classicSheet = "url(/assets/boards/classic.png)";
   const numberMask = (n) => `${url(NumberArt.svg("sharp", n))} 50% 62%/88% 88% no-repeat`;
-  function init() { const s = document.createElement("style"); s.textContent = css() + Object.keys(SETS).filter((k) => SETS[k].sheet).map(sheetCss).join("\n") + Object.entries(SETS).filter(([, s]) => s.faces).map(([k, s]) => `\n[data-art=${k}] #smiley::before{background-image:url(/assets/boards/${s.faces}-faces.png);image-rendering:auto}`).join("") + `\n[data-art=treasure] #smiley::before{background-image:${url(faces)};image-rendering:auto}`; document.head.appendChild(s); }
+  function init() { const s = document.createElement("style"); s.textContent = `body[data-art=classic]{--tiles:${classicSheet}}\n[data-art=classic] .cell::after{image-rendering:auto}\n` + css() + Object.keys(SETS).filter((k) => SETS[k].sheet).map(sheetCss).join("\n") + Object.entries(SETS).filter(([, s]) => s.faces).map(([k, s]) => `\n[data-art=${k}] #smiley::before{background-image:url(/assets/boards/${s.faces}-faces.png);image-rendering:auto}`).join("") + `\n[data-art=treasure] #smiley::before{background-image:${url(faces)};image-rendering:auto}`; document.head.appendChild(s); }
   return { init, css, mine, flag, faces, SETS, ORDER, preview };
 })();
 if (typeof module !== "undefined") module.exports = BoardArt;

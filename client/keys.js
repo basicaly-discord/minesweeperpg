@@ -65,7 +65,7 @@ const Keys = (() => {
     const sel = (key, opts) => `<select data-bind="${key}">${opts.map(([o, t]) => `<option value="${o}" ${binds[key] === o ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     const choice = (id, cur, list) => `<select id="${id}">${Object.entries(list).map(([k, t]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     return `<h3>Board art</h3><div class="art-grid">${Object.entries(BoardArt.SETS).map(([k, a]) => `<button type="button" data-art-pick="${k}" aria-pressed="${Fx.cfg.art === k}" class="${Fx.cfg.art === k ? "on" : ""}"><span class="art-prev" aria-hidden="true">${BoardArt.preview(k)}</span><b>${a.name}</b><small>${a.by}</small></button>`).join("")}</div>
-      <p class="hint">Your theme colours and number style show on Sharp and Pixel. The other sets have their own colours.</p>
+      <p class="hint">Your theme colours and number style show on Classic, Sharp and Pixel. The other sets have their own colours.</p>
       <h3>Animation</h3><div class="sunk opt-grid"><label for="opt-fx">Animation</label>${choice("opt-fx", Fx.cfg.level, Fx.LEVELS)}</div>
       <h3>Sound</h3><div class="sunk"><div class="opt-grid"><label>Sound</label>${sel("sfx", [["on", "On"], ["off", "Off"]])}<label for="opt-pack">Click sound</label><span class="row" style="margin:0">${choice("opt-pack", Sound.cfg.pack, Sound.PACKS)}<button type="button" data-sound="press">Try it</button></span>
         <label for="opt-vol">Volume</label><span><input type="range" id="opt-vol" min="0" max="100" value="${Sound.cfg.volume}"> <output>${Sound.cfg.volume}%</output></span></div>
