@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.13.0
+- Flags placed before the first click are cleared when the mines are laid, so the first opening is not blocked.
+- Finishing or skipping the tutorial is saved on the account. Accounts that have already played do not see it.
+- Tighter menu, centred board controls and a narrower welcome box.
+
 ## 3.12.0
 - Every action has a key, and can be put on LMB, RMB, the middle button or a side button. Old mouse settings carry over.
 - Restart and Restart the same board. The second is practice: not saved, paid or ranked.

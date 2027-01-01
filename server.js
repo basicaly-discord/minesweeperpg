@@ -639,6 +639,8 @@ const makeGame = (kind, mode, w, h, m) => ({
 function ensureBoard(g, start) {
   if (g.board) return;
   g.first = start;
+  // Flags put down before there were any mines mean nothing, and would stop the safe start from opening.
+  g.unflagged = g.flags.size > 0; g.flags.clear();
   g.board = MODES[g.mode]?.ng ? generate(g.w, g.h, g.m, start, true, 4000) : generate(g.w, g.h, g.m, start, g.kind === "dungeon");
   g.started = Date.now(); g.status = "playing";
   g.replayFrames = [];
@@ -749,7 +751,7 @@ function profile(u) {
       id: f.id, name: f.name, avatar: f.avatar, country: f.country, textFont: f.textFont, isAdmin: f.isAdmin, isMod: !!f.mod,
       rank: rankName(f.elo), level: f.level, online: sockets.has(f.id), doing: doing(f.id),
     })),
-    me: { ...pub, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
+    me: { ...pub, tutorialDone: !!u.tutorialDone || u.played > 0, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV,
       tools: { types: Tools.TYPES, stones: Tools.STONES, sources: Tools.STONE_SOURCE, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
@@ -768,7 +770,7 @@ function view(g, run, partial = false) {
   return {
     t: "game", partial, gameId: g.gameId || run?.gameId || null, ...(over && { clicks: g.clicks, leftClicks: g.leftClicks, rightClicks: g.rightClicks, chords: g.chords }), puzzle: g.puzzle, event: g.event, noFlags: g.noFlags, kind: g.kind, mode: g.mode, w: g.w, h: g.h, m: g.m, status: g.status,
     cells: (partial ? g.fresh : [...g.open]).map((i) => [i, g.board.num[i]]),
-    flags: partial && !g.boom.length ? null : [...g.flags], boom: g.boom,
+    flags: partial && !g.boom.length && !g.unflagged ? null : [...g.flags], boom: g.boom,
     mines: over && g.board ? [...g.board.mine.keys()].filter((i) => g.board.mine[i]) : [],
     elapsed: g.started ? (g.ended || Date.now()) - g.started : 0,
     noGuess: g.board ? g.board.noGuess : !!MODES[g.mode]?.ng,
@@ -1578,6 +1580,7 @@ const handlers = {
     games.set(u.id, g); sendGame(u.id);
   },
   // the board you just played, once more. It is known by now, so it is never saved, paid or ranked
+  tutorial_done(u) { if (!u.tutorialDone) { u.tutorialDone = true; touch(u); } },
   retry(u) {
     const old = games.get(u.id); if (!old?.board || !["solo", "practice"].includes(old.kind) || duels.has(u.id)) return toast(u.id, "There is no board to restart.");
     abandon(u); leaveLobby(u.id);
