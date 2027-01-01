@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.19.0
+- Workshop remade: temper, reinforce, restore, drill a socket, remove a stone safely, plate, transfer upgrades, lock, stack Emeralds. Tools gain mastery from wins and a bonus for a matched set.
+- Removed the 3.17 actions and their temporary effects.
+- Admin Panel: view a player's inventory and change currencies, charms, stones, gear and tools, or remove bought cosmetics. Every change is in the mod log.
+
 ## 3.18.0
 - The existing MrMCC account gets admin rights once, plus an Owner panel (stones, charms, level, gear, unlock all).
 - Owner ranks above other claimed admins and below the configured ADMIN_USERS, who can still demote it.

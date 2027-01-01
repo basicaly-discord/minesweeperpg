@@ -734,6 +734,14 @@ function adminUsersList() {
   })).sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
 }
 
+function sendInventory(u, t) {
+  send(u.id, { t: "inventory", id: t.id, name: t.name, money: { gold: t.gold, iron: t.iron, gems: t.gems, tokens: t.tokens, radar: t.radar, shield: t.shield },
+    stones: Object.fromEntries(Object.keys(Tools.STONES).map((k) => [k, t.stones?.[k] || 0])),
+    gear: Object.entries(GEAR).map(([id, g]) => ({ id, name: g.name, level: t.gear[id] || 0 })),
+    tools: Room.toolsOf(t), equip: t.equip || [],
+    owned: t.owned.map((key) => ({ key, name: SHOP[key.split(":")[0]]?.name || key })) });
+}
+
 function sendAdminState(u) {
   if (!isStaff(u)) return;
   // moderators get what their job needs, not everyone's wallet
@@ -768,7 +776,7 @@ function profile(u) {
     })),
     me: { ...pub, isOwner: !!(u.isOwner && u.isAdmin), tutorialDone: !!u.tutorialDone || u.played > 0, replays: (u.replays || []).slice(0, 50).map((r) => ({ id: r.id, gameId: r.gameId, mode: r.mode, result: r.result, assisted: !!r.assisted, time: r.time, created: r.created, moves: r.moves ?? (r.frames || []).length, floors: r.floorCount || (Array.isArray(r.floors) ? r.floors.length : 1) })), rank: rankName(u.elo), xpNeed: u.level * 100 },
     season: s, quests, craft: CRAFT, economy: { odds: ECON.odds, clubCost: ECON.clubCost, modes: ECON.modes, min3BV: ECON.min3BV,
-      tools: { types: Tools.TYPES, stones: Tools.STONES, sources: Tools.STONE_SOURCE, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS, work: Tools.WORK, runes: Tools.RUNES }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
+      tools: { types: Tools.TYPES, stones: Tools.STONES, sources: Tools.STONE_SOURCE, rarities: Tools.RARITIES, odds: Tools.ODDS, cost: Tools.COST, drop: Tools.DROP, slots: Tools.SLOTS }, paidToday: Object.fromEntries(Object.keys(ECON.modes).map((m) => [m, Math.max(0, (ECON.modes[m].dailyPaidWins || 0) - (counter(u, "daily")["paid_" + m] || 0))])) },
     shop: Object.fromEntries(Object.entries(SHOP).filter(([, v]) => !v.season || v.season === s.key)),
     club: club && {
       name: club.name, tag: club.tag, owner: club.owner,
@@ -2076,6 +2084,39 @@ const handlers = {
     logMod(u, "RESET_ACCOUNT", target.name, `Was level ${target.level}, ${target.won} wins, ${target.gold} gold, ${target.gems} gems`);
     resetAccount(target); sendAdminState(u); toast(u.id, `Reset ${target.name}.`);
   },
+  admin_inventory(u, msg) {
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    sendInventory(u, target);
+  },
+  admin_inventory_edit(u, msg) {
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    if (target.id !== u.id && adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot change an administrator of the same or higher rank.");
+    const act = String(msg.action); let what;
+    if (act === "set") {
+      const [kind, key] = String(msg.field).split(":"), n = Number(msg.value);
+      const most = kind === "gear" ? GEAR_MAX : 10000000;
+      if (msg.value === "" || !Number.isInteger(n) || n < 0 || n > most) return toast(u.id, `Enter a whole number from 0 to ${most}.`);
+      if (["gold", "iron", "gems", "tokens", "radar", "shield"].includes(kind) && !key) target[kind] = n;
+      else if (kind === "gear" && Object.hasOwn(GEAR, key)) target.gear[key] = n;
+      else if (kind === "stone" && Object.hasOwn(Tools.STONES, key)) (target.stones ||= {})[key] = n;
+      else return;
+      what = `${msg.field} = ${n}`;
+    } else if (act === "unown") {
+      const key = String(msg.key); if (!target.owned.includes(key)) return;
+      target.owned = target.owned.filter((k) => k !== key);
+      // stop wearing what was taken away
+      const item = SHOP[key.split(":")[0]];
+      if (item?.type === "theme" && target.theme === key) target.theme = "classic";
+      if (item?.type === "title") target.title = "";
+      what = `removed ${key}`;
+    } else if (act === "tool") {
+      const out = Room.edit(target, { ...msg, tag: hideWords(String(msg.tag || "")) }); if (out.error) return toast(u.id, out.error);
+      what = `${msg.remove ? "removed" : "edited"} tool ${out.name}`;
+    } else return;
+    touch(target); logMod(u, "INVENTORY", target.name, what);
+    if (sockets.has(target.id)) { sendMe(target); Room.sendTools(target); }
+    sendInventory(u, target); sendAdminState(u); toast(u.id, `${target.name}: ${what}.`);
+  },
   // extra powers that only the owner has
   admin_owner(u, msg) {
     if (!u.isAdmin || !u.isOwner) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
@@ -2257,7 +2298,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|mods|guide|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|mods|guide|inventory|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }

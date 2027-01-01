@@ -51,24 +51,23 @@ const Tools = {
   rarity(t) { return `<span class="rar r${t.rarity}">${this.info().rarities[t.rarity]}</span>`; },
   serial: (t) => (t.serial ? `#${String(t.serial).padStart(4, "0")}` : "No serial"),
   effect(t) { return `+${t.power}${this.info().types[t.type].text}`; },
-  // what the Workshop has done to a tool
+  // the upgrades a tool has
   marks(t) {
-    const f = t.fx || {}, i = this.info();
-    return [f.stack && `${f.stack} Emerald${f.stack > 1 ? "s" : ""} stacked`, f.awake && "Awake", f.cursed && "Cursed", f.fed && `Fed ${f.fed}`, f.rune && `Rune of ${i.runes[f.rune].name}`, f.polish && `Polished ${f.polish}`, f.oil && `Oiled ${f.oil}`, f.over && `Overclocked ${f.over}`, f.charge && "Charged"].filter(Boolean).join(", ");
+    const f = t.fx || {};
+    return [f.locked && "Locked", f.temper && `Tempered ${f.temper}`, f.reinforce && `Reinforced ${f.reinforce}`, f.drilled && "Drilled", f.stack && `${f.stack} Emerald${f.stack > 1 ? "s" : ""} stacked`, t.mastery && `Mastery +${t.mastery}%`].filter(Boolean).join(", ");
   },
-  glow: (t) => (t.fx?.cursed ? " tl-cursed" : t.fx?.awake ? " tl-awake" : ""),
   workshop(t) {
-    const d = this.data, i = this.info(), f = t.fx || {}, spare = d.tools.filter((x) => x.id !== t.id && !x.price && !d.equip.includes(x.id));
-    const cost = (w) => (w.stone ? `${ToolArt.stone(w.stone)} 1 ${i.stones[w.stone].name} (you have ${d.stones[w.stone] || 0})` : w.cost ? costText(w.cost) : "free");
-    const shown = Object.entries(i.work).filter(([k]) => (k === "uncurse" ? f.cursed : k === "curse" ? !f.cursed : true));
-    return `<h3>Workshop</h3>${this.said?.id === t.id ? `<div class="sunk tl-said" role="status">${esc(this.said.text)}</div>` : ""}<div class="tl-work">${shown.map(([k, w]) => `<div class="card"><b>${w.name}</b><small>${esc(w.text)}</small><small>Cost: ${cost(w)}</small>${k === "feed" ? `<select id="tl-food" aria-label="Tool to feed it">${spare.map((x) => `<option value="${x.id}">${esc(x.name)} ${this.serial(x)}, ${i.rarities[x.rarity]}</option>`).join("") || '<option value="">No spare tools</option>'}</select>` : ""}<button type="button" data-tl="work" data-id="${t.id}" data-what="${k}">${w.name}</button></div>`).join("")}</div>`;
+    const d = this.data, i = this.info();
+    const price = (w) => (w.stone ? `${ToolArt.stone(w.stone)} 1 ${i.stones[w.stone].name} (you have ${d.stones[w.stone] || 0})` : w.cost ? costText(w.cost) : w.id === "lock" ? "free" : "");
+    return `<h3>Workshop</h3>${this.said?.id === t.id ? `<div class="sunk tl-said" role="status">${esc(this.said.text)}</div>` : ""}<p><small>Mastery is automatic: 100, 500 and 1000 wins with a tool make it 3, 6 and 10% stronger. Three equipped tools of the same rarity get +10%.</small></p>
+      <div class="tl-work">${(t.work || []).map((w) => `<div class="card"><b>${w.name}</b><small>${esc(w.text)}</small>${w.why ? `<small><b>${esc(w.why)}</b></small>` : `<small>Cost: ${price(w)}</small>`}${w.id === "transfer" && !w.why ? `<select id="tl-donor" aria-label="Spare tool">${w.donors.map((x) => `<option value="${x.id}">${esc(x.label)}</option>`).join("")}</select>` : ""}<button type="button" data-tl="work" data-id="${t.id}" data-what="${w.id}" ${w.why ? "disabled" : ""}>${w.name}</button></div>`).join("")}</div>`;
   },
   wait(t) { const h = Math.ceil((t.freeAt - Date.now()) / 3600000); return h > 0 ? `Tradable in ${h}h` : ""; },
   state(t) { return t.price ? `On sale: ${t.price} gold` : t.bound ? "Bound to you" : this.wait(t) || "Tradable"; },
   bar: (t) => `<div class="wearbar" title="Wear ${t.wear.toFixed(4)}"><i style="left:${(t.wear * 100).toFixed(1)}%"></i></div>`,
   sockets(t) { return t.sockets ? `<span class="tl-sockets">${Array.from({ length: t.sockets }, (_, i) => (t.stones[i] ? ToolArt.stone(t.stones[i]) : '<i class="tl-hole"></i>')).join("")}</span>` : ""; },
   card(t, buttons, extra = "") {
-    return `<div class="card tl-card r${t.rarity}${this.glow(t)}"><button type="button" class="tl-pic" data-tl-look="${t.id}" aria-label="Inspect ${esc(t.name)}">${ToolArt.svg(t)}</button>
+    return `<div class="card tl-card r${t.rarity}"><button type="button" class="tl-pic" data-tl-look="${t.id}" aria-label="Inspect ${esc(t.name)}">${ToolArt.svg(t)}</button>
       <div class="tl-body"><b>${t.tag ? `"${esc(t.tag)}"` : esc(t.name)}</b> <small>${this.serial(t)}</small><br>${this.rarity(t)} <small>${t.band}</small> ${this.sockets(t)}${this.bar(t)}<small>${esc(this.effect(t))}</small>${this.marks(t) ? `<br><small>${esc(this.marks(t))}</small>` : ""}${extra}</div>
       <div class="tl-buttons">${buttons}</div></div>`;
   },
@@ -91,7 +90,7 @@ const Tools = {
     const d = this.data, on = (t) => d.equip.includes(t.id), worth = d.tools.filter((t) => !t.bound).reduce((a, t) => a + t.estimate, 0);
     const list = this.sorted(d.tools, this.sortOwn).sort((a, b) => on(b) - on(a));
     return `<h3>Tools</h3><p>Carry up to ${this.info().slots}, one of each kind. They add to what you earn from paid wins and never change the board, so records stay fair. Tools wear down as you win with them; iron repairs them.</p>
-      <div class="sunk"><b>Active bonus:</b> ${this.bonusText(d.bonus)}</div>
+      <div class="sunk"><b>Active bonus:</b> ${this.bonusText(d.bonus)}${d.matched ? " (matched set, +10%)" : ""}</div>
       <h3>Gemstones</h3><p>Each stone comes from one part of the game. Set them into Rare or better tools: Rare and Epic hold 1, Legendary holds 2.</p>
       <div class="tl-stones">${Object.entries(this.info().sources).map(([k, [from, how]]) => `<div class="card">${ToolArt.stone(k, 26)}<div><b>${this.info().stones[k].name}</b> x${d.stones[k] || 0}<br><small>${from}: ${esc(how)}<br>In a tool: ${this.stoneText(k)}</small></div></div>`).join("")}</div>
       <h3>Your tools</h3><div class="row"><span>${d.tools.length} tools, worth about ${worth} gold</span><label>Sort ${this.select("tl-sort-own", this.sortOwn, [["rarity", "Rarity"], ["value", "Value"], ["wear", "Condition"], ["serial", "Lowest serial"]])}</label></div>
@@ -138,7 +137,7 @@ const Tools = {
     const own = t.owner === me?.id && this.data?.tools.some((x) => x.id === id), on = this.data?.equip.includes(id), stones = this.data?.stones || {}, i = this.info(), worn = t.wear - t.best >= 0.001;
     const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
     this.dialog.innerHTML = `<div class="row" style="justify-content:space-between"><b>${esc(t.name)} ${this.serial(t)}</b><button type="button" data-tl="close">Close</button></div>
-      <div class="tl-inspect"><div class="tl-big r${t.rarity}${this.glow(t)}">${ToolArt.svg(t, 150)}${t.tag ? `<div>"${esc(t.tag)}"</div>` : ""}</div><div>${this.bar(t)}<table>
+      <div class="tl-inspect"><div class="tl-big r${t.rarity}">${ToolArt.svg(t, 150)}${t.tag ? `<div>"${esc(t.tag)}"</div>` : ""}</div><div>${this.bar(t)}<table>
         ${row("Rarity", this.rarity(t))}${row("Serial", t.serial ? `${this.serial(t)} of ${t.made} made` : "None, starter tool")}${row("Condition", `${t.band} (wear ${t.wear.toFixed(4)}, best ${t.best.toFixed(4)})`)}
         ${row("Effect", esc(this.effect(t)))}${row("Stones", t.sockets ? t.stones.map((s) => `${ToolArt.stone(s)} ${i.stones[s].name}`).join(", ") || `Empty, ${t.sockets} socket(s)` : "No sockets")}${row("Wins with it", t.wins)}${this.marks(t) ? row("Workshop", esc(this.marks(t))) : ""}
         ${row("Trading", esc(own ? this.state(t) : t.price ? `On sale: ${t.price} gold` : t.bound ? "Bound to its owner" : this.wait(t) || "Tradable"))}${row("Estimated price", t.bound ? "Cannot be sold" : `${t.estimate} gold <small>(${t.sales ? `from ${t.sales} recent sale(s)` : "no sales yet, based on rarity, condition, finish and serial"})</small>`)}</table></div></div>
@@ -163,9 +162,8 @@ const Tools = {
       buy: () => confirm(`Buy ${t.name} ${this.serial(t)} (${this.info().rarities[t.rarity]}, ${t.band}) for ${t.price} gold?`) && send("market_buy", { id, price: t.price }),
       forge: () => send("tool_forge", { kind: id }),
       work: () => {
-        const what = d.what, food = what === "feed" ? $("tl-food").value : undefined;
-        const ask = { feed: "The tool you feed it is destroyed. Go on?", mutate: "It becomes a different kind of tool. Go on?", dip: "The old finish is lost, even a better one. Go on?", curse: "Cursed tools wear 3 times faster until you pay to lift it. Go on?" }[what];
-        if (!ask || confirm(ask)) send("tool_work", { id, what, food });
+        const what = d.what, donor = what === "transfer" ? $("tl-donor").value : undefined;
+        if (what !== "transfer" || confirm("The spare tool is destroyed. Go on?")) send("tool_work", { id, what, donor });
       },
       fuse: () => { if (confirm("Destroy these five tools to make one better one?")) { send("tool_fuse", { ids: [...this.fusing] }); this.fusing.clear(); } },
       accept: () => confirm("Accept this trade?") && send("trade_answer", { id, yes: true }), decline: () => send("trade_answer", { id, yes: false }),

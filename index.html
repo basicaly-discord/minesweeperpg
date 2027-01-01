@@ -317,8 +317,9 @@ a.who:hover{text-decoration:underline}
 .admin-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 4px;background:#a61c1c;color:#fff}
 .admin-tag.owner-tag{background:#f2c200;color:#1a1400;border:1px solid #7a5f00}
 .tl-work{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin:6px 0 10px}.tl-work .card{display:flex;flex-direction:column;gap:4px;margin:0}.tl-work button{margin-top:auto}.tl-work select{max-width:100%}
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}.inv-grid label{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}.inv-grid input,.inv-grid select{width:100%;min-width:0}.inv-num{display:flex;gap:3px}.inv-num input{flex:1;width:0}.inv-num button{flex:none;white-space:nowrap;min-width:0;padding-inline:6px}
+.inv-tool{border-bottom:1px solid var(--lo);padding:4px 0}.inv-tool summary svg{vertical-align:middle}
 .tl-said{position:sticky;top:0;z-index:2;font-weight:700}
-.tl-cursed{box-shadow:inset 0 0 14px #8a2be2}.tl-awake{box-shadow:inset 0 0 14px #ffc400}
 .mod-tag{background:#1f5f3a}
 .mod-powers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.mod-powers fieldset{min-width:0;margin:0;padding:4px 8px 8px;border:1px solid var(--lo)}.mod-powers label{display:flex;gap:6px;align-items:center;padding:3px 0}.mod-powers legend{font-weight:700}
 .player-title{display:inline-block;margin-right:2px;padding:0 4px;border:1px solid rgba(255,255,255,.55);font-size:10px;font-weight:700;color:#fff;white-space:nowrap}
@@ -527,7 +528,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.18.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.19.0 - update log</button></footer>
   </div>
 </div>
 
@@ -553,6 +554,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 <script src="/client/sound.js"></script>
 <script src="/client/fx.js"></script>
 <script src="/client/guide.js"></script>
+<script src="/client/inventory.js"></script>
 <script src="/client/keys.js"></script>
 <script src="/client/difficulty.js"></script>
 <script src="/client/analysis.js"></script>
@@ -570,12 +572,15 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.19.0</b><br>
+    - admins can view and edit a player's inventory<br>
+    - new Workshop upgrades: temper, reinforce, restore, extra socket, safe stone removal, plating, transfer and lock, plus mastery and matched-set bonuses. The old actions are gone<br><br>
     <b>3.18.0</b><br>
     - owner panel for the game owner<br><br>
     <b>3.17.1</b><br>
     - OWNER tag moved to the right name, MrMCC<br><br>
     <b>3.17.0</b><br>
-    - Workshop in each tool's Inspect window: polish, oil, overclock, lightning, curses, feeding, awakening, runes, mutating, alchemy dip, digging and talking<br>
+    - Workshop in each tool's Inspect window<br>
     - stack Emeralds on a tool for extra find luck<br>
     - OWNER tag for MrMCC<br><br>
     <b>3.16.0</b><br>
@@ -1203,6 +1208,7 @@ function handle(m) {
   else if (m.t === "chat_delete") { const idx = chat.findIndex((x) => x.id === m.id); if (idx >= 0) { chat.splice(idx, 1); drawChat(); } }
   else if (/^updates?(_|$)/.test(m.t)) Updates.receive(m);
   else if (m.t === "guide") Guide.receive(m);
+  else if (m.t === "inventory") Inventory.receive(m);
   else if (m.t === "tool_given") { toolResult = `<b>${m.ok ? "Done." : "Not given."}</b> ${esc(m.text)}`; if ($("gt-result")) $("gt-result").innerHTML = toolResult; }
   else if (m.t === "admin_state") { loaded("admin"); adminData = m; if (tab === "admin") drawPanel(); }
   else if (m.t === "me") {
@@ -1367,6 +1373,7 @@ function drawPanel() { markRun();
         <div class="row" style="margin-top:6px">${curIcon("gold")}<input type="number" id="give-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="give-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="give-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="give-tokens" placeholder="Tokens" style="width:75px">${curIcon("xp")}<input type="number" id="give-xp" placeholder="XP" style="width:75px"></div>
         <div class="row"><input id="give-title" placeholder="New title (- removes it)" style="width:200px"><select id="give-font"><option value="">Keep name font</option>${fOpts}</select><button id="give-apply" class="btn-go">Give / Apply</button></div>
       </div>
+      ${Inventory.html(selectedUser)}
       ${toolGiver(selectedUser)}
       ${me.isOwner ? `<div class="sunk"><b>Owner panel</b><p><small>Applies to the player picked above, which can be you.</small></p><div class="row"><label>Amount <input type="number" id="own-amount" min="1" max="999" value="10" style="width:75px"></label>${[["stones", "Give that many of every stone"], ["charms", "Give that many of both charms"], ["level", "Set level to that"], ["gear", "Max all gear"], ["unlock", "Unlock all cosmetics and awards"]].map(([k, t]) => `<button type="button" data-own="${k}">${t}</button>`).join("")}</div></div>` : ""}
       <h4>Mod log</h4>` + table(["Time", "Admin", "Action", "Target", "Detail"], (adminData.modLog || []).map((l) => `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${esc(l.admin)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join(""));
