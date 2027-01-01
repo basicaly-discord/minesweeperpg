@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.12.0
+- Every action has a key, and can be put on LMB, RMB, the middle button or a side button. Old mouse settings carry over.
+- Restart and Restart the same board. The second is practice: not saved, paid or ranked.
+- No question when leaving a normal board. Daily and event boards (one try) and duels ask for a second press.
+- Pressing a second mouse button while the first is held now works.
+
 ## 3.11.1
 - Works on bvforge.online: run links from either address are recognised in chat, and previews point at the address that was shared.
 

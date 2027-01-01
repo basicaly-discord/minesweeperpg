@@ -199,8 +199,8 @@ tr.me-row td{font-weight:bold}
 @media(max-width:640px){.tl-inspect,.tl-two{grid-template-columns:1fr}.tl-grid{grid-template-columns:1fr}}
 .opt-grid,.key-grid{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:6px 12px;align-items:center;justify-items:start}
 .opt-grid input[type=range]{width:150px;vertical-align:middle}.opt-grid>button{width:100%}
-.key-grid{grid-template-columns:repeat(2,minmax(150px,1fr) 110px);margin-bottom:6px}.key-grid button{width:100%;justify-content:center;font-weight:700}
-@media(max-width:640px){.key-grid{grid-template-columns:1fr 110px}.opt-grid{grid-template-columns:110px minmax(0,1fr)}}
+.key-grid{grid-template-columns:minmax(150px,1fr) 130px 190px;margin-bottom:6px;max-width:640px}.key-grid select{width:100%}.key-grid button{width:100%;justify-content:center;font-weight:700}
+@media(max-width:640px){.key-grid{grid-template-columns:1fr 1fr}.key-grid>span{grid-column:1/-1;margin-top:4px;font-weight:700}.opt-grid{grid-template-columns:110px minmax(0,1fr)}}
 /* message text and emojis */
 .em{display:inline-block;vertical-align:-4px;--cell:18px;margin:0 1px}
 .em-char{font-size:1.25em;line-height:1;vertical-align:-2px}
@@ -494,7 +494,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.11.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.12.0 - update log</button></footer>
   </div>
 </div>
 
@@ -536,6 +536,10 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.12.0</b><br>
+    - a key for everything, and every action can go on a mouse button too. LMB, RMB, middle or the side buttons<br>
+    - restart right away, no more popup asking if you want to give up<br>
+    - play the same board again to practice. it doesnt count for anything<br><br>
     <b>3.11.1</b><br>
     - bvforge.online is our new address. the old one still works<br><br>
     <b>3.11.0</b><br>
@@ -1057,21 +1061,21 @@ function gameLinks(text, keep) {
 }
 const chatText = (text) => `<span class="msg${Text.onlyEmoji(text) ? " jumbo" : ""}">${Text.inline(text, { game: gameLinks })}</span>`;
 let quietRun = true;
-function markRun() { document.body.classList.toggle("in-run", quietRun && tab === "play" && game?.status === "playing" && ["solo", "daily", "puzzle"].includes(game.kind)); $("chat-arrow").textContent = chatOpen() && !document.body.classList.contains("in-run") ? "Hide" : "Show"; }
+function markRun() { document.body.classList.toggle("in-run", quietRun && tab === "play" && game?.status === "playing" && ["solo", "daily", "puzzle", "practice"].includes(game.kind)); $("chat-arrow").textContent = chatOpen() && !document.body.classList.contains("in-run") ? "Hide" : "Show"; }
 async function copyRun(id) { const url = `${location.origin}/game/${id}`; try { await navigator.clipboard.writeText(url); toast("Link copied. Paste it in Discord and the replay plays there."); } catch { toast(url); } }
 // a small box over the board a moment after a run ends
 let endTimer = 0, endPb = false;
 function clearBoardEnd() { clearTimeout(endTimer); $("board-end")?.remove(); }
 function showBoardEnd() {
   clearBoardEnd();
-  const id = game.gameId, ms = game.elapsed || 0, again = ["solo", "puzzle"].includes(game.kind);
+  const id = game.gameId, ms = game.elapsed || 0, practice = game.kind === "practice", again = practice || ["solo", "puzzle"].includes(game.kind), same = practice || game.kind === "solo";
   endTimer = setTimeout(() => {
     if (!game || game.gameId !== id || !["won", "lost"].includes(game.status)) return;
     const box = document.createElement("div"), b = $("board"), shown = Date.now(); box.id = "board-end";
     box.style.cssText = `left:${b.offsetLeft}px;top:${b.offsetTop}px;width:${b.offsetWidth}px;height:${b.offsetHeight}px`;
-    box.innerHTML = `<div role="group" aria-label="Result"><b>${game.status === "won" ? (game.puzzle ? "Solved" : "Board cleared") : "Mine hit"}</b>${endPb && game.status === "won" ? "<small>New personal best</small>" : ""}<output>${(ms / 1000).toFixed(2)}s</output><span class="row">${again ? `<button type="button" class="btn-go" data-end="again">${game.puzzle && game.status === "lost" ? "Try again" : "Play again"}</button>` : ""}<button type="button" data-end="look">See board</button>${id ? `<button type="button" data-end="share">Copy link</button>` : ""}</span></div>`;
+    box.innerHTML = `<div role="group" aria-label="Result"><b>${game.status === "won" ? (game.puzzle ? "Solved" : "Board cleared") : "Mine hit"}</b>${practice ? "<small>Practice, does not count</small>" : ""}${endPb && game.status === "won" ? "<small>New personal best</small>" : ""}<output>${(ms / 1000).toFixed(2)}s</output><span class="row">${again ? `<button type="button" class="btn-go" data-end="again">${game.puzzle && game.status === "lost" ? "Try again" : "Play again"}</button>` : ""}${same ? `<button type="button" data-end="retry">Same board</button>` : ""}<button type="button" data-end="look">See board</button>${id ? `<button type="button" data-end="share">Copy link</button>` : ""}</span></div>`;
     // ignore the last clicks of the run landing on the box
-    box.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - shown < 350) return; const k = e.target.closest("[data-end]")?.dataset.end; if (k === "share") return copyRun(id); clearBoardEnd(); if (k === "again") $("smiley").click(); });
+    box.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - shown < 350) return; const k = e.target.closest("[data-end]")?.dataset.end; if (k === "share") return copyRun(id); clearBoardEnd(); if (k === "again") restartBoard(); else if (k === "retry") retryBoard(); });
     box.addEventListener("contextmenu", (e) => e.preventDefault());
     $("game").appendChild(box);
   }, 900);
@@ -1145,6 +1149,7 @@ function handle(m) {
     if (firstLoad) { const route=location.pathname.split("/"); if(route[1]==="users" && route[2]) { needBoard=false; profileRequestId=route[2]; profileRequestActive=true; profileRequestPushUrl=false; tab="profile"; viewed=null; $("play").hidden=false; $("panel").hidden=false; $("subnav").hidden=false; updateNavActive(); $("panel").innerHTML='<div class="sunk">Loading player profile...</div>'; send("profile",{id:route[2]}); } else if(route[1]==="game" && /^[0-9]+$/.test(route[2]||"")) { needBoard=false; send("game_get",{id:route[2]}); } else { const t=tabForPath(location.pathname); if(t)openTab(t); } }
   } else if (m.t === "game") {
     if (m.gameId && location.pathname !== "/game/" + m.gameId) history.pushState({ run: true }, "", "/game/" + m.gameId);
+    else if (m.kind === "practice" && location.pathname.startsWith("/game/")) history.pushState({}, "", "/play");
     const was = game?.status, boomsBefore = game?.boom.length || 0; let changed = null;
     if (m.partial && game) {
       const known = new Set(game.cells.map((c) => c[0])), fresh = m.cells.filter((c) => !known.has(c[0]));
@@ -1161,7 +1166,8 @@ function handle(m) {
     if (game.boom.length > boomsBefore && m.partial) { Sound.play("boom"); Fx.boom(game.boom[game.boom.length - 1], game.w, $("board").children, game.status === "lost"); }
     if (game.status === "lost" && was === "playing" && game.gameId && game.kind !== "duel" && game.kind !== "dungeon") { showLossAnalysis(game.gameId); showBoardEnd(); Sound.play("lose"); }
     if (game.status !== was && (game.status === "won" || game.status === "lost")) Polish.announce?.(game.status === "won" ? `Board cleared in ${((m.elapsed || 0) / 1000).toFixed(2)} seconds.` : "Mine hit. Board lost.");
-    if (game.status === "won" && was && was !== "won") { Sound.play("win"); Fx.win(game.w, $("board").children); if (["solo", "daily", "puzzle", "event"].includes(game.kind)) showBoardEnd(); }
+    if (game.kind === "practice" && game.status === "lost" && was && was !== "lost") { showBoardEnd(); Sound.play("lose"); }
+    if (game.status === "won" && was && was !== "won") { Sound.play("win"); Fx.win(game.w, $("board").children); if (["solo", "daily", "puzzle", "event", "practice"].includes(game.kind)) showBoardEnd(); }
   } else if (m.t === "replay") { const rb=$("rr-replay"); if(rb&&rb.disabled&&rb.textContent.startsWith("Loading")){rb.disabled=false;rb.textContent="Watch full replay";decorate(rb.parentElement);} if(m.gameId && location.pathname !== "/game/"+m.gameId){replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname;history.pushState({}, "", "/game/"+m.gameId);} openReplay(m.replay); }
    else if (m.t === "win_popup") showWinPopup(m);
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
@@ -1403,7 +1409,16 @@ $("controls").innerHTML = `<div class="row" data-catbox="custom">Width <input ty
   <div class="row" data-catbox="dungeon"><label for="dungeon-difficulty"><b>Difficulty:</b></label><select id="dungeon-difficulty" aria-label="Dungeon difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option><option value="nightmare">Nightmare</option></select><button data-dungeon class="btn-go">Start / continue run</button><button data-restart class="btn-danger">Abandon run</button></div>
   <div class="row" data-catbox="duel"><select id="dmode"><option>beginner</option><option selected>intermediate</option><option>expert</option></select><button data-quick class="btn-go">Quick match</button><input id="room" placeholder="Room code" maxlength="20"><button data-room>Join room</button></div>`;
 drawModes();
-function abandonOk() { return !(game && game.status === "playing" && game.cells.length) || confirm("Give up this board? It will be saved as an abandoned run."); }
+// Leaving a normal board needs no question. A daily or event board is your only try and a duel has someone
+// waiting, so those want a second press.
+let leaveArmed = 0;
+function abandonOk() {
+  const why = game?.status === "playing" && { daily: "This is your only try at today's board.", event: "This is your only try at this event board.", duel: "Leaving loses the duel." }[game.kind];
+  if (!why || Date.now() - leaveArmed < 3000) { leaveArmed = 0; return true; }
+  leaveArmed = Date.now(); toast(`${why} Press again to leave it.`); return false;
+}
+function restartBoard() { $("smiley").click(); }
+function retryBoard() { if (!game || !["solo", "practice"].includes(game.kind) || game.status === "ready") return toast("Play a solo board first, then you can restart it."); resetRunResults(); drawn = ""; send("retry"); }
 function newSolo(mode) { if (!abandonOk()) return; lastMode = mode; drawn = ""; resetRunResults(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 $("mode-start").addEventListener("click", () => { const selected = $("mode").value; if (SOLO_MODES.includes(selected)) { setIntroDone(); newSolo(selected); } else if (selected === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); } else { playCat = selected; drawModes(); if (selected === "dungeon") send("dungeon", { difficulty: $("dungeon-difficulty").value }); } });
 $("mode").addEventListener("change", () => { const selected = $("mode").value; if (SOLO_MODES.includes(selected)) lastMode = selected; });
@@ -1489,10 +1504,10 @@ function act(i, button) {
   if (!game || game.status === "won" || game.status === "lost" || Date.now() < started || !validCellIndex(i)) return;
   const cell = $("board").children[i];
   if (cell.classList.contains("wait")) return;
-  if (cell.classList.contains("open")) { if (binds.chord === button) chord(i); return; }
-  let action = binds[button]; if (flagMode && button === "left") action = action === "flag" ? "reveal" : "flag";
-  if (action === "flag") return flag(i);
-  reveal(i);
+  const open = cell.classList.contains("open");
+  // a finger has no second button: a tap opens or chords, and flag mode or a swapped left button turns it into a flag
+  const action = button === "touch" ? (open ? "chord" : (Keys.mouse.flag === "left") !== flagMode ? "flag" : "open") : Keys.pressed(button, open);
+  if (action === "chord") chord(i); else if (action === "flag") flag(i); else if (action === "open") reveal(i);
 }
 function chord(i) {
   if (!game || game.status !== "playing" || Date.now() < started || !validCellIndex(i)) return;
@@ -1524,6 +1539,18 @@ const idx = (e) => { const cell = e.target instanceof Element ? e.target.closest
 $("board").addEventListener("contextmenu", (e) => e.preventDefault());
 $("board").addEventListener("pointerover", (e) => (hover = idx(e)));
 $("board").addEventListener("pointerleave", () => (hover = -1));
+function pressButton(i, n) {
+  const button = Keys.BUTTON[n], cell = $("board").children[i]; if (!button || !cell) return;
+  const action = Keys.pressed(button, cell.classList.contains("open"));
+  if (["open", "flag", "chord"].includes(action)) act(i, button); else if (action) Keys.run(action, {});
+}
+// a second button pressed while the first is still down arrives as a move
+$("board").addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" || e.button < 1 || !(e.buttons & [1, 4, 2, 8, 16][e.button])) return;
+  const at = idx({ target: document.elementFromPoint(e.clientX, e.clientY) }); if (at >= 0) pressButton(at, e.button);
+});
+// middle and side buttons would scroll the page or go back
+for (const type of ["mousedown", "mouseup", "auxclick"]) $("board").addEventListener(type, (e) => { if (e.button === 1 || e.button > 2) e.preventDefault(); });
 $("board").addEventListener("pointerdown", (e) => {
   const i = idx(e); if (i < 0) return;
   const cell = $("board").children[i];
@@ -1534,8 +1561,9 @@ $("board").addEventListener("pointerdown", (e) => {
     if (game?.status === "ready" || game?.status === "playing") setFace("surprised");
     clearTimeout(hold);
     if (!cell.classList.contains("open")) hold = setTimeout(() => { held = true; touchClickBlocked = true; flag(i); navigator.vibrate?.(30); }, 400);
-  } else if (e.button === 2) act(i, "right");
+  } else if (e.button) pressButton(i, e.button);
   else if (e.button === 0) {
+    const extra = Keys.pressed("left", cell.classList.contains("open")); if (extra && !["open", "flag", "chord"].includes(extra)) return Keys.run(extra, e);
     setFace("surprised");
     if (cell.classList.contains("open") && cell.textContent) for (const n of ZiNi.around(i, game.w, game.h)) { const c = $("board").children[n]; if (!c.classList.contains("open") && !c.classList.contains("flag")) c.classList.add("down"); }
     if (binds.fast === "on") act(i, "left");
@@ -1551,7 +1579,7 @@ $("board").addEventListener("pointercancel", () => { clearTimeout(hold); held = 
 $("board").addEventListener("click", (e) => {
   const i = idx(e);
   if (i >= 0 && Date.now() - lastTouch < 1000) {
-    if (!held && !touchClickBlocked) act(i, "left");
+    if (!held && !touchClickBlocked) act(i, "touch");
     touchClickBlocked = false;
   }
 });
@@ -1681,7 +1709,7 @@ document.addEventListener("click", (e) => {
   else if ("logout" in d) { store.set("ms_token", ""); location.reload(); }
   else if (d.ch) { chatCh = d.ch; store.set("ms_ch", chatCh); document.querySelectorAll("[data-ch]").forEach((x) => x.classList.toggle("on", x === b)); drawChat(); }
 });
-$("smiley").onclick = () => { if (!game) return; if (game.kind === "solo") newSolo(game.mode === "custom" ? "custom" : game.mode); else if (game.kind === "puzzle") { if (abandonOk()) { resetRunResults(); send("puzzle_play", { id: game.puzzle.id }); } } else if (game.kind === "event") openTab("compete"); else if (game.kind === "dungeon" && game.status === "lost") send("dungeon"); };
+$("smiley").onclick = () => { if (!game) return; if (["solo", "practice"].includes(game.kind)) newSolo(game.mode === "custom" ? "custom" : game.mode); else if (game.kind === "puzzle") { if (abandonOk()) { resetRunResults(); send("puzzle_play", { id: game.puzzle.id }); } } else if (game.kind === "event") openTab("compete"); else if (game.kind === "dungeon" && game.status === "lost") send("dungeon"); };
 $("radar").onclick = () => {
   if (!game || game.status !== "playing" || !["solo", "dungeon"].includes(game.kind)) return toast("radar is solo/dungeon only, tap a square first");
   if (!me.radar) return toast("out of radar charms, craft one");

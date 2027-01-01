@@ -638,6 +638,7 @@ const makeGame = (kind, mode, w, h, m) => ({
 
 function ensureBoard(g, start) {
   if (g.board) return;
+  g.first = start;
   g.board = MODES[g.mode]?.ng ? generate(g.w, g.h, g.m, start, true, 4000) : generate(g.w, g.h, g.m, start, g.kind === "dungeon");
   g.started = Date.now(); g.status = "playing";
   g.replayFrames = [];
@@ -1222,6 +1223,7 @@ function applyMove(u, g, type, i, tap) {
   if (duel && (duel.over || Date.now() < duel.startsAt)) return;
   const run = g.kind === "dungeon" ? runs.get(u.id) : null;
   if (run && run.choices.length) return;
+  if (g.kind === "practice" && g.status === "ready") { g.started = Date.now(); g.status = "playing"; }
 
   if (type === "flag") {
     if (run && ROOMS[run.room].noFlags) return;
@@ -1243,7 +1245,7 @@ function applyMove(u, g, type, i, tap) {
     g.clicks++; g.chords++;
   }
   const before = g.open.size, hit = openCells(g, targets), opened = g.open.size - before;
-  if (opened && !["custom", "puzzle"].includes(g.mode)) {
+  if (opened && g.kind !== "practice" && !["custom", "puzzle"].includes(g.mode)) {
     if (g.kind === "duel") { count(u, "cells", opened); u.cellsTotal += opened; }
     else g.cellsOpened = (g.cellsOpened || 0) + opened;
   }
@@ -1276,7 +1278,8 @@ function applyMove(u, g, type, i, tap) {
 
 /* ---------------- puzzles ---------------- */
 const SAVED_KINDS = new Set(["solo", "daily", "puzzle", "event"]);
-const finishBoard = (u, g, won) => (g.kind === "puzzle" ? finishPuzzle : g.kind === "event" ? finishEvent : finishSolo)(u, g, won);
+const finishPractice = (u, g, won) => { g.status = won ? "won" : "lost"; g.ended = Date.now(); };
+const finishBoard = (u, g, won) => (g.kind === "practice" ? finishPractice : g.kind === "puzzle" ? finishPuzzle : g.kind === "event" ? finishEvent : finishSolo)(u, g, won);
 const puzzleById = (id) => (typeof id !== "string" ? null : Puzzles.official.get(id) || (Object.hasOwn(db.puzzles, id) ? db.puzzles[id] : null));
 function puzzleRow(u, p) {
   return { id: p.id, name: p.name, by: p.by ? db.users[p.by]?.name || p.byName : "BVForge", mine: p.by === u.id, w: p.w, h: p.h, m: p.mines.length,
@@ -1505,7 +1508,7 @@ function doing(id) {
   if (duels.has(id) && !duels.get(id).over) return "Duelling";
   if (queue.some((q) => q.uid === id)) return "Looking for a duel";
   const g = games.get(id); if (!g || g.status === "ready") return "In the lobby";
-  return g.kind === "dungeon" ? `Dungeon floor ${runs.get(id)?.floor || 1}` : g.kind === "daily" ? "Daily board" : g.kind === "event" ? "Weekly event" : g.kind === "puzzle" ? "Solving a puzzle" : `Sweeping ${modeName(g.mode)}`;
+  return g.kind === "dungeon" ? `Dungeon floor ${runs.get(id)?.floor || 1}` : g.kind === "daily" ? "Daily board" : g.kind === "event" ? "Weekly event" : g.kind === "puzzle" ? "Solving a puzzle" : g.kind === "practice" ? "Practising" : `Sweeping ${modeName(g.mode)}`;
 }
 let lastCount = -1;
 function broadcastCount() { if (sockets.size === lastCount) return; lastCount = sockets.size; for (const id of sockets.keys()) send(id, { t: "count", n: sockets.size }); }
@@ -1573,6 +1576,13 @@ const handlers = {
     const g = isMode(msg.mode) ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
     g.gameId = await reserveGameId();
     games.set(u.id, g); sendGame(u.id);
+  },
+  // the board you just played, once more. It is known by now, so it is never saved, paid or ranked
+  retry(u) {
+    const old = games.get(u.id); if (!old?.board || !["solo", "practice"].includes(old.kind) || duels.has(u.id)) return toast(u.id, "There is no board to restart.");
+    abandon(u); leaveLobby(u.id);
+    const g = makeGame("practice", old.mode, old.w, old.h, old.m); g.board = old.board; g.first = old.first;
+    openCells(g, [g.first]); games.set(u.id, g); sendGame(u.id);
   },
   async daily(u) {
     const d = dailyBoard();
