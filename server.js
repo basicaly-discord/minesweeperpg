@@ -2005,7 +2005,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|puzzles|compete|tools)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -2025,7 +2025,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/play","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   const page = fs.createReadStream(path.join(__dirname, "index.html"));

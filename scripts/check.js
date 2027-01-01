@@ -35,7 +35,7 @@ check("replay history retains 50 games", /slice\(0, 50\)/.test(server));
 check("replay speed, scrubbing and floor controls exist", ["replay-speed", "replay-floor", "replay-range"].every((id) => replayJs.includes(id)));
 check("personal replay rows offer direct run links", html.includes('data-game="' + "$" + "{r.gameId}"));
 check("first-game tutorial exists", html.includes("function renderRunTutorial") && html.includes("ms_tutorial_done"));
-check("keyboard controls exist", html.includes('e.key.toLowerCase()==="f"') && html.includes('e.key.toLowerCase()==="c"'));
+check("keyboard controls exist", ["open", "flag", "chord", "up", "down", "left", "right"].every((a) => new RegExp(`\\b${a}: \\["`).test(fs.readFileSync("client/keys.js", "utf8"))));
 check("board accessibility labels exist", html.includes('role","grid"') && html.includes("aria-activedescendant"));
 check("WebSocket reconnect backoff is bounded", html.includes("function scheduleReconnect") && html.includes("Math.min(15000"));
 check("mobile and focus styling exists", html.includes("@media(max-width:600px)") && html.includes(":focus-visible"));

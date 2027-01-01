@@ -80,6 +80,7 @@ const ZiNi = (() => {
     }
     return { bv: b.units.length, zini: standard.length, best, tries, board: b };
   }
-  return { read, solve };
+  const around = (i, w, h) => { const x = i % w, out = []; for (let n = -1; n <= 1; n++) for (let d = -1; d <= 1; d++) { const c = i + n * w + d; if ((n || d) && x + d >= 0 && x + d < w && c >= 0 && c < w * h) out.push(c); } return out; };
+  return { read, solve, around };
 })();
 if (typeof module !== "undefined") module.exports = ZiNi;

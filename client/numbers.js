@@ -24,6 +24,7 @@ const NumberArt = (() => {
     slant: { w: 2.1, sx: 0.9, skew: -13 },
     type: { w: 1.25, sx: 0.92, serif: true, cap: "square" },
     hollow: { w: 3.6, sx: 1, inner: 1.5, cap: "round", join: "round" },
+    sharp: { w: 3.1, sx: 1, cap: "butt", join: "miter" }, // the classic digits in the sharp board art
     dots: { w: 2.1, sx: 1, dash: "0 2.35", cap: "round" },
   };
   function svg(id, n) {

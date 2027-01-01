@@ -32,7 +32,7 @@ const Polish = {
     addEventListener("keydown", (e) => {
       if (e.target.matches("input,select,textarea")) return;
       if (e.key === "Escape" && !$("modal").hidden) $("modal-close").click();
-      if (e.key === "?") toast("Keys: F2 new game · Escape close window · in a replay: Space play, arrows step");
+      if (e.key === "?") toast("Your keys are listed under Profile, Keys, Sound & Effects. In a replay: Space plays, arrows step.");
     });
 
     // every control gets a name for screen readers and a tooltip

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.5.0
+- Board animation: bob on click, ripple on openings, flag drop, explosion with shake, win wave and confetti. Full, Calm or Off; follows the system's reduced-motion setting.
+- Sounds: six click sets and 13 events made with Web Audio, a master volume and one per sound. On by default, M mutes.
+- Keys: 14 rebindable actions, keyboard-only play with WASD or arrows.
+- New SVG art drawn for BVForge (mine, flag, faces, numbers). The pixel art is still an option.
+- Pressing a number shows the covered squares around it.
+
 ## 3.4.0
 - Admins can delete an account from the admin panel. It asks for the exact name, respects admin rank and is written to the log.
 - Fixed: deleting an account did not save the change to its club or friends, so they came back after a restart.
