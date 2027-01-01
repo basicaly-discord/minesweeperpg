@@ -1884,6 +1884,19 @@ const handlers = {
     logMod(u, "DELETE_ACCOUNT", target.name, `Level ${target.level}, ${target.won} wins`);
     removeAccount(target); sendAdminState(u); toast(u.id, `Deleted ${target.name}.`);
   },
+  // deletes the banned accounts the admin was shown and lets their networks register again
+  admin_clear_banned(u, msg) {
+    if (!u.isAdmin) return;
+    const ids = new Set(Array.isArray(msg.ids) ? msg.ids.slice(0, 5000).map(String) : []);
+    const gone = Object.values(db.users).filter((t) => ids.has(t.id) && t.bannedUntil > Date.now() && t.id !== u.id && !(adminRank(t) > 0 && adminRank(u) <= adminRank(t)));
+    if (!gone.length) return toast(u.id, "No banned accounts to clear.");
+    for (const t of gone) {
+      if (t.ipFingerprint && db.regs[t.ipFingerprint]) { db.regs[t.ipFingerprint] = []; regsDirty = true; }
+      logMod(u, "CLEAR_BANNED", t.name, `Level ${t.level}, ${t.won} wins, ban: ${t.banReason || "no reason"}`);
+      removeAccount(t);
+    }
+    sendAdminState(u); toast(u.id, `Deleted ${gone.length} banned account(s). Those players can register again.`);
+  },
   admin_give(u, msg) {
     if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
     const gold = int(msg.gold, -1000000, 1000000), iron = int(msg.iron, -100000, 100000), gems = int(msg.gems, -100000, 100000), tokens = int(msg.tokens, -100000, 100000), xp = int(msg.xp, 0, 1000000);

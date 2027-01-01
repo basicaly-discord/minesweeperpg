@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.8.1
+- Admin panel: one button deletes every banned account after listing the names, and clears the new-account limit for their networks.
+
 ## 3.8.0
 - The result box on the board also shows after a win, with the time, a personal best note and Play again.
 - Win and lose sounds from Mixkit, in assets/sounds. The volume and the per-sound settings apply to them.

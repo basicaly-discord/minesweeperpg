@@ -470,7 +470,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.8.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.8.1 - update log</button></footer>
   </div>
 </div>
 
@@ -508,6 +508,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.8.1</b><br>
+    - admins can delete all banned accounts at once so those players can start over<br><br>
     <b>3.8.0</b><br>
     - winning ends the run properly now: the board stops, you get your time and a play again button<br>
     - new sounds for winning and losing<br><br>
@@ -1209,7 +1211,7 @@ function drawPanel() { markRun();
       <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(115px,1fr));margin:8px 0">
         <div class="card"><small>Accounts</small><h3>${adminData.users.length}</h3></div>
         <div class="card"><small>Online</small><h3>${onlineCount}</h3></div>
-        <div class="card"><small>Banned</small><h3>${bannedCount}</h3></div>
+        <div class="card"><small>Banned</small><h3>${bannedCount}</h3>${bannedCount ? '<button id="adm-clear-banned" class="btn-danger">Delete and let back in</button>' : ""}</div>
         <div class="card"><small>Log entries</small><h3>${(adminData.modLog || []).length}</h3></div>
       </div>
       <div class="sunk"><b>Server controls</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
@@ -1581,6 +1583,11 @@ document.addEventListener("click", (e) => {
     send("setProfile", { avatarData }); clearPfpEditor(); toast("Profile picture saved.");
   }
   else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
+  else if (b.id === "adm-clear-banned") {
+    const list = adminData.users.filter((x) => x.bannedUntil > Date.now() && x.id !== me.id); if (!list.length) return toast("Nobody is banned.");
+    const names = list.slice(0, 40).map((x) => `${x.name} (level ${x.level})`).join("\n") + (list.length > 40 ? `\nand ${list.length - 40} more` : "");
+    if (confirm(`Delete these ${list.length} banned account(s) for good? This cannot be undone. The players can register again.\n\n${names}`)) send("admin_clear_banned", { ids: list.map((x) => x.id) });
+  }
   else if (b.id === "adm-delete") {
     const target = adminData.users.find((u) => u.id === $("adm-target").value); if (!target) return toast("Select a player first.");
     const typed = prompt(`This deletes ${target.name} for good: progress, tools, friends and login. It cannot be undone.\n\nType the name to confirm:`);

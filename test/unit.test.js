@@ -188,3 +188,15 @@ test("admins can delete accounts, within their rank and only with the right name
   assert.equal(S.db.modLog[0].action, "DELETE_ACCOUNT");
   S.handlers.accountDelete(boss.u, { pass: "secret123" }); assert.ok(S.db.users[boss.u.id], "the configured admin name must not become free");
 });
+
+test("clearing banned accounts only removes banned ones and lets their network register", () => {
+  const S = loadServer({ ADMIN_USERS: "X_x" }), boss = addPlayer(S, "X_x"), bad = addPlayer(S, "bad"), temp = addPlayer(S, "temp"), ok = addPlayer(S, "ok"), past = addPlayer(S, "past"), mod = addPlayer(S, "mod");
+  mod.u.isAdmin = true; bad.u.bannedUntil = Date.now() + 1e9; temp.u.bannedUntil = Date.now() + 1e6; past.u.bannedUntil = Date.now() - 1;
+  bad.u.ipFingerprint = "netA"; ok.u.ipFingerprint = "netB"; S.db.regs.netA = [Date.now(), Date.now()]; S.db.regs.netB = [Date.now()];
+  const ids = [bad, temp, ok, past, boss].map((p) => p.u.id);
+  S.handlers.admin_clear_banned(ok.u, { ids }); S.handlers.admin_clear_banned(boss.u, {}); assert.equal(Object.keys(S.db.users).length, 6);
+  boss.u.bannedUntil = Date.now() + 1e9; S.handlers.admin_clear_banned(mod.u, { ids: [boss.u.id] }); assert.ok(S.db.users[boss.u.id]); boss.u.bannedUntil = 0;
+  S.handlers.admin_clear_banned(boss.u, { ids });
+  assert.deepEqual(Object.values(S.db.users).map((u) => u.name).sort(), ["X_x", "mod", "ok", "past"]);
+  assert.equal(S.db.regs.netA.length, 0); assert.equal(S.db.regs.netB.length, 1);
+});
