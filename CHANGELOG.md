@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.17.0
+- Tool Workshop: polish, oil, overclock, lightning, curse and lift, feed, awaken, runes, mutate, alchemy dip (new Prismatic finish), daily dig, talk.
+- Emeralds can be stacked on a tool (2 to 6 by rarity), +5% find luck each.
+- OWNER tag for the account MrMSS (cosmetic only, no extra powers).
+
 ## 3.16.0
 - "How to get things" page under Rules, built from the game's own numbers.
 - Pickaxe description now says +5% gold per level, which is what it always gave.
