@@ -100,9 +100,9 @@ label{cursor:pointer}
 #game{display:inline-block;max-width:100%;padding:6px;background:var(--win);text-align:left}
 #head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;padding:4px 5px;background:var(--win)}
 .led{display:inline-flex;gap:2px;padding:2px;background:#000;border-width:1px;line-height:0}
-.led svg{width:13px;height:23px}
-.led polygon{fill:#4a0505}
-.led polygon.lit{fill:#ff1f1f}
+.led svg{width:18px;height:32px}
+.led polygon{fill:#1f0000}
+.led polygon.lit{fill:#ff3b30;stroke:#ff3b30;stroke-width:.6}
 
 /* face: the 17px sprite at exactly 2x, with the button sized around it so nothing is cut off */
 #smiley{position:relative;flex:0 0 38px;width:38px;height:38px;padding:0;background:var(--win)}
@@ -127,7 +127,7 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 @media print{#toasts,#to-top,.sidebar{display:none}}
 
 /* board squares. Numbers, flag and mine all come from the one tile sheet */
-#board,.replay-board{display:grid;width:max-content;max-width:100%;margin:auto;overflow:auto;overscroll-behavior:contain;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:var(--open);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#board,.replay-board{display:grid;width:max-content;max-width:100%;margin:auto;overflow:auto;overscroll-behavior-x:contain;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:var(--open);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #board{cursor:pointer}
 .cell{position:relative;width:var(--cell);height:var(--cell);overflow:hidden;font-size:0;background:var(--cover);border-radius:calc(var(--radius,0px)/2);border:var(--bevel,max(2px,calc(var(--cell)/9))) solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi)}
 .cell.open,.cell.down,.cell.wait{background:var(--open);border-width:1px 0 0 1px;border-color:var(--line)}
@@ -391,7 +391,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
   #subnav{flex-wrap:nowrap;overflow-x:auto}
   #subnav button{flex:0 0 auto}
 }
-@media(max-width:380px){.led svg{width:10px;height:18px}}
+@media(max-width:380px){.led svg{width:14px;height:25px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 @media(forced-colors:active){.cell::after{forced-color-adjust:none}}
 @media print{.sidebar,#chat-wrap,#controls,#help,#toasts,footer{display:none!important}body{background:#fff;padding:0}}
@@ -408,7 +408,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 .row{margin-bottom:6px}
 #play>#modes,#play>#controls>.row{justify-content:center}
 .play-bar{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:8px;text-align:center}
-.play-bar #info{font-size:11px;color:var(--dim)}
+.play-bar #info{font-size:12px}
 .play-bar>span:last-child{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}
 .play-bar button{min-height:26px}
 .play-bar input[type=range]{width:96px}
@@ -419,7 +419,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 .welcome-card ul{display:inline-block;text-align:left}
 .welcome-card .row{justify-content:center;margin-bottom:0}
 .run-tutorial{margin-bottom:0}
-#app-footer{padding:5px 10px;color:var(--dim)}
+#app-footer{padding:5px 10px}
 .give-tool{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:6px 0}
 .give-tool label{display:flex;flex-direction:column;gap:2px;font-size:11px}
 .give-tool select,.give-tool input{width:100%}
@@ -522,7 +522,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.14.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.15.0 - update log</button></footer>
   </div>
 </div>
 
@@ -564,6 +564,10 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.15.0</b><br>
+    - bigger, clearer mine counter and timer<br>
+    - the page scrolls with the mouse over the board again<br>
+    - when a duel starts you are taken straight to it<br><br>
     <b>3.14.0</b><br>
     - admins can give any tool to anyone, and reset an account<br><br>
     <b>3.13.0</b><br>
@@ -1209,7 +1213,7 @@ function handle(m) {
   } else if (m.t === "replay") { const rb=$("rr-replay"); if(rb&&rb.disabled&&rb.textContent.startsWith("Loading")){rb.disabled=false;rb.textContent="Watch full replay";decorate(rb.parentElement);} if(m.gameId && location.pathname !== "/game/"+m.gameId){replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname;history.pushState({}, "", "/game/"+m.gameId);} openReplay(m.replay); }
    else if (m.t === "win_popup") showWinPopup(m);
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }
-  else if (m.t === "countdown") { let n = 3; toast("Opponent found! Starting in 3..."); Sound.play("count"); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); Sound.play("go"); } else Sound.play("count"); }, 1000); }
+  else if (m.t === "countdown") { showDuelScreen(); let n = 3; toast("Opponent found! Starting in 3..."); Sound.play("count"); const id = setInterval(() => { if (--n <= 0) { clearInterval(id); toast("GO!"); Sound.play("go"); } else Sound.play("count"); }, 1000); }
   else if (m.t === "waiting") { playCat = "duel"; drawModes(); $("game").hidden = true; $("duel").hidden = false; $("duel").innerHTML = `${esc(m.text)} <button data-leave>Cancel</button>`; decorate($("duel")); game = null; }
   else if (m.t === "left") { duel = game = null; $("duel").hidden = $("game").hidden = true; $("info").textContent = ""; }
   else if (m.t === "count") { if (needBoard) { needBoard = false; if (!game) send("solo", { mode: "beginner" }); } onlineCount = m.n; $("social-btn").textContent = `Social (${m.n})`; }
@@ -1486,6 +1490,12 @@ function toolGiver(player) {
     ${num("gt-serial", "Serial number", "next in line", 'min="1"')}${num("gt-wins", "Wins on it", "0", 'min="0"')}${num("gt-copies", "How many", "1", 'min="1" max="20"')}
     <label>Engraving<input id="gt-tag" maxlength="20" placeholder="none"></label>${pick("gt-bound", "Trading", [["0", "Can be traded"], ["1", "Bound to them"]])}
   </div><button type="button" id="gt-give" class="btn-go">Give tool</button></div>`;
+}
+// wherever you are when a duel starts, go to the board
+function showDuelScreen() {
+  if (!$("modal").hidden) $("modal-close").click();
+  openTab("play"); document.activeElement?.blur(); document.body.classList.remove("nav-open");
+  setTimeout(() => $("duel").scrollIntoView({ block: "start" }), 100); // after the board has been drawn
 }
 function renderRunTutorial(){
   if(!game||game.kind!=="solo"||tutorialClosed){const old=$("run-tutorial");if(old)old.remove();return;}

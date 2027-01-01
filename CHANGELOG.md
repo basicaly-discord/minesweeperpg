@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.15.0
+- Mine counter and timer are bigger with higher contrast. The run line and footer are no longer dimmed.
+- The mouse wheel scrolls the page while the pointer is over the board.
+- A starting duel opens the Play page from anywhere.
+
 ## 3.14.0
 - Admin panel: give any tool (rarity, finish, wear, stones, serial, wins, engraving, bound) to any player.
 - Admin panel: reset an account's progress, confirmed by typing the name.
