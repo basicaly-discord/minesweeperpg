@@ -1490,6 +1490,26 @@ function abandon(u) {
   if (g.mode !== "custom" && g.kind !== "puzzle") streak(u, false);
 }
 
+// Deletes an account and everything that points at it. The caller checks permission first.
+function removeAccount(u) {
+  const id = u.id;
+  abandon(u); if (duels.has(id)) leaveDuel(id); leaveLobby(id);
+  for (const p of Object.values(db.users)) {
+    if (!p.friends?.includes(id) && !p.blockedUsers?.includes(id)) continue;
+    p.friends = (p.friends || []).filter((x) => x !== id); p.blockedUsers = (p.blockedUsers || []).filter((x) => x !== id); touch(p);
+  }
+  for (const c of Object.values(db.clubs)) {
+    if (!c.members.includes(id)) continue;
+    c.members = c.members.filter((x) => x !== id);
+    if (c.owner === id) c.owner = c.members[0] || "";
+    if (!c.members.length) delete db.clubs[c.id];
+    touchClub(c);
+  }
+  Room.release(id); delete db.users[id]; dirty.users.add(id); scheduleFlush(); games.delete(id); runs.delete(id);
+  sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
+  for (const [key] of dmLog) if (key.split(":").includes(id)) dmLog.delete(key);
+  flush();
+}
 const Room = require("./lib/toolroom")({ db, touch, touchTool, touchMarket, send, sendMe, toast, pay, clean, addXP, isOnline: (id) => sockets.has(id) });
 const handlers = {
   ...Room.handlers,
@@ -1601,12 +1621,8 @@ const handlers = {
     if (bucket("reauth:" + u.id).n >= 5) return toast(u.id, "Too many wrong passwords. Wait a few minutes.");
     const got = Buffer.from(hashPass(pass, u.salt), "hex"), saved = Buffer.from(u.hash, "hex");
     if (got.length !== saved.length || !crypto.timingSafeEqual(got, saved)) { bucket("reauth:" + u.id).n++; return toast(u.id, "Password is incorrect. Account was not deleted."); }
-    const id = u.id;
-    for (const p of Object.values(db.users)) { p.friends = (p.friends || []).filter(x => x !== id); p.blockedUsers = (p.blockedUsers || []).filter(x => x !== id); }
-    for (const c of Object.values(db.clubs)) { c.members = c.members.filter(x => x !== id); if (c.owner === id) c.owner = c.members[0] || ""; if (!c.members.length) delete db.clubs[c.id]; }
-    Room.release(id); delete db.users[id]; dirty.users.add(id); scheduleFlush(); games.delete(id); runs.delete(id); sockets.get(id)?.close(4000, "Account deleted"); sockets.delete(id);
-    for (const [key] of dmLog) if (key.split(":").includes(id)) dmLog.delete(key);
-    flush();
+    if (ADMIN_USERS.has(u.name.toLowerCase())) return toast(u.id, "This name is set as the site admin. Change ADMIN_USERS first, or someone else could register it.");
+    removeAccount(u);
   },
   equip(u, msg) {
     const { kind, id } = msg;
@@ -1859,6 +1875,14 @@ const handlers = {
     }
     else if (act === "grant_all_trophies") { target.trophies = TROPHIES.map((t) => t.id); target.ach = ACH.map((a) => a.id); logMod(u, "GRANT_AWARDS", target.name, "All trophies & achievements"); }
     touch(target); if (sockets.has(target.id)) sendMe(target); sendAdminState(u); toast(u.id, `Applied ${act} to ${target.name}.`);
+  },
+  admin_delete_account(u, msg) {
+    if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");
+    if (target.id === u.id) return toast(u.id, "Delete your own account from Settings.");
+    if (adminRank(target) > 0 && adminRank(u) <= adminRank(target)) return toast(u.id, "You cannot delete an administrator of the same or higher rank.");
+    if (msg.confirm !== target.name) return toast(u.id, "The name did not match. Nothing was deleted.");
+    logMod(u, "DELETE_ACCOUNT", target.name, `Level ${target.level}, ${target.won} wins`);
+    removeAccount(target); sendAdminState(u); toast(u.id, `Deleted ${target.name}.`);
   },
   admin_give(u, msg) {
     if (!u.isAdmin) return; const target = userById(msg.targetId); if (!target) return toast(u.id, "Target user not found.");

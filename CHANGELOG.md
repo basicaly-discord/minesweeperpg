@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.0
+- Admins can delete an account from the admin panel. It asks for the exact name, respects admin rank and is written to the log.
+- Fixed: deleting an account did not save the change to its club or friends, so they came back after a restart.
+- The account named in ADMIN_USERS cannot be deleted while it is set, so nobody else can register the name and become admin.
+- Phone menu folds behind a button. Balance always visible. The duplicate top menu is gone. Tidier cards, empty pages and admin panel.
+- Forging costs 80 gold and 10 iron (was 120 and 15).
+
 ## 3.3.0
 - Each gemstone has one source: Topaz (dungeon floors and bosses), Amethyst (100% efficiency or better), Emerald (fast wins), Sapphire (level ups), Ruby (rated duel wins).
 - Random stone drops and cutting stones with gems are gone. Stones already owned are kept.

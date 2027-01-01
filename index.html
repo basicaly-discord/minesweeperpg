@@ -84,6 +84,9 @@ label{cursor:pointer}
 
 /* player strip */
 #stats,#stats-more{gap:6px}
+#nav-toggle{display:none}.nav-dot{margin-left:5px;padding:0 5px;background:#a61c1c;color:#fff;font-size:11px;font-weight:700}
+.wallet{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-left:auto;font-size:13px}
+.cards>.card>br{display:none}.cards>.card>p{margin:2px 0}.cards>.card>button{margin-top:auto}
 .dashboard-identity{display:inline-flex;align-items:center}
 .dashboard-shortcuts{display:inline-flex;gap:4px;flex-wrap:wrap}
 .dashboard-stat{white-space:nowrap}
@@ -191,6 +194,8 @@ tr.me-row td{font-weight:bold}
 .tl-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
 .tl-found{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px;border:2px solid var(--rar,var(--lo))}.tl-found button{margin-left:auto}
 @media(max-width:640px){.tl-inspect,.tl-two{grid-template-columns:1fr}.tl-grid{grid-template-columns:1fr}}
+.adm-rows{display:grid;grid-template-columns:90px 1fr;gap:6px 10px;align-items:center;margin-top:10px}.adm-rows .row{margin:0;flex-wrap:wrap}.adm-rows>span{font-weight:700}
+@media(max-width:640px){.adm-rows{grid-template-columns:1fr}}
 .zini-dialog{max-width:min(96vw,1000px);max-height:92vh;overflow:auto;background:var(--win);color:var(--ink);border:2px solid var(--lo);padding:10px}
 .cell.znow{outline:3px solid #e0a000;outline-offset:-3px}
 .rr-guesses{margin:4px 0 0;padding-left:18px;max-height:220px;overflow:auto}
@@ -326,6 +331,9 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
   .sidebar>.packet:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   .sidebar>.packet:first-child .packet-title{display:none}
   .packet button{margin:0;justify-content:center;padding:4px}
+  /* the menu folds away on small screens, except on the very first visit when there is nothing else to press */
+  body:not(.nav-open) .sidebar{display:none}
+  #nav-toggle{display:inline-flex}
 }
 @media(max-width:600px){
   body{padding:4px}
@@ -365,7 +373,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
       <div class="row" id="stats" style="justify-content:space-between"></div>
       <div class="sunk row" id="stats-more" hidden style="gap:14px"></div>
       <div class="layout">
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
           <div class="packet">
             <div class="packet-title">Menu</div>
             <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
@@ -436,7 +444,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.3.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.4.0 - update log</button></footer>
   </div>
 </div>
 
@@ -468,6 +476,12 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.4.0</b><br>
+    - on phones the menu folds away, so you see the page first<br>
+    - gold, iron and gems are always shown at the top<br>
+    - removed the second menu that repeated the first one<br>
+    - tighter cards, clearer empty pages, tidier admin panel<br>
+    - forging a tool is cheaper<br><br>
     <b>3.3.0</b><br>
     - every gemstone now has its own source: Topaz from dungeons, Amethyst from efficiency, Emerald from fast times, Sapphire from levelling up, Ruby from duels<br>
     - stones cant be cut with gems anymore, you earn them<br><br>
@@ -803,7 +817,7 @@ function drawLayout() {
   document.body.classList.toggle("ms-first-run", introOpen);
   $("welcome-card").hidden = !introOpen; $("modes").hidden = introOpen; $("controls").hidden = introOpen; if(introOpen) $("help").hidden = true;
   const full = isFull();
-  $("menu-label").textContent = full ? "Hide advanced sections" : "Show advanced sections";
+  $("menu-label").textContent = full ? "Show fewer pages" : "Show all pages";
   $("helpbtn").classList.toggle("on", helpOpen()); $("help").hidden = !helpOpen();
   $("radar").hidden = !full;
   $("ch-club").hidden = !full && !me?.club;
@@ -1079,11 +1093,18 @@ function handle(m) {
 
 function drawStats() {
   const stat = (icon, html, tabName, title) => `<button class="dashboard-stat" data-tab="${tabName}" title="${esc(title)}">${ICONS[icon]}${html}</button>`;
-  $("stats").innerHTML = `<span class="dashboard-identity" title="Open your public player profile">${playerBadge(me, true)}</span><button id="more" class="${moreOpen ? "on" : ""}">${ICONS.list}Stats</button><span class="dashboard-shortcuts"><button data-tab="profile" title="Open your profile">${ICONS.user}Profile</button><button data-tab="ranks" title="View competitive rankings">${ICONS.rank}Rankings</button><button data-tab="awards" title="View achievements">${ICONS.trophy}Achievements</button><button data-tab="online" title="See who's online">${ICONS.people}Players</button><button data-tab="friends" title="Open your friends">${ICONS.people}Friends</button></span>`;
+  $("stats").innerHTML = `<button id="nav-toggle" aria-expanded="${document.body.classList.contains("nav-open")}" aria-controls="sidebar">${ICONS.list}Menu${$("gift").hidden ? "" : `<span class="nav-dot" title="Daily reward ready">1</span>`}</button><span class="dashboard-identity" title="Open your public player profile">${playerBadge(me, true)}</span>
+    <span class="wallet">${["gold", "iron", "gems"].map((k) => `<span>${amount(k, me[k])}</span>`).join("")}<button id="more" class="${moreOpen ? "on" : ""}" aria-expanded="${moreOpen}">Level ${me.level}</button></span>`;
   $("stats-more").hidden = !moreOpen;
-  $("stats-more").innerHTML = [stat("level", `Lvl ${me.level}`, "quests", "Open progression and XP rewards"), stat("xp", `${me.xp}/${me.xpNeed} XP`, "quests", "View your XP progress"), stat("rank", `${me.rank} ${me.elo}`, "ranks", "View leaderboard placement"), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`, "quests", "View daily quests and progress"), ...["gold", "gems", "iron", "tokens"].map((k) => `<button class="dashboard-stat" data-tab="shop" title="Open the shop">${amount(k, me[k])}</button>`)].join("");
+  $("stats-more").innerHTML = [stat("xp", `${me.xp}/${me.xpNeed} XP`, "quests", "View your XP progress"), stat("rank", `${me.rank} ${me.elo}`, "ranks", "View leaderboard placement"), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`, "quests", "View daily quests and progress"), `<button class="dashboard-stat" data-tab="shop" title="Open the shop">${amount("tokens", me.tokens)}</button>`].join("");
   $("radar").innerHTML = `${ICONS.radar}Radar (${me.radar})`;
 }
+document.addEventListener("click", (e) => {
+  const toggle = e.target.closest("#nav-toggle"), open = toggle ? !document.body.classList.contains("nav-open") : false;
+  if (!toggle && !e.target.closest(".sidebar button[data-group], #gift")) return;
+  document.body.classList.toggle("nav-open", open);
+  $("nav-toggle")?.setAttribute("aria-expanded", open);
+});
 function updateNavActive() {
   const g = groupOf(tab), full = isFull();
   document.querySelectorAll(".sidebar button[data-group]").forEach((b) => b.classList.toggle("on", b.dataset.group === g));
@@ -1120,10 +1141,10 @@ function drawPanel() {
     const bannedCount = adminData.users.filter((u) => u.bannedUntil > Date.now()).length;
     h = `<h3>Admin</h3>
       <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(115px,1fr));margin:8px 0">
-        <div class="card"><small>REGISTERED</small><h3>${adminData.users.length}</h3></div>
-        <div class="card"><small>ONLINE</small><h3>${onlineCount}</h3></div>
-        <div class="card"><small>BANNED</small><h3>${bannedCount}</h3></div>
-        <div class="card"><small>MOD LOG</small><h3>${(adminData.modLog || []).length}</h3></div>
+        <div class="card"><small>Accounts</small><h3>${adminData.users.length}</h3></div>
+        <div class="card"><small>Online</small><h3>${onlineCount}</h3></div>
+        <div class="card"><small>Banned</small><h3>${bannedCount}</h3></div>
+        <div class="card"><small>Log entries</small><h3>${(adminData.modLog || []).length}</h3></div>
       </div>
       <div class="sunk"><b>Server controls</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
       <div class="sunk"><b>Gift drop (all players):</b><div class="row" style="margin-top:6px"><input id="drop-label" placeholder="Drop label" style="width:160px">${curIcon("gold")}<input type="number" id="drop-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="drop-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="drop-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="drop-tokens" placeholder="Tokens" style="width:75px"><button id="drop-send" class="btn-go">Send Drop to All</button></div></div>
@@ -1131,14 +1152,18 @@ function drawPanel() {
         <b>Filter Player:</b> <input id="adm-filter" value="${esc(adminFilter)}" placeholder="Filter name" style="width:160px">
         <b>Target:</b> <select id="adm-target">${uOpts || '<option value="">No matching players</option>'}</select>
         ${selectedUser ? `<div class="sunk" style="margin-top:8px"><b>${esc(selectedUser.name)}</b> ${selectedUser.isAdmin ? '<span class="admin-tag">ADMIN</span>' : ''}<div class="row"><span>ID: <code>${esc(selectedUser.id)}</code></span><span>Level: <b>${selectedUser.level}</b></span><span>ELO: <b>${selectedUser.elo}</b></span><span>Peak: <b>${selectedUser.peak}</b></span><span>Wins: <b>${selectedUser.won}/${selectedUser.played}</b></span><span>Created: <b>${selectedUser.created ? new Date(selectedUser.created).toLocaleDateString() : "Unknown"}</b></span></div><div>Status: <b>${selectedUser.online ? "Online" : "Offline"}</b> · <b>${selectedUser.bannedUntil > Date.now() ? "Banned" : "Active"}</b> · <b>${selectedUser.mutedUntil > Date.now() ? "Muted" : "Chat clear"}</b></div></div>` : '<p>No player selected.</p>'}
-        <div class="row" style="margin-top:8px"><input type="number" id="adm-mins" value="10" style="width:65px"><button data-adm="mute" class="btn-warn">Mute (m)</button><button data-adm="unmute" class="btn-go">Unmute</button><input type="number" id="adm-hrs" value="24" style="width:65px"><input id="adm-reason" placeholder="Reason..." style="width:140px"><button data-adm="tempban" class="btn-warn">Temp Ban</button><button data-adm="ban" class="btn-danger">Perm Ban</button><button data-adm="unban" class="btn-go">Unban</button><button data-adm="kick" class="btn-danger">Kick</button></div>
-        <div class="row"><button data-adm="toggle_admin" class="btn-royal">Toggle Admin</button><button data-adm="reset_streak">Reset Streak</button><button data-adm="reset_elo">Reset Elo (1000)</button><input type="number" id="adm-elo-delta" value="25" min="-1000" max="1000" style="width:90px" aria-label="ELO adjustment"><button data-adm="adjust_elo" class="btn-info">Adjust ELO</button><button data-adm="force_logout" class="btn-warn">Revoke Session / Log Out</button><button data-adm="grant_all_trophies" class="btn-info">Grant All Trophies &amp; Ach</button></div>
+        <div class="adm-rows">
+          <span>Chat</span><div class="row"><input type="number" id="adm-mins" value="10" aria-label="Mute minutes" style="width:65px"> minutes <button data-adm="mute">Mute</button><button data-adm="unmute">Unmute</button></div>
+          <span>Access</span><div class="row"><input id="adm-reason" placeholder="Reason" aria-label="Ban reason" style="width:140px"><input type="number" id="adm-hrs" value="24" aria-label="Ban hours" style="width:65px"> hours <button data-adm="tempban">Ban for a time</button><button data-adm="ban" class="btn-danger">Ban for good</button><button data-adm="unban">Unban</button><button data-adm="kick">Kick</button><button data-adm="force_logout">Log out everywhere</button></div>
+          <span>Duel rating</span><div class="row"><input type="number" id="adm-elo-delta" value="25" min="-1000" max="1000" style="width:90px" aria-label="Rating change"><button data-adm="adjust_elo">Change rating</button><button data-adm="reset_elo">Reset to 1000</button><button data-adm="reset_streak">Reset win streak</button></div>
+          <span>Account</span><div class="row"><button data-adm="toggle_admin">${selectedUser?.isAdmin ? "Remove admin" : "Make admin"}</button><button data-adm="grant_all_trophies">Give all trophies</button><button id="adm-delete" class="btn-danger" ${selectedUser && selectedUser.id !== me.id ? "" : "disabled"}>Delete account</button></div>
+        </div>
       </div>
       <div class="sunk"><b>Adjust player:</b>
         <div class="row" style="margin-top:6px">${curIcon("gold")}<input type="number" id="give-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="give-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="give-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="give-tokens" placeholder="Tokens" style="width:75px">${curIcon("xp")}<input type="number" id="give-xp" placeholder="XP" style="width:75px"></div>
         <div class="row"><input id="give-title" placeholder="New title (- removes it)" style="width:200px"><select id="give-font"><option value="">Keep name font</option>${fOpts}</select><button id="give-apply" class="btn-go">Give / Apply</button></div>
       </div>
-      <h4>Mod log</h4>` + table(["Time", "Admin", "Action", "Target", "Detail"], (adminData.modLog || []).map((l) => `<tr><td>${new Date(l.ts).toLocaleTimeString()}</td><td>${esc(l.admin)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join(""));
+      <h4>Mod log</h4>` + table(["Time", "Admin", "Action", "Target", "Detail"], (adminData.modLog || []).map((l) => `<tr><td>${new Date(l.ts).toLocaleString()}</td><td>${esc(l.admin)}</td><td><b>${esc(l.action)}</b></td><td>${esc(l.target)}</td><td>${esc(l.detail)}</td></tr>`).join(""));
   } else if (tab === "gear") {
     h = `<p>gear only does stuff in solo and dungeon.</p><div class="cards">${data.gear.map((g) => `<div class="card ${g.level === 5 ? "done" : ""}"><b>${ICONS[g.icon] || ""} ${g.name}</b> Lv ${g.level}/5<div class="bar"><i style="width:${g.level * 20}%"></i></div><p>${g.text}</p>${g.cost ? `<small>${costText(g.cost)}</small><br><button data-act="upgrade" data-id="${g.id}" class="btn-go">Upgrade</button>` : "<b>MAX</b>"}</div>`).join("")}</div>`;
   } else if (tab === "awards") {
@@ -1178,7 +1203,7 @@ function drawPanel() {
     const list = data.friends || [];
     const activeId = dmTarget || list[0]?.id || "";
     const thread = dmThreads.get(activeId) || [];
-    h = `<h3>Friends</h3>` + (list.length ? table(["Player", "Rank", "Status", "Actions"], list.map((f) => `<tr><td>${playerBadge(f, true)}</td><td>${f.rank}</td><td>${f.online ? `<span class="dot"></span> ${esc(f.doing)}` : `<span class="dot off"></span> Offline`}</td><td><button data-dm-open="${f.id}" class="btn-info">Whisper</button> <button data-challenge="${f.id}" class="btn-warn" ${f.online ? "" : "disabled"}>Duel</button> <button data-friend-rm="${f.id}" class="btn-danger">Remove</button></td></tr>`).join("")) : `<p>no friends yet. click a name somewhere to add one</p>`) +
+    h = `<h3>Friends</h3>` + (list.length ? table(["Player", "Rank", "Status", "Actions"], list.map((f) => `<tr><td>${playerBadge(f, true)}</td><td>${f.rank}</td><td>${f.online ? `<span class="dot"></span> ${esc(f.doing)}` : `<span class="dot off"></span> Offline`}</td><td><button data-dm-open="${f.id}" class="btn-info">Whisper</button> <button data-challenge="${f.id}" class="btn-warn" ${f.online ? "" : "disabled"}>Duel</button> <button data-friend-rm="${f.id}" class="btn-danger">Remove</button></td></tr>`).join("")) : `<p>No friends yet. Click a player's name anywhere to add them.</p>`) +
       (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div>${when(x.ts)}<b>${esc(x.from)}:</b> ${chatText(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" maxlength="240" style="flex:1" placeholder="Send direct message..."><button class="btn-go">Send</button></form></div>` : "");
   } else if (tab === "profile" && viewed) {
     const p = viewed;
@@ -1206,7 +1231,7 @@ function drawPanel() {
     h = table(["Item", "Price", ""], Object.entries(data.shop).map(([id, it]) => { const owned = me.owned.includes(it.value === "season" ? `${id}:${data.season.id}` : id); return `<tr><td>${it.vars ? ICONS.palette : ICONS.tag} ${esc(it.name)}${it.season ? " (this season only)" : ""}${it.vars ? themePreview(it.vars) : ""}</td><td>${costText(it.cost)}</td><td><button data-act="buy" data-id="${id}" class="btn-royal">${owned ? "Equip" : "Buy"}</button></td></tr>`; }).join("")) + `<div class="row" style="margin-top:8px"><button data-act="classic">Reset look</button></div><div class="sunk"><b>Reward odds and limits</b><p class="hint">Everything here is earned by playing. Nothing is bought with real money.</p>${table(["Random reward", "Chance"], data.economy.odds.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join(""))}<p class="hint">Paid wins left today: ${Object.entries(data.economy.paidToday).map(([k, v]) => `${k} ${v} of ${data.economy.modes[k].dailyPaidWins}`).join(", ")}. The board still counts for records and XP after that.<br> Boards under ${data.economy.min3BV} 3BV pay no materials.</p></div>`;
   } else if (tab === "club") {
     const c = data.club;
-    h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (${data.economy.clubCost} gold)</button></form>` + table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join(""));
+    h = c ? `<div class="row"><b>[${esc(c.tag)}] ${esc(c.name)}</b> ${c.points} points this season <button data-act="clubLeave" class="btn-danger">Leave club</button></div>` + table(["Member", "Rank", "Status"], c.members.map((m) => `<tr><td>${playerBadge(m, false)}</td><td>${m.rank}</td><td>${m.online ? "Online" : "Offline"}</td></tr>`).join("")) : `<form class="row" id="clubform"><input id="cname" placeholder="Club name" maxlength="24"><input id="ctag" placeholder="TAG" maxlength="4" size="5"><button class="btn-go">Found club (${data.economy.clubCost} gold)</button></form>` + (clubList.length ? table(["Club", "Members", ""], clubList.map((x) => `<tr><td>[${esc(x.tag)}] ${esc(x.name)}</td><td>${x.size}/50</td><td><button data-act="clubJoin" data-id="${x.id}" class="btn-info">Join</button></td></tr>`).join("")) : '<div class="sunk">No clubs yet. Found the first one.</div>');
   } else if (tab === "ranks") {
     const [prefix, pm = "expert", pk = "time", pp = "all"] = boardType.split(":"), pr = prefix === "pr";
     const pick = (id, cur, list) => `<select id="${id}">${list.map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("")}</select>`;
@@ -1487,6 +1512,13 @@ document.addEventListener("click", (e) => {
     send("setProfile", { avatarData }); clearPfpEditor(); toast("Profile picture saved.");
   }
   else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
+  else if (b.id === "adm-delete") {
+    const target = adminData.users.find((u) => u.id === $("adm-target").value); if (!target) return toast("Select a player first.");
+    const typed = prompt(`This deletes ${target.name} for good: progress, tools, friends and login. It cannot be undone.\n\nType the name to confirm:`);
+    if (typed === null) return;
+    if (typed.trim() !== target.name) return toast("The name did not match. Nothing was deleted.");
+    send("admin_delete_account", { targetId: target.id, confirm: target.name });
+  }
   else if (b.id === "adm-claim") send("admin_claim", { secret: $("adm-secret").value });
   else if (b.id === "adm-ann-btn") { send("admin_announce", { text: $("adm-ann").value }); $("adm-ann").value = ""; }
   else if (b.id === "adm-clear-chat") send("admin_clear_chat");

@@ -173,3 +173,18 @@ test("login throttle counts failures per address and per account, not every mess
   assert.equal(S.authBlocked("1.1.1.1", "bob"), false, "a neighbour on the same network is unaffected");
   assert.equal(S.authBlocked("2.2.2.2", "alice"), false, "the real owner on another network is unaffected");
 });
+
+test("admins can delete accounts, within their rank and only with the right name", () => {
+  const S = loadServer({ ADMIN_USERS: "X_x" }), boss = addPlayer(S, "X_x"), mod = addPlayer(S, "mod"), p = addPlayer(S, "player"), pal = addPlayer(S, "pal");
+  assert.equal(boss.u.isAdmin, true); mod.u.isAdmin = true; pal.u.friends = [p.u.id];
+  S.db.clubs.c1 = { id: "c1", name: "Club", tag: "C", owner: p.u.id, members: [p.u.id, pal.u.id], points: 0 };
+  const t = S.Room.make(p.u, { type: "brush", rarity: 1, finish: "plain", wear: 0.2 }, "test");
+  const del = (by, who, confirm = who.u.name) => S.handlers.admin_delete_account(by.u, { targetId: who.u.id, confirm });
+  del(pal, p); del(boss, p, "wrong"); del(mod, boss); del(boss, boss); assert.equal(Object.keys(S.db.users).length, 4);
+  S.dirty.clubs.clear(); S.dirty.users.clear(); del(boss, p);
+  assert.equal(S.db.users[p.u.id], undefined); assert.equal(S.db.tools[t.id], undefined);
+  assert.deepEqual([...pal.u.friends], []); assert.equal(S.db.clubs.c1.owner, pal.u.id);
+  del(boss, mod); assert.equal(S.db.users[mod.u.id], undefined);
+  assert.equal(S.db.modLog[0].action, "DELETE_ACCOUNT");
+  S.handlers.accountDelete(boss.u, { pass: "secret123" }); assert.ok(S.db.users[boss.u.id], "the configured admin name must not become free");
+});
