@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const Difficulty = require("./client/difficulty");
 const ZiNi = require("./client/zini");
+const Words = require("./lib/words");
 const { analyze } = require("./lib/analysis");
 const Puzzles = require("./lib/puzzles");
 const Tools = require("./lib/tools");
@@ -41,8 +42,11 @@ function pruneRegs() {
 }
 
 /* ---------------- storage ---------------- */
-const db = { users: {}, clubs: {}, modLog: [], regs: {}, games: {}, puzzles: {}, tools: {}, market: {}, nextGameId: 1, nextPublicUserId: 1 };
+const db = { users: {}, clubs: {}, modLog: [], regs: {}, games: {}, puzzles: {}, tools: {}, market: {}, updates: [], blockedWords: [], nextGameId: 1, nextPublicUserId: 1 };
 const dirty = { users: new Set(), clubs: new Set(), games: new Set(), puzzles: new Set(), tools: new Set(), market: new Set() };
+// small lists saved whole, each under its own Redis key
+const LISTS = { updates: "bvforge:updates", blockedWords: "bvforge:blocked_words" }, dirtyLists = new Set();
+const touchList = (k) => { dirtyLists.add(k); scheduleFlush(); };
 let flushTimer = null, modDirty = false;
 const touch = (u) => { dirty.users.add(u.id); scheduleFlush(); };
 const touchTool = (t) => { dirty.tools.add(t.id); scheduleFlush(); };
@@ -98,10 +102,13 @@ async function loadDB() {
     }
     db.modLog = JSON.parse((await redis(["GET", "ms:modlog"])) || "[]");
     db.regs = JSON.parse((await redis(["GET", "ms:regs"])) || "{}");
+    for (const [k, key] of Object.entries(LISTS)) db[k] = JSON.parse((await redis(["GET", key])) || "[]");
   } else if (fs.existsSync(DATA_FILE)) {
     Object.assign(db, JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
   }
   if (!Array.isArray(db.modLog)) db.modLog = [];
+  for (const k of Object.keys(LISTS)) if (!Array.isArray(db[k])) db[k] = [];
+  hideWords = Words.makeFilter(db.blockedWords);
   db.regs ||= {}; db.games ||= {}; db.puzzles ||= {}; db.tools ||= {}; db.market ||= {};
   Object.values(db.users).forEach(migrate);
   // a restart ends games in progress, so an event board that was being played can be started again
@@ -112,7 +119,7 @@ async function loadDB() {
 let saving = false, flushFailures = 0;
 const pendingReplays = new Map(); // public replays whose Redis write failed; retried on every flush
 const redact = (text) => (REDIS_TOKEN ? String(text).split(REDIS_TOKEN).join("***") : String(text));
-const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + dirty.puzzles.size + dirty.tools.size + dirty.market.size + pendingReplays.size + (modDirty ? 1 : 0) + (regsDirty ? 1 : 0);
+const pendingWrites = () => dirty.users.size + dirty.clubs.size + dirty.games.size + dirty.puzzles.size + dirty.tools.size + dirty.market.size + pendingReplays.size + (modDirty ? 1 : 0) + (regsDirty ? 1 : 0) + dirtyLists.size;
 async function flush() {
   if (saving || !pendingWrites()) return;
   saving = true;
@@ -120,7 +127,8 @@ async function flush() {
   dirty.users.clear(); dirty.clubs.clear(); dirty.games.clear(); dirty.puzzles.clear(); dirty.tools.clear(); dirty.market.clear();
   const saveLog = modDirty;
   modDirty = false;
-  const saveRegs = regsDirty;
+  const saveRegs = regsDirty, saveLists = [...dirtyLists];
+  dirtyLists.clear();
   regsDirty = false;
   try {
     if (REDIS_URL) {
@@ -135,6 +143,7 @@ async function flush() {
         if (del.length) cmds.push(["HDEL", tableKey(table), ...del]);
       }
       if (saveLog) cmds.push(["SET", "ms:modlog", JSON.stringify(db.modLog)]);
+      for (const k of saveLists) cmds.push(["SET", LISTS[k], JSON.stringify(db[k])]);
       if (saveRegs) { pruneRegs(); cmds.push(["SET", "ms:regs", JSON.stringify(db.regs)]); }
       const replays = [...pendingReplays];
       for (const [id, record] of replays) {
@@ -153,7 +162,7 @@ async function flush() {
     flushFailures++;
     for (const t of ["users", "clubs", "games", "puzzles", "tools", "market"]) batch[t].forEach((id) => dirty[t].add(id));
     modDirty ||= saveLog;
-    regsDirty ||= saveRegs;
+    regsDirty ||= saveRegs; saveLists.forEach((k) => dirtyLists.add(k));
     console.error(`save failed (${flushFailures} in a row, ${pendingWrites()} records waiting), will retry:`, redact(e.message));
     if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flush(); }, Math.min(30000, 2000 * 2 ** Math.min(flushFailures, 4)));
   }
@@ -690,7 +699,7 @@ function adminUsersList() {
 
 function sendAdminState(u) {
   if (!u.isAdmin) return;
-  send(u.id, { t: "admin_state", users: adminUsersList(), modLog: db.modLog.slice(0, 50), duelsLocked, textFonts: Object.keys(TEXT_FONTS) });
+  send(u.id, { t: "admin_state", users: adminUsersList(), modLog: db.modLog.slice(0, 50), duelsLocked, textFonts: Object.keys(TEXT_FONTS), blockedWords: db.blockedWords });
 }
 
 function profile(u) {
@@ -1470,6 +1479,8 @@ const isDuelMode = (m) => isMode(m) && !MODES[m].ng;
 const isMode = (m) => typeof m === "string" && Object.hasOwn(MODES, m);
 const sameHash = (a, b) => typeof a === "string" && typeof b === "string" && a.length > 0 && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const utcDay = (ts) => new Date(Number(ts) || 0).toISOString().slice(0, 10);
+// several lines are fine here, other control characters are not
+const cleanLines = (v, n) => String(v || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e]/g, "").replace(/\n{4,}/g, "\n\n\n").trim().slice(0, n);
 const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g, "").trim().slice(0, n);
 // A replay shows the whole board. Today's daily board is shared by everyone, so nobody may open someone else's
 // replay of it until their own try is over (otherwise it is a map of every mine).
@@ -1511,6 +1522,11 @@ function removeAccount(u) {
   flush();
 }
 const Room = require("./lib/toolroom")({ db, touch, touchTool, touchMarket, send, sendMe, toast, pay, clean, addXP, isOnline: (id) => sockets.has(id) });
+let hideWords = Words.makeFilter();
+function sendLatestUpdate(id, fresh = false) {
+  const last = db.updates.reduce((a, b) => (b.ts > (a?.ts || 0) ? b : a), null);
+  send(id, { t: "updates_latest", ts: last?.ts || 0, title: last?.title || "", fresh });
+}
 const handlers = {
   ...Room.handlers,
   ping(u) { send(u.id, { t: "pong" }); },
@@ -1783,7 +1799,7 @@ const handlers = {
   clubLeave(u) { const c = db.clubs[u.club]; u.club = ""; touch(u); if (c) { c.members = c.members.filter((id) => id !== u.id); if (c.owner === u.id) c.owner = c.members[0]; if (!c.members.length) delete db.clubs[c.id]; touchClub(c); } sendMe(u); },
   chat(u, msg) {
     if (u.mutedUntil && u.mutedUntil > Date.now()) return toast(u.id, `You are muted for ${Math.ceil((u.mutedUntil - Date.now()) / 60000)} more minute(s).`);
-    const text = clean(msg.text, 200), ch = msg.ch === "club" ? u.club : "global";
+    const text = hideWords(clean(msg.text, 300)), ch = msg.ch === "club" ? u.club : "global";
     if (!text || !ch || Date.now() - (u.lastChat || 0) < 500) return;
     u.lastChat = Date.now();
     const line = { t: "chat", id: chatSeq++, ts: Date.now(), ch: msg.ch === "club" ? "club" : "global", fromId: u.id, from: u.name, title: u.title, avatar: u.avatar, country: u.country, textFont: u.textFont, clubTag: db.clubs[u.club]?.tag || "", isAdmin: u.isAdmin, text };
@@ -1812,7 +1828,7 @@ const handlers = {
     if (now - lastDM < 750) return toast(u.id, "Please wait before sending another direct message.");
     const target = userById(msg.toId); if (!target) return toast(u.id, "Player not found.");
     if (target.allowDMs === false || (target.blockedUsers || []).includes(u.id) || (u.blockedUsers || []).includes(target.id)) return toast(u.id, "You cannot message this player.");
-    const text = clean(msg.text, 240); if (!text) return;
+    const text = hideWords(clean(msg.text, 300)); if (!text) return;
     dmLastSent.set(u.id, now);
     const key = [u.id, target.id].sort().join(":");
     const line = { id: chatSeq++, ts: Date.now(), fromId: u.id, from: u.name, toId: target.id, to: target.name, textFont: u.textFont, isAdmin: u.isAdmin, text };
@@ -1837,8 +1853,35 @@ const handlers = {
     u.isAdmin = true; u.textFont = "neon"; if (!u.title) u.title = "ForgeMaster";
     logMod(u, "CLAIM_ADMIN", u.name, "Unlocked via ADMIN_SECRET"); touch(u); sendMe(u); sendAdminState(u); toast(u.id, "Admin privileges activated.");
   },
+  updates(u) { send(u.id, { t: "updates", posts: [...db.updates].sort((a, b) => !!b.pin - !!a.pin || b.ts - a.ts) }); },
+  admin_save_update(u, msg) {
+    if (!u.isAdmin) return;
+    const title = hideWords(clean(msg.title, 80)), text = hideWords(cleanLines(msg.text, 3000)), type = ["news", "event", "patch", "rules"].includes(msg.type) ? msg.type : "news", old = msg.id ? db.updates.find((p) => p.id === Number(msg.id)) : null;
+    if (!title || !text) return toast(u.id, "Add a title and some text first.");
+    if (msg.id && !old) return toast(u.id, "That update no longer exists.");
+    if (old) Object.assign(old, { title, text, type, pin: !!msg.pin, edited: Date.now() });
+    else {
+      db.updates.push({ id: Math.max(0, ...db.updates.map((p) => p.id)) + 1, ts: Date.now(), by: u.name, title, text, type, pin: !!msg.pin });
+      // keeps the newest 100; pinned ones stay
+      while (db.updates.length > 100) { const i = db.updates.findIndex((p) => !p.pin); db.updates.splice(Math.max(0, i), 1); }
+    }
+    touchList("updates"); logMod(u, old ? "EDIT_UPDATE" : "POST_UPDATE", "ALL", title); send(u.id, { t: "update_saved" });
+    for (const id of sockets.keys()) sendLatestUpdate(id, !old && !msg.banner && id !== u.id);
+    if (!old && msg.banner) broadcast({ t: "announce", from: u.name, text: title });
+    sendAdminState(u); toast(u.id, old ? "Update saved." : "Update posted.");
+  },
+  admin_delete_update(u, msg) {
+    if (!u.isAdmin) return; const i = db.updates.findIndex((p) => p.id === Number(msg.id)); if (i < 0) return;
+    const [gone] = db.updates.splice(i, 1); touchList("updates"); logMod(u, "DELETE_UPDATE", "ALL", gone.title);
+    for (const id of sockets.keys()) sendLatestUpdate(id); sendAdminState(u); toast(u.id, "Update deleted.");
+  },
+  admin_words(u, msg) {
+    if (!u.isAdmin) return;
+    const list = Words.parse(msg.words); hideWords = Words.makeFilter(list); db.blockedWords = list; touchList("blockedWords");
+    logMod(u, "WORD_FILTER", "ALL", `${list.length} added words`); sendAdminState(u); toast(u.id, `Filter saved with ${list.length} word(s) of your own.`);
+  },
   admin_state(u) { if (u.isAdmin) sendAdminState(u); },
-  admin_announce(u, msg) { if (!u.isAdmin) return; const text = clean(msg.text, 240); if (!text) return; logMod(u, "ANNOUNCE", "ALL", text); broadcast({ t: "announce", from: u.name, text }); sendAdminState(u); },
+  admin_announce(u, msg) { if (!u.isAdmin) return; const text = hideWords(clean(msg.text, 240)); if (!text) return; logMod(u, "ANNOUNCE", "ALL", text); broadcast({ t: "announce", from: u.name, text }); sendAdminState(u); },
   admin_clear_chat(u) { if (!u.isAdmin) return; chatLog.global = []; logMod(u, "CLEAR_CHAT", "global", "Cleared global chat"); broadcast({ t: "chat_clear" }); sendAdminState(u); },
   admin_delete_msg(u, msg) { if (!u.isAdmin) return; const id = Number(msg.id); chatLog.global = chatLog.global.filter((m) => m.id !== id); logMod(u, "DELETE_MSG", `#${id}`, "Removed chat message"); broadcast({ t: "chat_delete", id }); sendAdminState(u); },
   admin_toggle_duels(u) { if (!u.isAdmin) return; duelsLocked = !duelsLocked; logMod(u, "TOGGLE_DUELS", "ALL", duelsLocked ? "Locked" : "Unlocked"); broadcast({ t: "toast", text: `Admin ${u.name} ${duelsLocked ? "locked" : "unlocked"} duels.` }); sendAdminState(u); },
@@ -1998,6 +2041,7 @@ function authenticate(ws, msg, ip) {
   send(u.id, { t: "auth", token }); sendMe(u);
   if (u.isAdmin) sendAdminState(u);
   if (notice) toast(u.id, notice);
+  sendLatestUpdate(u.id);
   chatLog.global.forEach((line) => send(u.id, line));
   sendGame(u.id);
   if (duels.has(u.id)) sendDuel(duels.get(u.id));
@@ -2018,7 +2062,7 @@ const requestHandler = (req, res) => {
   }
   const routePath = new URL(req.url, "http://localhost").pathname;
   // Explicit allowlist for the two small game sprite sheets.
-  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
+  if (req.method === "GET" && /^\/client\/(replay|history|polish|numbers|difficulty|analysis|zini|zinicalc|text|emoji|updates|puzzles|compete|tools|art|sound|fx|keys)\.js$/.test(routePath)) {
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
     return res.end(fs.readFileSync(path.join(__dirname, routePath.slice(1))));
   }
@@ -2050,7 +2094,7 @@ const requestHandler = (req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     return res.end(fs.readFileSync(path.join(__dirname, "google992d1737a67504a2.html"), "utf8"));
   }
-const appRoutes = new Set(["/play","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
+const appRoutes = new Set(["/play","/updates","/controls","/zini","/puzzles","/puzzles/new","/compete","/tools","/market","/trades","/forge","/progress","/achievements","/trophies","/gear","/crafting","/social","/friends","/leaderboards","/clubs","/customize","/shop","/profile","/settings","/my-profile","/admin","/history"]);
   if (req.url !== "/" && !req.url.startsWith("/?") && req.url !== "/index.html" && !appRoutes.has(routePath) && !(/^\/users\/[a-f0-9]+$/.test(routePath) || /^\/game\/[0-9]+$/.test(routePath))) { res.writeHead(404); return res.end("Not found"); }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   const page = fs.createReadStream(path.join(__dirname, "index.html"));

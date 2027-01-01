@@ -198,6 +198,23 @@ tr.me-row td{font-weight:bold}
 .opt-grid input[type=range]{width:150px;vertical-align:middle}.opt-grid>button{width:100%}
 .key-grid{grid-template-columns:repeat(2,minmax(150px,1fr) 110px);margin-bottom:6px}.key-grid button{width:100%;justify-content:center;font-weight:700}
 @media(max-width:640px){.key-grid{grid-template-columns:1fr 110px}.opt-grid{grid-template-columns:110px minmax(0,1fr)}}
+/* message text and emojis */
+.em{display:inline-block;vertical-align:-4px;--cell:18px;margin:0 1px}
+.em-char{font-size:1.25em;line-height:1;vertical-align:-2px}
+.em-face{width:18px;height:18px;background:var(--faces) 0 0/400% 100% no-repeat;image-rendering:pixelated}.em-f1{background-position:33.333% 0}.em-f2{background-position:66.667% 0}.em-f3{background-position:100% 0}
+.em-fifty{width:auto;height:18px;line-height:18px;padding:0 4px;font-size:11px;font-weight:700;color:#111;background:linear-gradient(90deg,#9fdc8f 50%,#f19a9a 50%);vertical-align:-3px}
+.jumbo .em{--cell:34px}.jumbo .em-char{font-size:2.2em}.jumbo .em-face{width:34px;height:34px}.jumbo .em-fifty{height:30px;line-height:30px;font-size:17px}
+.spoiler{background:var(--text,#222);color:transparent;cursor:pointer}.spoiler *{visibility:hidden}.spoiler.seen{background:var(--zebra);color:inherit;cursor:auto}.spoiler.seen *{visibility:visible}
+.msg code,.up-body code{padding:0 3px;background:var(--zebra)}
+.em-btn{padding:0 7px}.em-btn::before{content:"";width:18px;height:18px;background:var(--faces) 0 0/400% 100% no-repeat;image-rendering:pixelated}
+#emoji-pop,#emoji-tip{position:fixed;z-index:70;background:var(--win);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);padding:6px}
+#emoji-pop{width:min(316px,calc(100vw - 12px))}#emoji-pop>input{width:100%;margin-bottom:6px}.em-list{max-height:min(260px,45vh);overflow:auto;overscroll-behavior:contain}
+.em-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:2px;margin:3px 0 8px}.em-grid button{min-width:0;min-height:34px;padding:2px;justify-content:center;border-color:transparent;background:none}.em-grid button:hover,.em-grid button:focus-visible{background:var(--zebra)}.em-grid .em{--cell:22px;margin:0}.em-grid .em-face{width:22px;height:22px}.em-grid .em-fifty{font-size:10px;padding:0 1px}.em-grid .em-char{font-size:20px}
+#emoji-tip{display:grid;gap:1px;padding:3px}#emoji-tip[hidden]{display:none}#emoji-tip button{justify-content:flex-start;border-color:transparent}
+/* community updates */
+.up-post{padding:10px 12px}.up-post.pinned{border-left:5px solid var(--accent)}.up-post>h3{margin:5px 0;font-size:18px}.up-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.up-body{max-width:75ch;line-height:1.5}.up-body p{margin:6px 0}.up-body :is(h3,h4,h5){margin:10px 0 4px}.up-body :is(ul,ol){margin:4px 0;padding-left:22px}.up-body blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid var(--lo)}
+.up-editor textarea,#adm-words{width:100%;resize:vertical;font:inherit}.up-editor #up-title{flex:1;min-width:0}
 /* the result over the board when a run ends */
 #game{position:relative}
 #board-end{position:absolute;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.45);animation:end-in .15s ease-out}
@@ -403,6 +420,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
           <div class="packet">
             <div class="packet-title">Menu</div>
             <button data-group="play" class="on" data-icon="play"><span>Play</span></button>
+            <button data-group="updates" data-icon="megaphone"><span>Updates</span><span id="updates-dot" class="nav-dot" hidden>New</span></button>
             <button data-group="compete" data-icon="medal"><span>Compete</span></button>
             <button data-group="puzzles" data-icon="puzzle"><span>Puzzles</span></button>
             <button data-group="tools" data-icon="pick"><span>Tools & Market</span></button>
@@ -464,13 +482,13 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
             <div id="chat-body" hidden>
               <div class="row"><button data-ch="global" class="on">Global</button><button data-ch="club" id="ch-club">Club</button></div>
               <div id="chatlog" class="sunk"></div>
-              <form class="row" id="chatform" style="margin:0"><input id="chattext" maxlength="200" style="flex:1;min-width:0" placeholder="Message"><button class="btn-go">Send</button></form>
+              <form class="row" id="chatform" style="margin:0"><input id="chattext" data-emoji maxlength="300" autocomplete="off" style="flex:1;min-width:0" placeholder="Message"><button type="button" class="em-btn" data-emoji-for="chattext" aria-label="Emojis" title="Emojis"></button><button class="btn-go">Send</button></form>
             </div>
           </div>
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.8.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.9.0 - update log</button></footer>
   </div>
 </div>
 
@@ -487,6 +505,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
 <script>
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 </script>
+<script src="/client/text.js"></script>
 <script src="/client/replay.js"></script>
 <script src="/client/history.js"></script>
 <script src="/client/polish.js"></script>
@@ -502,12 +521,19 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 <script src="/client/puzzles.js"></script>
 <script src="/client/compete.js"></script>
 <script src="/client/tools.js"></script>
+<script src="/client/emoji.js"></script>
+<script src="/client/updates.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.9.0</b><br>
+    - community updates: a page for news and events<br>
+    - emojis in chat, whispers and updates. board numbers, mines, 50/50, the smiley and about 80 normal ones. type : to search<br>
+    - **bold**, *italic*, __underline__, ~~strike~~ and ||spoilers|| work too<br>
+    - word filter for slurs<br><br>
     <b>3.8.1</b><br>
     - admins can delete all banned accounts at once so those players can start over<br><br>
     <b>3.8.0</b><br>
@@ -757,7 +783,7 @@ const BUTTON_ICONS = [
   ["[data-cat=solo]", "mine"], ["[data-cat=dungeon]", "door"], ["[data-cat=duel]", "swords"], ["[data-cat=custom]", "grid"],
   ["[data-solo=beginner]", "bars1"], ["[data-solo=intermediate]", "bars2"], ["[data-solo=expert]", "bars3"], ["[data-solo=custom]", "play"], ["[data-daily]", "calendar"],
   ["[data-dungeon]", "door"], ["[data-restart]", "reload"], ["[data-quick]", "swords"], ["[data-room]", "login"], ["[data-rematch]", "reload"], ["[data-leave]", "logout"],
-  ["#replay-start", "first"], ["#replay-prev", "prev"], ["#replay-play", "play"], ["#replay-next", "next"], ["#replay-end", "last"], ["#rr-replay", "play"], ["#mode-start", "play"], ["#helpbtn", "help"], ["#flagmode", "flag"], ["#fit", "fit"], ["[data-ch=global]", "globe"], ["[data-ch=club]", "shield"], ["#chatform button", "send"], ["#dmform button", "send"],
+  ["#replay-start", "first"], ["#replay-prev", "prev"], ["#replay-play", "play"], ["#replay-next", "next"], ["#replay-end", "last"], ["#rr-replay", "play"], ["#mode-start", "play"], ["#helpbtn", "help"], ["#flagmode", "flag"], ["#fit", "fit"], ["[data-ch=global]", "globe"], ["[data-ch=club]", "shield"], ["#chatform .btn-go", "send"], ["#dmform .btn-go", "send"],
   ["[name=login]", "login"], ["[name=register]", "addUser"], ["[data-logout]", "logout"], ["#bio-save", "check"], ["#adm-claim", "lock"],
   ["[data-challenge]", "swords"], ["[data-dm-open]", "chat"], ["[data-friend-add]", "addUser"], ["[data-friend-rm]", "cross"], ["[data-send=online]", "reload"], ["[data-send=accept]", "check"],
   ["[data-act=upgrade]", "level"], ["[data-act=craft]", "hammer"], ["[data-act=claim]", "gift"], ["[data-act=buy]", "cart"], ["[data-act=classic]", "reload"], ["[data-act=clubJoin]", "addUser"], ["[data-act=clubLeave]", "logout"], ["#clubform button", "shield"],
@@ -847,6 +873,7 @@ let replayReturnPath = "/play", profileReturnPath = "/play", keyboardCell = 0, r
 const chat = [];
 
 const GROUPS = {
+  updates: [["updates", "Updates"]],
   play: [["play", "Play"], ["zini", "ZiNi calculator"]],
   compete: [["compete", "Weekly event"], ["ranks", "Leaderboards"]],
   puzzles: [["puzzles", "Puzzles"], ["pzedit", "Make a puzzle"]],
@@ -919,7 +946,7 @@ addEventListener("popstate", () => {
     const t = tabForPath(location.pathname); if (t) openTab(t);
   }
 });
-const TAB_PATHS = { play:"/play", controls:"/controls", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
+const TAB_PATHS = { play:"/play", updates:"/updates", controls:"/controls", zini:"/zini", puzzles:"/puzzles", pzedit:"/puzzles/new", compete:"/compete", tools:"/tools", market:"/market", trades:"/trades", forge:"/forge", quests:"/progress", awards:"/achievements", trophies:"/trophies", gear:"/gear", craft:"/crafting", online:"/social", friends:"/friends", ranks:"/leaderboards", club:"/clubs", styles:"/customize", shop:"/shop", settings:"/settings", profile:"/my-profile", history:"/history", admin:"/admin" };
 const PATH_TABS = { ...Object.fromEntries(Object.entries(TAB_PATHS).map(([k,v])=>[v,k])), "/profile": "settings" };
 function routeForTab(t) { return TAB_PATHS[t] || "/"; }
 function tabForPath(p) { return PATH_TABS[p] || (p === "/" ? "play" : null); }
@@ -944,6 +971,7 @@ function openTab(t) {
   if (trying && t !== "styles") tryTheme("");
   requestFor(t);
   if (Tools.tabs.includes(t)) Tools.load(t);
+  if (t === "updates") { Updates.load(); Updates.mark(); }
   if (t === "puzzles") PuzzleTab.load();
   if (t === "compete") Compete.load();
   if (t === "profile") { profileRequestId = String(me.id); profileRequestActive = true; profileRequestPushUrl = false; send("profile", { id: me.id }); }
@@ -995,19 +1023,19 @@ function lossStats() {
   if (!game.puzzle) rows.splice(2, 0, ["3BV solved", `${done} of ${b.units.length}`], ["3BV/s", (done / secs).toFixed(2)], ["Efficiency", Math.round(done / clicks * 100) + "%"]);
   return statGrid(rows);
 }
-// text from other players: safe to print, with links to runs shortened to "Game #123"
-function chatText(text) {
+// links to runs become "Game #123". keep() stores finished HTML and returns a marker for it
+function gameLinks(text, keep) {
   const link = /(?:https?:\/\/)?([a-z0-9.-]+(?::\d+)?)\/game\/(\d{1,12})(?!\d)\/?(?:[?#][^\s<]*)?/gi;
   let out = "", at = 0, last = "";
-  text = String(text);
   for (const m of text.matchAll(link)) {
     if (![location.host, "bvforge.onrender.com"].includes(m[1].toLowerCase())) continue;
     const between = text.slice(at, m.index), glued = last && !between; // links pasted with no space between them
-    if (!(glued && last === m[2])) out += `${esc(between)}${glued ? " " : ""}<a class="game-link" href="/game/${m[2]}" data-game="${m[2]}">Game #${m[2]}</a>`;
+    if (!(glued && last === m[2])) out += between + (glued ? " " : "") + keep(`<a class="game-link" href="/game/${m[2]}" data-game="${m[2]}">Game #${m[2]}</a>`);
     last = m[2]; at = m.index + m[0].length;
   }
-  return out + esc(text.slice(at));
+  return out + text.slice(at);
 }
+const chatText = (text) => `<span class="msg${Text.onlyEmoji(text) ? " jumbo" : ""}">${Text.inline(text, { game: gameLinks })}</span>`;
 let quietRun = true;
 function markRun() { document.body.classList.toggle("in-run", quietRun && tab === "play" && game?.status === "playing" && ["solo", "daily", "puzzle"].includes(game.kind)); $("chat-arrow").textContent = chatOpen() && !document.body.classList.contains("in-run") ? "Hide" : "Show"; }
 // a small box over the board a moment after a run ends
@@ -1081,9 +1109,10 @@ function handle(m) {
   else if (m.t === "logout") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; }
   else if (m.t === "account_reauth") { store.set("ms_token","");ws.close(4000,"Reauthentication required");$("auth").hidden=false;$("main").hidden=true;toast("Please log in again."); }
   else if (m.t === "banned") { store.set("ms_token", ""); $("auth").hidden = false; $("main").hidden = true; toast(`Banned: ${m.reason}`); }
-  else if (m.t === "announce") { $("banner-text").textContent = `ANNOUNCEMENT (${m.from}): ${m.text}`; $("banner").hidden = false; Sound.play("notice"); }
+  else if (m.t === "announce") { $("banner-text").innerHTML = `${esc(m.from)}: ${Text.inline(m.text)}`; $("banner").hidden = false; Sound.play("notice"); }
   else if (m.t === "chat_clear") { chat.length = 0; drawChat(); }
   else if (m.t === "chat_delete") { const idx = chat.findIndex((x) => x.id === m.id); if (idx >= 0) { chat.splice(idx, 1); drawChat(); } }
+  else if (/^updates?(_|$)/.test(m.t)) Updates.receive(m);
   else if (m.t === "admin_state") { loaded("admin"); adminData = m; if (tab === "admin") drawPanel(); }
   else if (m.t === "me") {
     const firstLoad = !me;
@@ -1158,10 +1187,16 @@ function handle(m) {
   }
 }
 
+// how many things in the folded menu want attention
+function navAlerts() {
+  const n = (!$("gift").hidden) + (!$("updates-dot").hidden), el = $("nav-alerts"); if (!el) return;
+  el.hidden = !n; el.textContent = n; el.title = [!$("gift").hidden && "Daily reward ready", !$("updates-dot").hidden && "New community update"].filter(Boolean).join(", ");
+}
 function drawStats() {
   const stat = (icon, html, tabName, title) => `<button class="dashboard-stat" data-tab="${tabName}" title="${esc(title)}">${ICONS[icon]}${html}</button>`;
-  $("stats").innerHTML = `<button id="nav-toggle" aria-expanded="${document.body.classList.contains("nav-open")}" aria-controls="sidebar">${ICONS.list}Menu${$("gift").hidden ? "" : `<span class="nav-dot" title="Daily reward ready">1</span>`}</button><span class="dashboard-identity" title="Open your public player profile">${playerBadge(me, true)}</span>
+  $("stats").innerHTML = `<button id="nav-toggle" aria-expanded="${document.body.classList.contains("nav-open")}" aria-controls="sidebar">${ICONS.list}Menu<span id="nav-alerts" class="nav-dot" hidden></span></button><span class="dashboard-identity" title="Open your public player profile">${playerBadge(me, true)}</span>
     <span class="wallet">${["gold", "iron", "gems"].map((k) => `<span>${amount(k, me[k])}</span>`).join("")}<button id="more" class="${moreOpen ? "on" : ""}" aria-expanded="${moreOpen}">Level ${me.level}</button></span>`;
+  navAlerts();
   $("stats-more").hidden = !moreOpen;
   $("stats-more").innerHTML = [stat("xp", `${me.xp}/${me.xpNeed} XP`, "quests", "View your XP progress"), stat("rank", `${me.rank} ${me.elo}`, "ranks", "View leaderboard placement"), stat("streak", `Streak ${me.streak} (best ${me.bestStreak})`, "quests", "View daily quests and progress"), `<button class="dashboard-stat" data-tab="shop" title="Open the shop">${amount("tokens", me.tokens)}</button>`].join("");
   $("radar").innerHTML = `${ICONS.radar}Radar (${me.radar})`;
@@ -1192,7 +1227,9 @@ function drawPanel() { markRun();
   if (loadState[tab] === "error") { $("panel").innerHTML = errorBlock(tab); decorate($("panel")); return; }
   if (loadState[tab] === "loading" && !{ history: History.data, club: clubList.length, online: onlineList.length, ranks: rows.length, admin: adminData }[tab]) { $("panel").innerHTML = loadingBlock(); return; }
   if (tab === "zini") return ZiniCalc.mount($("panel"));
-  if (tab === "puzzles") h = PuzzleTab.html();
+  if (tab === "updates" && Updates.keep()) return;
+  if (tab === "updates") h = Updates.html();
+  else if (tab === "puzzles") h = PuzzleTab.html();
   else if (tab === "pzedit") h = PuzzleMaker.html();
   else if (tab === "compete") h = Compete.html();
   else if (tab === "controls") h = Keys.html();
@@ -1215,6 +1252,8 @@ function drawPanel() { markRun();
         <div class="card"><small>Log entries</small><h3>${(adminData.modLog || []).length}</h3></div>
       </div>
       <div class="sunk"><b>Server controls</b><div class="row" style="margin-top:6px"><input id="adm-ann" placeholder="Broadcast announcement..." style="flex:1"><button id="adm-ann-btn" class="btn-royal">Broadcast</button><button id="adm-clear-chat" class="btn-warn">Clear Global Chat</button><button id="adm-lock-duels" class="btn-danger">${adminData.duelsLocked ? "Unlock Duels" : "Lock Duels"}</button></div></div>
+      <div class="sunk"><b>Community updates</b><div class="row" style="margin-top:6px"><button id="adm-write-update" class="btn-go">Write an update</button><button data-tab="updates">See all updates</button></div></div>
+      <div class="sunk"><b>Word filter</b><p><small>Slurs are always hidden in chat, private messages and updates. Add your own words here, one per line. A star at the end also catches longer words: <code>word*</code></small></p><textarea id="adm-words" rows="4" aria-label="Blocked words">${esc((adminData.blockedWords || []).join("\n"))}</textarea><div class="row"><button id="adm-words-save" class="btn-go">Save filter</button></div></div>
       <div class="sunk"><b>Gift drop (all players):</b><div class="row" style="margin-top:6px"><input id="drop-label" placeholder="Drop label" style="width:160px">${curIcon("gold")}<input type="number" id="drop-gold" placeholder="Gold" style="width:75px">${curIcon("iron")}<input type="number" id="drop-iron" placeholder="Iron" style="width:70px">${curIcon("gems")}<input type="number" id="drop-gems" placeholder="Gems" style="width:70px">${curIcon("tokens")}<input type="number" id="drop-tokens" placeholder="Tokens" style="width:75px"><button id="drop-send" class="btn-go">Send Drop to All</button></div></div>
       <div class="sunk">
         <b>Filter Player:</b> <input id="adm-filter" value="${esc(adminFilter)}" placeholder="Filter name" style="width:160px">
@@ -1272,7 +1311,7 @@ function drawPanel() { markRun();
     const activeId = dmTarget || list[0]?.id || "";
     const thread = dmThreads.get(activeId) || [];
     h = `<h3>Friends</h3>` + (list.length ? table(["Player", "Rank", "Status", "Actions"], list.map((f) => `<tr><td>${playerBadge(f, true)}</td><td>${f.rank}</td><td>${f.online ? `<span class="dot"></span> ${esc(f.doing)}` : `<span class="dot off"></span> Offline`}</td><td><button data-dm-open="${f.id}" class="btn-info">Whisper</button> <button data-challenge="${f.id}" class="btn-warn" ${f.online ? "" : "disabled"}>Duel</button> <button data-friend-rm="${f.id}" class="btn-danger">Remove</button></td></tr>`).join("")) : `<p>No friends yet. Click a player's name anywhere to add them.</p>`) +
-      (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div>${when(x.ts)}<b>${esc(x.from)}:</b> ${chatText(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" maxlength="240" style="flex:1" placeholder="Send direct message..."><button class="btn-go">Send</button></form></div>` : "");
+      (activeId ? `<div class="sunk" style="margin-top:10px"><b>Whisper Thread</b><div id="dmlog" class="sunk" style="height:110px;overflow:auto;margin-top:6px">${thread.map((x) => `<div>${when(x.ts)}<b>${esc(x.from)}:</b> ${chatText(x.text)}</div>`).join("") || `<small>No messages yet.</small>`}</div><form class="row" id="dmform" style="margin:0"><input id="dmtext" data-emoji maxlength="300" autocomplete="off" style="flex:1" placeholder="Send direct message..."><button type="button" class="em-btn" data-emoji-for="dmtext" aria-label="Emojis" title="Emojis"></button><button class="btn-go">Send</button></form></div>` : "");
   } else if (tab === "profile" && viewed) {
     const p = viewed;
     const best = ["beginner","intermediate","expert"].map(k => `${k}: ${p.best?.[k] ? p.best[k] + "s" : "—"}`).join(" · ");
@@ -1330,9 +1369,9 @@ ${(me.blockedUsers||[]).map(id=>{const p=data.friends?.find(x=>x.id===id);return
 <div class="sunk"><b>Delete account</b><p><small>This permanently deletes your account and removes your profile. This cannot be undone.</small></p><div class="row"><input id="account-delete-pass" type="password" autocomplete="current-password" placeholder="Confirm your password"><button id="account-delete" class="btn-danger">Delete my account</button></div></div><div class="row" style="margin-top:8px"><button data-logout class="btn-danger">Log out</button></div>`;
   }
   const f = document.activeElement, focus = f && f.id && $("panel").contains(f) ? { id: f.id, pos: f.selectionStart } : null;
-  const typed = drawnTab === tab ? [...$("panel").querySelectorAll("input[id],select[id]")].filter((el) => el.id !== "board-sel").map((el) => [el.id, el.value]) : [];
+  const typed = drawnTab === tab ? [...$("panel").querySelectorAll("input[id],select[id],textarea[id]")].filter((el) => el.id !== "board-sel").map((el) => [el.id, el.value]) : [];
   $("panel").innerHTML = h; drawnTab = tab; decorate($("panel"));
-  for (const [id, value] of typed) { const el = $(id); if (el && (el.tagName === "INPUT" || [...el.options].some((o) => o.value === value))) el.value = value; }
+  for (const [id, value] of typed) { const el = $(id); if (el && (el.tagName !== "SELECT" || [...el.options].some((o) => o.value === value))) el.value = value; }
   if (focus && $(focus.id)) { $(focus.id).focus(); try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
 }
 
@@ -1583,6 +1622,8 @@ document.addEventListener("click", (e) => {
     send("setProfile", { avatarData }); clearPfpEditor(); toast("Profile picture saved.");
   }
   else if (d.delMsg) send("admin_delete_msg", { id: Number(d.delMsg) });
+  else if (b.id === "adm-write-update") { Updates.draft ||= Updates.blank(); Updates.writing = true; openTab("updates"); }
+  else if (b.id === "adm-words-save") send("admin_words", { words: $("adm-words").value });
   else if (b.id === "adm-clear-banned") {
     const list = adminData.users.filter((x) => x.bannedUntil > Date.now() && x.id !== me.id); if (!list.length) return toast("Nobody is banned.");
     const names = list.slice(0, 40).map((x) => `${x.name} (level ${x.level})`).join("\n") + (list.length > 40 ? `\nand ${list.length - 40} more` : "");

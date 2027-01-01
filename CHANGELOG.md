@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.0
+- Community updates page: admins write, edit, pin and delete posts with formatting, emojis and a live preview. Four kinds of post that readers can filter. Optional banner for everyone online.
+- Emojis in chat, whispers and updates, with a picker and suggestions after ":".
+- Formatting in messages: bold, italic, underline, strikethrough, spoilers and code.
+- Word filter for chat, whispers, announcements and updates, with an extra word list in the admin panel. New Redis keys: `bvforge:updates`, `bvforge:blocked_words`.
+
 ## 3.8.1
 - Admin panel: one button deletes every banned account after listing the names, and clears the new-account limit for their networks.
 

@@ -100,9 +100,12 @@ test("tools survive a restart on Redis, next to old values stored under the plai
   const env = { UPSTASH_REDIS_REST_URL: "https://redis.test", UPSTASH_REDIS_REST_TOKEN: "x" };
   const A = loadServer(env, fake); await A.loadDB();
   const { u } = addPlayer(A, "keeper"); A.touch(u);
-  const t = A.Room.make(u, { type: "brush", rarity: 1, finish: "plain", wear: 0.2 }, "test"); await A.flush();
+  const t = A.Room.make(u, { type: "brush", rarity: 1, finish: "plain", wear: 0.2 }, "test");
+  const boss = addPlayer(A, "boss").u; boss.isAdmin = true;
+  A.handlers.admin_save_update(boss, { title: "**Hi**", text: "a\nb" }); A.handlers.admin_words(boss, { words: "zonk" }); await A.flush();
   const B = loadServer(env, fake); await B.loadDB();
   assert.equal(B.db.tools[t.id].owner, u.id); assert.equal(B.Room.market().serials["brush:1"], 1);
+  assert.equal(B.db.updates[0].text, "a\nb"); assert.deepEqual([...B.db.blockedWords], ["zonk"]);
   assert.deepEqual([store["ms:market"], store["ms:tools"]], ["old", "old"]);
 });
 
