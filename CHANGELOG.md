@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.15.2
+- The old result box is removed as soon as an event board is requested, and a late "Play again" can no longer give up an event or daily board.
+
 ## 3.15.1
 - Tool giver: condition dropdown, comma decimals, wear of 1 accepted, and the result is shown under the button.
 - Signing in no longer fails part way when your duel opponent has left.

@@ -1591,6 +1591,10 @@ const handlers = {
   ...Room.handlers,
   ping(u) { send(u.id, { t: "pong" }); },
   async solo(u, msg) {
+    // A click meant for the board before this one (such as "Play again" while an event board was still loading)
+    // must not give up a one-try board the player has not seen yet.
+    const now = games.get(u.id);
+    if (now?.status === "playing" && ["daily", "event"].includes(now.kind) && msg.seen !== now.kind) return sendGame(u.id);
     abandon(u); if (duels.has(u.id)) leaveDuel(u.id); leaveLobby(u.id);
     const g = isMode(msg.mode) ? makeGame("solo", msg.mode, MODES[msg.mode].w, MODES[msg.mode].h, MODES[msg.mode].m) : makeGame("solo", "custom", int(msg.w, 5, 50), int(msg.h, 5, 40), int(msg.m, 1, int(msg.w, 5, 50) * int(msg.h, 5, 40) - 10));
     g.gameId = await reserveGameId();

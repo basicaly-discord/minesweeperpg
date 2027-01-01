@@ -522,7 +522,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.15.1 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.15.2 - update log</button></footer>
   </div>
 </div>
 
@@ -564,6 +564,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.15.2</b><br>
+    - "play again" can no longer throw away an event or daily board while it loads<br><br>
     <b>3.15.1</b><br>
     - easier tool giving for admins, and a fix for signing in after a duel<br><br>
     <b>3.15.0</b><br>
@@ -1064,7 +1066,7 @@ function toast(text) {
   const d = document.createElement("div"); d.innerHTML = decorateText(esc(text)); $("toasts").append(d); setTimeout(() => d.remove(), 7000);
 }
 
-function resetRunResults(){const panel=$("run-results");if(panel){panel.hidden=true;panel.innerHTML="";}}
+function resetRunResults(){clearBoardEnd();const panel=$("run-results");if(panel){panel.hidden=true;panel.innerHTML="";}}
 const pbTag = '<span class="pb-tag" title="Your personal best on this board">PB</span>';
 const statGrid = (stats, pbs = []) => `<div class="rr-grid">${stats.map(([k, v, id, tip]) => `<div class="rr-stat"${tip ? ` title="${esc(tip)}"` : ""}><small>${esc(k)}${pbs.includes(id) ? pbTag : ""}</small><b>${esc(v)}</b></div>`).join("")}</div>`;
 const pct = (v) => (v == null ? "—" : v + "%");
@@ -1465,7 +1467,7 @@ function abandonOk() {
 }
 function restartBoard() { $("smiley").click(); }
 function retryBoard() { if (!game || !["solo", "practice"].includes(game.kind) || game.status === "ready") return toast("Play a solo board first, then you can restart it."); resetRunResults(); drawn = ""; send("retry"); }
-function newSolo(mode) { if (!abandonOk()) return; lastMode = mode; drawn = ""; resetRunResults(); send("solo", { mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
+function newSolo(mode) { if (!abandonOk()) return; lastMode = mode; drawn = ""; resetRunResults(); send("solo", { seen: game?.kind, mode, w: $("cw").value, h: $("ch").value, m: $("cm").value }); }
 $("mode-start").addEventListener("click", () => { const selected = $("mode").value; if (SOLO_MODES.includes(selected)) { setIntroDone(); newSolo(selected); } else if (selected === "daily") { if (data.dailyPlayed || confirm("Start today's board? Timer starts right away.")) send("daily"); } else { playCat = selected; drawModes(); if (selected === "dungeon") send("dungeon", { difficulty: $("dungeon-difficulty").value }); } });
 $("mode").addEventListener("change", () => { const selected = $("mode").value; if (SOLO_MODES.includes(selected)) lastMode = selected; });
 $("welcome-start").onclick = () => { setIntroDone(); newSolo("beginner"); };
