@@ -7,7 +7,7 @@ const setup = () => {
   const edit = (who, extra) => S.handlers.admin_inventory_edit(who, { targetId: b.id, ...extra });
   return { S, a, b, t, edit };
 };
-const spec = (t, over) => ({ action: "tool", toolId: t.id, type: t.type, rarity: String(t.rarity), finish: t.finish, wear: "0.5", wins: "0", stack: "0", stones: [], ...over });
+const spec = (t, over) => ({ action: "tool", toolId: t.id, type: t.type, rarity: String(t.rarity), finish: t.finish, wear: "0.5", wins: "0", level: "0", stones: [], ...over });
 test("an admin sees and changes an inventory; others cannot", () => {
   const { S, a, b, t, edit } = setup();
   S.handlers.admin_inventory(a.u, { targetId: b.id });
@@ -21,10 +21,10 @@ test("an admin sees and changes an inventory; others cannot", () => {
 });
 test("tools can be edited and removed", () => {
   const { S, a, t, b, edit } = setup(), serial = t.serial;
-  edit(a.u, spec(t, { rarity: "4", finish: "gilded", wear: "0", stack: "6", stones: ["ruby", "ruby"] }));
-  assert.deepEqual([t.rarity, t.finish, t.wear, t.best, t.fx.stack, t.stones.length], [4, "gilded", 0, 0, 6, 2]);
+  edit(a.u, spec(t, { rarity: "4", finish: "gilded", wear: "0", level: "5", stones: ["ruby", "ruby"] }));
+  assert.deepEqual([t.rarity, t.finish, t.wear, t.best, t.fx.level, t.stones.length], [4, "gilded", 0, 0, 5, 2]);
   assert.ok(t.serial >= 1 && serial >= 1); assert.deepEqual(b.equip, []);
-  edit(a.u, spec(t, { stack: "50" })); assert.equal(t.fx.stack, 6);
+  edit(a.u, spec(t, { level: "50" })); assert.equal(t.fx.level, 5);
   edit(a.u, { action: "tool", toolId: t.id, remove: true }); assert.equal(S.db.tools[t.id], undefined);
 });
 test("a claimed admin cannot edit a configured one", () => {

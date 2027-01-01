@@ -318,10 +318,8 @@ a.who:hover{text-decoration:underline}
 .dot.off{background:#8a8a8a}
 .admin-tag{display:inline-block;font:700 10px/1 sans-serif;padding:2px 4px;background:#a61c1c;color:#fff}
 .admin-tag.owner-tag{background:#f2c200;color:#1a1400;border:1px solid #7a5f00}
-.tl-work{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin:6px 0 10px}.tl-work .card{display:flex;flex-direction:column;gap:4px;margin:0}.tl-work button{margin-top:auto}.tl-work select{max-width:100%}
 .inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}.inv-grid label{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}.inv-grid input,.inv-grid select{width:100%;min-width:0}.inv-num{display:flex;gap:3px}.inv-num input{flex:1;width:0}.inv-num button{flex:none;white-space:nowrap;min-width:0;padding-inline:6px}
 .inv-tool{border-bottom:1px solid var(--lo);padding:4px 0}.inv-tool summary svg{vertical-align:middle}
-.tl-said{position:sticky;top:0;z-index:2;font-weight:700}
 .mod-tag{background:#1f5f3a}
 .mod-powers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.mod-powers fieldset{min-width:0;margin:0;padding:4px 8px 8px;border:1px solid var(--lo)}.mod-powers label{display:flex;gap:6px;align-items:center;padding:3px 0}.mod-powers legend{font-weight:700}
 .player-title{display:inline-block;margin-right:2px;padding:0 4px;border:1px solid rgba(255,255,255,.55);font-size:10px;font-weight:700;color:#fff;white-space:nowrap}
@@ -530,7 +528,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.21.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.22.0 - update log</button></footer>
   </div>
 </div>
 
@@ -574,6 +572,10 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.22.0</b><br>
+    - tools are simpler: fix, upgrade or show them on your profile<br>
+    - the Golden Wrench now beats every Legendary<br>
+    - fresh start: everyone keeps only their Trowels<br><br>
     <b>3.21.0</b><br>
     - the Golden Wrench is now red and black, gives +25% gold and XP and wears half as fast<br><br>
     <b>3.20.0</b><br>
@@ -1440,7 +1442,7 @@ function drawPanel() { markRun();
     <div class="sunk" style="margin-top:8px"><b class="block-head">Best times</b><small>${esc(best)}</small><br><b>Club:</b> ${esc(p.club || "None")}</div>
     ${History.profileBlock(p)}
     <div class="sunk profile-trophy-case" style="margin-top:8px"><b class="amt block-head">${ICONS.trophy} Trophy case</b>${p.trophyList?.length ? `<div class="cards profile-trophies">${p.trophyList.map(t=>`<div class="card tier-${esc(t.tier)} done"><b>${ICONS.trophy} ${esc(t.name)}</b><br><small>${esc(t.desc)}</small><br><span class="badge-pill">${esc(t.tier.toUpperCase())}</span></div>`).join("")}</div>` : "<small>no trophies yet</small>"}</div>
-    ${p.tools?.length ? `<div class="sunk" style="margin-top:8px"><b class="block-head">Equipped tools</b><div class="tl-grid">${p.tools.map((t) => Tools.card(t, `<button type="button" data-tl-look="${t.id}">Inspect</button>`)).join("")}</div></div>` : ""}
+    ${p.tools?.length ? `<div class="sunk" style="margin-top:8px"><b class="block-head">Tools</b><div class="tl-grid">${p.tools.map((t) => Tools.card(t, `<button type="button" data-tl-look="${t.id}">Inspect</button>`)).join("")}</div></div>` : ""}
     <div class="sunk" style="margin-top:8px"><b class="block-head">Recent games</b>${p.replays?.length ? `<div class="scroll"><table><tr><th>Game</th><th>Mode</th><th>Result</th><th>Time</th><th></th></tr>${p.replays.map(r=>`<tr><td>#${r.gameId}</td><td>${esc(r.mode)}</td><td>${esc(r.result)}</td><td>${Number(r.time).toFixed(2)}s</td><td><button data-game="${r.gameId}" class="btn-info">Watch</button></td></tr>`).join("")}</table></div>` : "<small>No public replays yet.</small>"}</div>`;
   } else if (tab === "quests") {
     h = table(["Quest", "Progress", "Reward", ""], data.quests.map((q) => `<tr class="${q.claimed ? "quest-claimed" : q.have >= q.goal ? "quest-ready" : "quest-progress"}"><td>${esc(q.text)}<br><small>${q.scope}</small></td><td>${q.have}/${q.goal}<div class="bar"><i style="width:${Math.min(100, q.have / q.goal * 100)}%"></i></div></td><td>${costText(Object.fromEntries(["gold", "gems", "iron", "tokens"].filter((k) => q[k]).map((k) => [k, q[k]])))}</td><td><button data-act="claim" data-id="${q.id}" class="btn-go" ${q.claimed || q.have < q.goal ? "disabled" : ""}>${q.claimed ? "Claimed" : "Claim"}</button></td></tr>`).join(""));

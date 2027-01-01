@@ -117,6 +117,8 @@ async function loadDB() {
   }
   db.regs ||= {}; db.games ||= {}; db.puzzles ||= {}; db.tools ||= {}; db.market ||= {};
   Object.values(db.users).forEach(migrate);
+  const fresh = Room.freshStart();
+  if (fresh) { scheduleFlush(); console.log(`[tools] fresh start: ${fresh.removed} tools set aside, ${fresh.kept} trowels kept`); }
   const owners = Object.values(db.users).filter(grantOwner).length;
   if (owners) scheduleFlush();
   console.log(`[owner] granted now: ${owners}, holding it: ${Object.values(db.users).filter((u) => u.isOwner && u.isAdmin).length}`);

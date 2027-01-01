@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.22.0
+- Tools are simpler: Fix, Upgrade (levels 1 to 5) and Show on profile. The Workshop, emerald stacking, mastery, matched sets and engraving are gone.
+- Golden Wrench: +75% gold and XP, better than any Legendary.
+- One-off fresh start: only Trowels stay. Other tools are set aside (recoverable), offers and sales history cleared.
+
 ## 3.21.0
 - Golden Wrench: red and black art and card, +25% gold and XP (was 15%), wears half as fast.
 

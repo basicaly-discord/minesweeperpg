@@ -12,8 +12,8 @@ const Inventory = {
     const stones = [["", "None"], ...Object.entries(T.stones).map(([k, s]) => [k, s.name])];
     return `<details class="inv-tool" data-inv-tool="${t.id}" ${this.open.has(t.id) ? "open" : ""}><summary>${ToolArt.svg(t, 26)} <b>${esc(t.name)}</b> ${t.serial ? "#" + t.serial : ""} ${esc(T.rarities[t.rarity])}, ${t.band}${equipped ? ", equipped" : ""}${t.price ? ", on sale" : ""}</summary>
       <div class="inv-grid">${pick("type", "Tool", Object.entries(T.types).map(([k, x]) => [k, x.name]), t.type)}${pick("rarity", "Rarity", T.rarities.map((r, i) => [i, r]), t.rarity)}${pick("finish", "Finish", ["plain", "brass", "blued", "gilded", "prismatic"].map((f) => [f, f[0].toUpperCase() + f.slice(1)]), t.finish)}
-      ${input("wear", "Wear (0 to 1)", t.wear)}${input("wins", "Wins on it", t.wins)}${input("stack", "Stacked Emeralds", t.fx.stack || 0)}${input("tag", "Engraving", t.tag, "text")}
-      ${[0, 1, 2].map((i) => pick(`stone${i}`, `Stone ${i + 1}`, stones, t.stones[i] || "")).join("")}${pick("bound", "Trading", [["", "Can be traded"], ["1", "Bound"]], t.bound ? "1" : "")}${pick("clear", "Workshop upgrades", [["", "Keep"], ["1", "Remove all"]], "")}</div>
+      ${input("wear", "Wear (0 to 1)", t.wear)}${input("wins", "Wins on it", t.wins)}${input("level", "Level (0 to 5)", t.level)}${input("tag", "Engraving", t.tag, "text")}
+      ${[0, 1, 2].map((i) => pick(`stone${i}`, `Stone ${i + 1}`, stones, t.stones[i] || "")).join("")}${pick("bound", "Trading", [["", "Can be traded"], ["1", "Bound"]], t.bound ? "1" : "")}</div>
       <div class="row"><button type="button" class="btn-go" data-inv-save="${t.id}">Save tool</button><button type="button" class="btn-danger" data-inv-remove="${t.id}">Remove tool</button></div></details>`;
   },
   html(player) {
@@ -36,7 +36,7 @@ const Inventory = {
     else if (d.invRemove) confirm("Remove this tool for good?") && edit({ action: "tool", toolId: d.invRemove, remove: true });
     else if (d.invSave) {
       const f = Object.fromEntries([...b.closest("details").querySelectorAll("[data-f]")].map((e) => [e.dataset.f, e.value]));
-      edit({ action: "tool", toolId: d.invSave, ...f, stones: [f.stone0, f.stone1, f.stone2].filter(Boolean), bound: !!f.bound, clear: !!f.clear });
+      edit({ action: "tool", toolId: d.invSave, ...f, stones: [f.stone0, f.stone1, f.stone2].filter(Boolean), bound: !!f.bound });
     }
   },
 };

@@ -6,10 +6,10 @@ test("only hard custom boards over 100 squares qualify", () => {
   assert.equal(D.contraband(30, 16, 99), false, "Expert is not hard enough");
   assert.equal(D.contraband(30, 16, 150), true);
 });
-test("the wrench never comes from ordinary rolls, and stays weak", () => {
+test("the wrench never comes from ordinary rolls, and beats a Legendary", () => {
   for (let n = 0; n < 2000; n++) { const t = T.roll(Math.random, { min: n % 2 ? 2 : 0 }); assert.ok(t.type !== "wrench" && t.rarity < 5); }
   const wrench = { type: "wrench", rarity: 5, finish: "plain", wear: 0, stones: [] }, trowel = { ...wrench, type: "trowel", rarity: 4 };
-  assert.ok(T.power(wrench) < T.power(trowel) / 2); assert.deepEqual([T.bonuses([wrench]).gold, T.bonuses([wrench]).xp], [25, 25]);
+  assert.ok(T.power(wrench) > T.power(trowel)); assert.deepEqual([T.bonuses([wrench]).gold, T.bonuses([wrench]).xp], [75, 75]);
 });
 test("a lucky roll makes one, and admins cannot make impossible mixes", () => {
   const S = loadServer(), { u } = addPlayer(S, "finder"), real = crypto.randomInt;
