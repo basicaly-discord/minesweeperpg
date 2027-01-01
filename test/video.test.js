@@ -23,6 +23,8 @@ test("link previews: bots get the video page, hidden and missing runs give nothi
     const get = (p, h = {}) => fetch(`http://127.0.0.1:${srv.port}${p}`, { headers: h }), bot = { "user-agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)" };
     const page = await (await get("/game/7", bot)).text();
     assert.match(page, /og:title" content="ann cleared Beginner in 3\.50s"/); assert.match(page, /og:type" content="video\.other"/); assert.match(page, /og:video" content="https:\/\/site\.test\/preview\/7\.mp4"/); assert.ok(page.length < 3000);
+    const via = (host) => new Promise((ok, no) => require("http").get({ port: srv.port, host: "127.0.0.1", path: "/game/7", headers: { ...bot, host } }, (r) => { let s = ""; r.on("data", (d) => (s += d)); r.on("end", () => ok(s)); }).on("error", no));
+    assert.match(await via("bvforge.online"), /og:video" content="https:\/\/bvforge\.online\/preview\/7\.mp4"/); assert.match(await via("evil.test"), /og:video" content="https:\/\/site\.test\//);
     assert.match(await (await get("/game/7", { "user-agent": "Mozilla/5.0 Chrome/140" })).text(), /id="board"/, "people get the game");
     const v = await get("/preview/7.mp4"), all = Buffer.from(await v.arrayBuffer()); assert.equal(v.headers.get("content-type"), "video/mp4"); assert.equal(v.headers.get("cross-origin-resource-policy"), "cross-origin");
     const part = await get("/preview/7.mp4", { range: "bytes=10-19" }); assert.equal(part.status, 206); assert.equal(part.headers.get("content-range"), `bytes 10-19/${all.length}`); assert.deepEqual(Buffer.from(await part.arrayBuffer()), all.subarray(10, 20));

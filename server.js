@@ -2112,6 +2112,8 @@ function authenticate(ws, msg, ip) {
 // Chat apps read a shared link without running the page. They get a small page with the run as a video.
 const PREVIEW_BOTS = /bot\b|facebookexternalhit|whatsapp|slack|embed|preview|crawler|spider/i;
 const SITE_URL = String(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
+// the site answers on more than one address; a preview points at the one that was shared
+const SITE_HOSTS = new Set(["bvforge.online", "bvforge.onrender.com"]);
 const previewCache = new Map(); // "id.mp4" -> Buffer
 let previewLookups = { until: 0, n: 0 };
 // a board that others still have to play must not be shown to anyone
@@ -2146,7 +2148,7 @@ async function previewFile(req, res, id, kind) {
 }
 async function previewPage(req, res, id) {
   const r = await previewReplay(id); if (!r) return false;
-  const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), site = SITE_URL || `http://${String(req.headers.host || "localhost").replace(/[^\w.:-]/g, "")}`;
+  const safe = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), host = String(req.headers.host || "").toLowerCase(), site = SITE_HOSTS.has(host) ? `https://${host}` : SITE_URL || `http://${String(req.headers.host || "localhost").replace(/[^\w.:-]/g, "")}`;
   const hidden = stillHidden(r), owner = db.users[r.ownerId], who = owner && !owner.privateProfile ? owner.name : "A player";
   const board = r.event ? "a weekly event board" : r.mode === "puzzle" ? "a puzzle" : r.mode === "Daily" ? "the Daily board" : MODES[r.mode] ? modeName(r.mode) : r.mode === "custom" ? `a ${r.w}x${r.h} board` : r.mode;
   const speed = Math.max(1, (r.time || 0) / Video.MAX_SECONDS), did = r.result === "Won" ? "cleared" : r.result === "Lost" ? "hit a mine on" : "played";

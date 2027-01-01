@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.11.1
+- Works on bvforge.online: run links from either address are recognised in chat, and previews point at the address that was shared.
+
 ## 3.11.0
 - Run links show the replay as a video in Discord and other chat apps. `lib/video.js` writes the MP4 and its still frame from the saved moves, with no extra packages. Runs over a minute are sped up to fit one.
 - Today's daily board and this week's event boards stay hidden in previews. Private profiles are not named.
