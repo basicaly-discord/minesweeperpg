@@ -2015,6 +2015,12 @@ const requestHandler = (req, res) => {
       res.writeHead(200, { "Content-Type": "image/png", "Content-Length": image.length, "Cache-Control": "public, max-age=86400" }); return res.end(image);
     } catch { res.writeHead(404); return res.end(); }
   }
+  if (req.method === "GET" && /^\/assets\/sounds\/(win|lose)\.mp3$/.test(routePath)) {
+    try {
+      const sound = fs.readFileSync(path.join(__dirname, routePath.slice(1)));
+      res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": sound.length, "Cache-Control": "public, max-age=86400" }); return res.end(sound);
+    } catch { res.writeHead(404); return res.end(); }
+  }
   const spriteFiles = { "/assets/tiles.png": "tiles.png", "/assets/smileys.png": "smileys.png" };
   if (req.method === "GET" && spriteFiles[routePath]) {
     const assetPath = path.join(__dirname, "assets", spriteFiles[routePath]);

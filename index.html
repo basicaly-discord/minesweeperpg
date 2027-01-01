@@ -198,7 +198,7 @@ tr.me-row td{font-weight:bold}
 .opt-grid input[type=range]{width:150px;vertical-align:middle}.opt-grid>button{width:100%}
 .key-grid{grid-template-columns:repeat(2,minmax(150px,1fr) 110px);margin-bottom:6px}.key-grid button{width:100%;justify-content:center;font-weight:700}
 @media(max-width:640px){.key-grid{grid-template-columns:1fr 110px}.opt-grid{grid-template-columns:110px minmax(0,1fr)}}
-/* the result over the board after a loss */
+/* the result over the board when a run ends */
 #game{position:relative}
 #board-end{position:absolute;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.45);animation:end-in .15s ease-out}
 #board-end>div{display:grid;justify-items:center;gap:6px;padding:10px 14px;background:var(--win);border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);text-align:center}
@@ -470,7 +470,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.7.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.8.0 - update log</button></footer>
   </div>
 </div>
 
@@ -508,6 +508,9 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.8.0</b><br>
+    - winning ends the run properly now: the board stops, you get your time and a play again button<br>
+    - new sounds for winning and losing<br><br>
     <b>3.7.0</b><br>
     - new Classic board art, the one you know from a lot of minesweeper sites. it follows your theme<br>
     - squares press flat, flags fade in and openings spread in waves. no more bouncing or shaking<br>
@@ -1005,17 +1008,17 @@ function chatText(text) {
 }
 let quietRun = true;
 function markRun() { document.body.classList.toggle("in-run", quietRun && tab === "play" && game?.status === "playing" && ["solo", "daily", "puzzle"].includes(game.kind)); $("chat-arrow").textContent = chatOpen() && !document.body.classList.contains("in-run") ? "Hide" : "Show"; }
-// a small box over the board a moment after a loss
-let endTimer = 0;
+// a small box over the board a moment after a run ends
+let endTimer = 0, endPb = false;
 function clearBoardEnd() { clearTimeout(endTimer); $("board-end")?.remove(); }
 function showBoardEnd() {
   clearBoardEnd();
   const id = game.gameId, ms = game.elapsed || 0, again = ["solo", "puzzle"].includes(game.kind);
   endTimer = setTimeout(() => {
-    if (!game || game.gameId !== id || game.status !== "lost") return;
+    if (!game || game.gameId !== id || !["won", "lost"].includes(game.status)) return;
     const box = document.createElement("div"), b = $("board"), shown = Date.now(); box.id = "board-end";
     box.style.cssText = `left:${b.offsetLeft}px;top:${b.offsetTop}px;width:${b.offsetWidth}px;height:${b.offsetHeight}px`;
-    box.innerHTML = `<div role="group" aria-label="Result"><b>Mine hit</b><output>${(ms / 1000).toFixed(2)}s</output><span class="row">${again ? `<button type="button" class="btn-go" data-end="again">${game.puzzle ? "Try again" : "Play again"}</button>` : ""}<button type="button" data-end="look">See board</button></span></div>`;
+    box.innerHTML = `<div role="group" aria-label="Result"><b>${game.status === "won" ? (game.puzzle ? "Solved" : "Board cleared") : "Mine hit"}</b>${endPb && game.status === "won" ? "<small>New personal best</small>" : ""}<output>${(ms / 1000).toFixed(2)}s</output><span class="row">${again ? `<button type="button" class="btn-go" data-end="again">${game.puzzle && game.status === "lost" ? "Try again" : "Play again"}</button>` : ""}<button type="button" data-end="look">See board</button></span></div>`;
     // ignore the last clicks of the run landing on the box
     box.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - shown < 350) return; const k = e.target.closest("[data-end]")?.dataset.end; clearBoardEnd(); if (k === "again") $("smiley").click(); });
     box.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1029,7 +1032,8 @@ function showLossAnalysis(gameId) {
   Analysis.ask(gameId);
 }
 function showWinPopup(p) {
-  if (p.found?.tool || p.found?.stones?.length) setTimeout(() => Sound.play("found"), 750); else if (p.pb || p.pbs?.length) setTimeout(() => Sound.play("pb"), 650);
+  if (p.found?.tool || p.found?.stones?.length) setTimeout(() => Sound.play("found"), 1300); else if (p.pb || p.pbs?.length) setTimeout(() => Sound.play("pb"), 1200);
+  endPb = !!p.pb;
   if (p.pb) $("smiley").classList.add("face-record");
   const panel=$("run-results"),g=p.gains||{},date=p.created?new Date(p.created).toLocaleString():"Date unavailable";
   const size=p.w&&p.h?`${p.w} × ${p.h} · ${p.m??"—"} mines`:"Board details unavailable";
@@ -1098,14 +1102,14 @@ function handle(m) {
     } else game = m;
     if (!m.partial) { playCat = game.kind === "dungeon" || game.kind === "duel" ? game.kind : game.mode === "custom" ? "custom" : "solo"; drawModes(); }
     if (game.kind !== "duel") { duel = null; $("duel").hidden = true; }
-    if (!m.partial) { clearBoardEnd(); quietRun = true; }
+    if (!m.partial) { clearBoardEnd(); endPb = false; quietRun = true; }
     started = Date.now() - m.elapsed; running = game.status === "playing"; drawGame(changed);
     if (!m.partial && was && m.status === "ready") Sound.play("start");
     if (changed) Fx.opened(changed, game.w, $("board").children);
     if (game.boom.length > boomsBefore && m.partial) { Sound.play("boom"); Fx.boom(game.boom[game.boom.length - 1], game.w, $("board").children, game.status === "lost"); }
-    if (game.status === "lost" && was === "playing" && game.gameId && game.kind !== "duel" && game.kind !== "dungeon") { showLossAnalysis(game.gameId); showBoardEnd(); }
+    if (game.status === "lost" && was === "playing" && game.gameId && game.kind !== "duel" && game.kind !== "dungeon") { showLossAnalysis(game.gameId); showBoardEnd(); Sound.play("lose"); }
     if (game.status !== was && (game.status === "won" || game.status === "lost")) Polish.announce?.(game.status === "won" ? `Board cleared in ${((m.elapsed || 0) / 1000).toFixed(2)} seconds.` : "Mine hit. Board lost.");
-    if (game.status === "won" && was && was !== "won") { Sound.play("win"); Fx.win(game.w, $("board").children); }
+    if (game.status === "won" && was && was !== "won") { Sound.play("win"); Fx.win(game.w, $("board").children); if (["solo", "daily", "puzzle", "event"].includes(game.kind)) showBoardEnd(); }
   } else if (m.t === "replay") { const rb=$("rr-replay"); if(rb&&rb.disabled&&rb.textContent.startsWith("Loading")){rb.disabled=false;rb.textContent="Watch full replay";decorate(rb.parentElement);} if(m.gameId && location.pathname !== "/game/"+m.gameId){replayReturnPath=location.pathname.startsWith("/game/")?"/play":location.pathname;history.pushState({}, "", "/game/"+m.gameId);} openReplay(m.replay); }
    else if (m.t === "win_popup") showWinPopup(m);
   else if (m.t === "duel") { if (m.over && !m.result) m.result = duel?.result; duel = m; drawDuel(); }

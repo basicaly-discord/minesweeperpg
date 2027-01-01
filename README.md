@@ -84,6 +84,10 @@ There is no built-in default administrator username. Configure `ADMIN_USERS` or 
 
 Numbers on the board come from the single sprite sheet `assets/tiles.png`; each theme only recolours them.
 
+## Sound credits
+
+`assets/sounds/win.mp3` (Retro game notification) and `assets/sounds/lose.mp3` (Arcade retro game over) are from [Mixkit](https://mixkit.co/free-sound-effects/), used under the [Mixkit licence](https://mixkit.co/license/). They are not covered by this project's own terms.
+
 ## Art credits
 
 The extra board art is by Kazukiokumura (CC BY-SA 4.0), howeverice (CC0), FrostC (CC BY-SA 4.0), Joe Strout, Clint Bellanger and Kenney (CC BY-SA 3.0) and Nathan Upchurch (CC BY-SA 4.0). Links, licences and changes: [assets/boards/CREDITS.md](assets/boards/CREDITS.md).

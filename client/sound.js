@@ -1,8 +1,9 @@
 "use strict";
-// Every sound is made here with Web Audio, so there is nothing to download and no delay on a click.
+// Sounds are made here with Web Audio, so a click has no delay. Only the win and lose jingles are files (assets/sounds).
 const Sound = (() => {
-  const EVENTS = { press: "Open a square", cascade: "Big opening", chord: "Chord", flag: "Place flag", unflag: "Remove flag", boom: "Explosion", win: "Win", pb: "New personal best", start: "New game", count: "Duel countdown", go: "Duel start", found: "Tool or stone found", notice: "Gift or announcement" };
+  const EVENTS = { press: "Open a square", cascade: "Big opening", chord: "Chord", flag: "Place flag", unflag: "Remove flag", boom: "Explosion", win: "Win", lose: "Lose", pb: "New personal best", start: "New game", count: "Duel countdown", go: "Duel start", found: "Tool or stone found", notice: "Gift or announcement" };
   const PACKS = { click: "Click", soft: "Soft pop", keys: "Mechanical keys", wood: "Wood blocks", glass: "Glass", arcade: "Arcade", stone: "Stone and gravel" };
+  const files = {};
   let ctx, out, saved = {};
   try { saved = JSON.parse(store.get("ms_sound") || "{}") || {}; } catch {}
   const cfg = { pack: PACKS[saved.pack] ? saved.pack : "click", volume: Number.isFinite(saved.volume) ? saved.volume : 50, each: saved.each && typeof saved.each === "object" ? saved.each : {} };
@@ -14,6 +15,7 @@ const Sound = (() => {
         // the limiter keeps fast clicking and explosions from clipping
         const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -10; limit.ratio.value = 8;
         out = ctx.createGain(); out.connect(limit).connect(ctx.destination);
+        for (const k of ["win", "lose"]) fetch(`/assets/sounds/${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((d) => ctx.decodeAudioData(d)).then((d) => { files[k] = d; }).catch(() => {});
       }
       if (ctx.state === "suspended") ctx.resume();
     } catch {}
@@ -45,7 +47,12 @@ const Sound = (() => {
   };
   const SCALE = [1, 1.125, 1.25, 1.5, 1.667, 2];
   // moves stay well under the explosion, or a fast game gets tiring
-  const MIX = { press: 0.42, cascade: 0.42, chord: 0.42, flag: 0.42, unflag: 0.36, start: 0.5 };
+  const MIX = { press: 0.42, cascade: 0.42, chord: 0.42, flag: 0.42, unflag: 0.36, start: 0.5, boom: 0.8 };
+  // false when the file has not loaded, so the caller can play something else
+  function jingle(bus, k, at) {
+    if (!files[k]) return false;
+    const s = ctx.createBufferSource(); s.buffer = files[k]; s.connect(bus); s.start(ctx.currentTime + at); return true;
+  }
   const MAKE = {
     press: (b, hit) => hit(b, 0.98 + Math.random() * 0.04, 1, 0),
     // one light tick for each wave of the opening
@@ -58,7 +65,8 @@ const Sound = (() => {
       tone(b, { f: 120, to: 32, ms: 380, v: 0.95 });
       for (let i = 0; i < 4; i++) hiss(b, { f: 500 + Math.random() * 2000, q: 5, ms: 30, v: 0.12, at: 0.1 + Math.random() * 0.25 });
     },
-    win: (b, hit) => { [523, 659, 784, 1047].forEach((f, i) => { tone(b, { f, ms: 260, type: "triangle", v: 0.26, at: i * 0.085 }); hit(b, SCALE[i + 2], 0.3, i * 0.085); }); [523, 784, 1047].forEach((f) => tone(b, { f, ms: 750, v: 0.13, at: 0.36, attack: 0.02 })); },
+    lose: (b) => jingle(b, "lose", 0.25),
+    win: (b) => jingle(b, "win", 0) || [523, 659, 784, 1047].forEach((f, i) => tone(b, { f, ms: 260, type: "triangle", v: 0.26, at: i * 0.085 })),
     pb: (b) => [1047, 1319, 1568, 2093].forEach((f, i) => tone(b, { f, ms: 340, type: "triangle", v: 0.18, at: i * 0.07 })),
     start: (b, hit) => { hit(b, 0.8, 0.5, 0); hit(b, 1.2, 0.5, 0.07); },
     count: (b) => tone(b, { f: 440, ms: 130, type: "triangle", v: 0.35 }),

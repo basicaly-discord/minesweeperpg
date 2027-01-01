@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.8.0
+- The result box on the board also shows after a win, with the time, a personal best note and Play again.
+- Win and lose sounds from Mixkit, in assets/sounds. The volume and the per-sound settings apply to them.
+
 ## 3.7.0
 - Classic board art (Kazukiokumura, Wikimedia Commons, CC BY-SA 4.0) with theme colours. It is the default for anyone who has not picked a set.
 - Animations are short and smooth: flat press, flags fade in, openings spread in waves, the hit mine swells and a light red tint passes over the board. Pixel blasts, shaking and bobbing are gone.
