@@ -181,7 +181,7 @@ button:disabled{cursor:not-allowed}button:not(:disabled){cursor:pointer}
 tr.me-row td{font-weight:bold}
 .tl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}
 .card.tl-card{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;margin:0;border-left:5px solid var(--rar);min-width:0}
-.r0{--rar:#8b8f94}.r1{--rar:#3f9a48}.r2{--rar:#2f6cb3}.r3{--rar:#8a49b8}.r4{--rar:#d98200}
+.r0{--rar:#8b8f94}.r1{--rar:#3f9a48}.r2{--rar:#2f6cb3}.r3{--rar:#8a49b8}.r4{--rar:#d98200}.r5{--rar:#9c0f1f}
 .rar{display:inline-block;padding:0 5px;background:var(--rar);color:#fff;font-size:11px;font-weight:700}
 .tl-pic{padding:4px;min-width:0;width:72px;height:72px;align-self:start}
 .tl-body{min-width:0;overflow-wrap:anywhere}
@@ -528,7 +528,7 @@ body.ms-first-run #stats,body.ms-first-run .sidebar button[data-group]:not([data
         </section>
       </div>
     </div>
-    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.19.0 - update log</button></footer>
+    <footer id="app-footer"><a class="footer-brand" href="/play" aria-label="BVForge — Play"><img alt="">BVForge</a><span><span class="dot off" id="footer-dot"></span> <span id="footer-state">Connecting</span> · <span id="footer-ping">ping -- ms</span></span><button type="button" class="app-version" id="version-log-button" aria-haspopup="dialog" title="whats new">BVForge v3.20.0 - update log</button></footer>
   </div>
 </div>
 
@@ -572,6 +572,8 @@ const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 $("version-log-button").addEventListener("click", () => {
   $("modal-title").textContent = "update log";
   $("modal-body").innerHTML = `<div class="sunk">
+    <b>3.20.0</b><br>
+    - new Contraband tier with one item, the Golden Wrench: 0.1% on wins on custom boards over 100 squares with difficulty 2,500+<br><br>
     <b>3.19.0</b><br>
     - admins can view and edit a player's inventory<br>
     - new Workshop upgrades: temper, reinforce, restore, extra socket, safe stone removal, plating, transfer and lock, plus mastery and matched-set bonuses. The old actions are gone<br><br>
@@ -1899,7 +1901,7 @@ function rateCustom() {
   const w = Math.min(50, Math.max(5, Math.floor($("cw").value) || 5)), h = Math.min(40, Math.max(5, Math.floor($("ch").value) || 5));
   const m = Math.min(w * h - 1, Math.max(1, Math.floor($("cm").value) || 1));
   const s = Difficulty.score(w, h, m), r = Difficulty.reward(w, h, m);
-  $("custom-rating").innerHTML = `<b>${Difficulty.name(s)}</b> (${s}) · win pays ${r.gold ? Math.max(1, Math.floor(r.gold * 0.12)) : 0} gold, ${r.iron} iron, ${r.xp} XP`;
+  $("custom-rating").innerHTML = `<b>${Difficulty.name(s)}</b> (${s}) · win pays ${r.gold ? Math.max(1, Math.floor(r.gold * 0.12)) : 0} gold, ${r.iron} iron, ${r.xp} XP${Difficulty.contraband(w, h, m) ? ` · ${Difficulty.CONTRABAND.percent}% Golden Wrench` : ""}`;
 }
 ["cw", "ch", "cm"].forEach((id) => $(id).addEventListener("input", rateCustom));
 rateCustom();

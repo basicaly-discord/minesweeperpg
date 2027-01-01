@@ -8,13 +8,14 @@ const ToolArt = (() => {
     shovel: "............... ..........hhhh. ..........h..hd ..........hh.hd .........hhhhhd ........hhd.... .......hhd..... ......hhd...... ...kkhhd....... ..kmmkd........ .kmmmmk........ .kmmmlk........ .kmmlk......... ..kkk.......... ...............",
     detector: "............... ...........hhh. ..........hh.h. .........khhhd. ........kmkd... .......kmk..... ......kmk...... .....kmk....... ....kmk........ ..kkkkkk....... .kmmmmmmk...... kmllggllmk..... kmllggllmk..... .kmmmmmmk...... ..kkkkkk.......",
     probe: "............... ...........dhh. ..........dhhh. .........dhhhd. ........dhhhd.. ........khhd... .......kmkd.... ......kmk...... .....kmk....... ....klk........ ...klk......... ..klk.......... .klk........... .kk............ ...............",
+    wrench: "............... .........kk.... ........kmmk... ........km..... ........kmm..k. ........kmmmmk. .......kmmmkk.. ......klmmk.... .....klmk...... ....klmk....... .kkklmk........ kmmlmk......... km..mk......... kmmmk.......... .kkk...........",
     pliers: "..kk.....kk.... .kmmk...kmmk... .kmmk...kmmk... .kmlmk.kmlmk... ..kmlmkmlmk.... ...kmmmmmk..... ....kmgmk...... ...kmmmmmk..... ..hhdk.khhd.... ..hhd...hhd.... .hhd.....hhd... .hhd.....hhd... .hhd.....hhd... .hhd.....hhd... ..hd.....hd....",
   };
   const METAL = { plain: ["#8d949c", "#c9ced4", "#4b5157"], brass: ["#c79a3a", "#efd07f", "#7a5a17"], blued: ["#3f5f94", "#86a7d9", "#1f3152"], gilded: ["#eeb818", "#fff0a0", "#946800"], prismatic: ["#e0559b", "#6fe0e8", "#5b3fb0"] };
-  const GRIP = [["#8a5a33", "#5d3a1e"], ["#4d7f45", "#2f552a"], ["#2f6cb3", "#1c4679"], ["#7d44a8", "#512a70"], ["#c0392b", "#7d2018"]];
+  const GRIP = [["#8a5a33", "#5d3a1e"], ["#4d7f45", "#2f552a"], ["#2f6cb3", "#1c4679"], ["#7d44a8", "#512a70"], ["#c0392b", "#7d2018"], ["#2b2b2b", "#111111"]];
   const ACCENT = { brush: "#d9c18f", detector: "#57c46a", pliers: "#2b2f33" };
   function svg(t, size = 60) {
-    const [m, l, k] = METAL[t.finish], [h, d] = GRIP[t.rarity], colour = { m, l, k, h, d, g: ACCENT[t.type] || m };
+    const [m, l, k] = METAL[t.type === "wrench" ? "gilded" : t.finish], [h, d] = GRIP[t.rarity], colour = { m, l, k, h, d, g: ACCENT[t.type] || m };
     // wear shows as rust and chips, always in the same places for the same tool
     let seed = 7; for (const c of t.id) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647;
     const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -122,7 +123,7 @@ const Tools = {
     const d = this.data, i = this.info(), same = d.tools.filter((t) => !t.price && !d.equip.includes(t.id) && t.rarity < 4), first = d.tools.find((t) => this.fusing.has(t.id)), can = first ? same.filter((t) => t.rarity === first.rarity) : same;
     const f = this.fresh;
     return `<h3>Forge</h3>${f ? `<div class="sunk"><b>You made:</b><div class="tl-grid">${this.card(f, `<button type="button" data-tl-look="${f.id}">Inspect</button>`)}</div></div>` : ""}
-      <div class="cards"><div class="card"><b>Forge a tool</b><p>A random kind, rarity and condition. ${i.rarities.map((r, n) => `${r} ${i.odds[n]}%`).join(", ")}.</p><button type="button" class="btn-go" data-tl="forge" data-id="forge">Forge for ${costText(i.cost.forge)}</button></div>
+      <div class="cards"><div class="card"><b>Forge a tool</b><p>A random kind, rarity and condition. ${i.odds.map((o, n) => `${i.rarities[n]} ${o}%`).join(", ")}.</p><button type="button" class="btn-go" data-tl="forge" data-id="forge">Forge for ${costText(i.cost.forge)}</button></div>
         <div class="card"><b>Fine forge</b><p>Always Rare or better: Rare 70%, Epic 26.7%, Legendary 3.3%.</p><button type="button" class="btn-go" data-tl="forge" data-id="forgeRare">Forge for ${costText(i.cost.forgeRare)}</button></div>
       </div>
       <h3>Fuse</h3><p>Five tools of one rarity become one of the next rarity up. The new tool is one of the kinds you put in, with their average wear. The five are destroyed, and so are any stones in them.</p>

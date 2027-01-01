@@ -1156,6 +1156,7 @@ function finishSolo(u, g, won) {
     const zini = replay?.zini ?? boardZiNi(g.board, g.w, g.h);
     const speed = +(bv / time).toFixed(2), clicks = Math.max(1, g.clicks), cps = +(clicks / time).toFixed(2), eff = Math.round((bv / clicks) * 100);
     if (official) u.won++;
+    if (custom && official && g.kind === "solo" && Difficulty.contraband(g.w, g.h, g.m)) Room.onHardWin(u, Difficulty.CONTRABAND.percent);
     let gold = 0, iron = 0, xp = 0, gems = 0, pb = false, note = "", pbs = [], loot = null;
     const run = { gameId: g.gameId, time: +time.toFixed(2), bv, clicks, zini };
     if (mode) {

@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.20.0
+- Contraband tier holding the Golden Wrench (+15% gold and XP). 0.1% chance per verified win on a custom board over 100 squares with difficulty 2,500 or more.
+
 ## 3.19.0
 - Workshop remade: temper, reinforce, restore, drill a socket, remove a stone safely, plate, transfer upgrades, lock, stack Emeralds. Tools gain mastery from wins and a bonus for a matched set.
 - Removed the 3.17 actions and their temporary effects.

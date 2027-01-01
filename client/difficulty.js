@@ -10,6 +10,9 @@ const Difficulty = (() => {
     const s = score(w, h, m), big = w * h >= 81;
     return { gold: big ? Math.min(360, Math.floor(s / 65)) : 0, iron: big ? Math.min(12, Math.floor(s / 350)) : 0, xp: Math.min(600, Math.floor(s / 6)) };
   };
-  return { score, name, reward };
+  // a win on a custom board this hard, with more than 100 squares, can turn up the Golden Wrench
+  const CONTRABAND = { score: 2500, squares: 100, percent: 0.1 };
+  const contraband = (w, h, m) => w * h > CONTRABAND.squares && score(w, h, m) >= CONTRABAND.score;
+  return { score, name, reward, contraband, CONTRABAND };
 })();
 if (typeof module !== "undefined") module.exports = Difficulty;
