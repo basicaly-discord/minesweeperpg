@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.24.0
+- Legacy title for accounts from the old BVForge.
+- Shorter texts.
+
 ## 5.23.0
 - One flair next to a name. Times in the tables open the run; the boards on profiles are gone.
 

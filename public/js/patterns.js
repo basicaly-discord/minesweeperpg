@@ -81,20 +81,20 @@ const Patterns = (() => {
     const line = wall(w, h, cells, why, square, mine);
     if (line) {
       const text = line.name === "1-2-1" ? "The mines are in front of the two 1s, and the square in front of the 2 is safe." : "The mines are in front of the two 2s, and the squares in front of the 1s are safe.";
-      return done(line.name, `${line.plain ? "" : `Take away the mines already proved and the numbers read ${line.name}. `}${text}`, line.clues, line.uses);
+      return done(line.name, `${line.plain ? "" : `Without the known mines this is a ${line.name}. `}${text}`, line.clues, line.uses);
     }
     if (step && step.mine === mine) {
       const numbers = step.clues.map((c) => cells[c]);
       if (step.kind === "one") {
         const n = numbers[0], c = step.clues[0];
         return mine
-          ? done("Full number", `The ${n} at ${where(c)} has only as many covered squares left as it needs mines, so all of them are mines.`, [c], step.uses)
-          : done("Finished number", `The ${n} at ${where(c)} already has ${n === 1 ? "its mine" : `all ${n} of its mines`}, so every other square around it is safe.`, [c], step.uses);
+          ? done("Full number", `The ${n} at ${where(c)} has exactly as many closed squares left as mines, so they are all mines.`, [c], step.uses)
+          : done("Finished number", `The ${n} at ${where(c)} already has ${n === 1 ? "its mine" : `its ${n} mines`}, so the rest around it is safe.`, [c], step.uses);
       }
       const [a, b] = step.left, name = `${a}-${b}`, reduced = numbers[0] !== a || numbers[1] !== b, [p, q] = step.clues.map(where);
-      const start = reduced ? `Take away the mines already proved and the ${numbers[0]} and ${numbers[1]} next to each other read ${name}. ` : "";
-      const text = a === b ? `Every square the second number (${q}) can use also touches the first (${p}), and both need ${a}. So the mine${a === 1 ? " is" : "s are"} in the shared squares, and the rest around the first ${result === "safe" ? "are safe" : "follow from that"}.`
-        : `The second number (${q}) needs ${b - a} more than the first (${p}), which only fits if its own square${b - a === 1 ? " is a mine" : "s are mines"}. Then the squares only the first one touches are safe.`;
+      const start = reduced ? `Without the known mines, the ${numbers[0]} and ${numbers[1]} are a ${name}. ` : "";
+      const text = a === b ? `All closed squares at the second number (${q}) also touch the first (${p}), and both need ${a}. So the other squares at the first one are safe.`
+        : `The second number (${q}) needs ${b - a} more than the first (${p}), so its own ${b - a === 1 ? "square is a mine" : "squares are mines"} and the squares only the first one touches are safe.`;
       return done(reduced ? `${name} by reduction` : name, start + text, step.clues, step.uses);
     }
     // no named pattern: the fewest numbers that settle it together
@@ -105,10 +105,10 @@ const Patterns = (() => {
       if (can === null) { gaveUp = true; break; }
       if (can) { if (set.length === all.length) break; continue; }
       for (const c of [...set].sort((p, q) => far(q) - far(p))) { const less = set.filter((x) => x !== c); if (possible(w, h, cells, less, square, mine, 40000) === false) set = less; }
-      return { name: `Chain of ${set.length} numbers`, text: `No single pattern gives this one. Try it the other way round: if the square were ${mine ? "safe" : "a mine"}, the marked numbers could not all be right.`, clues: set, mines: [], safe: [], basis: set };
+      return { name: `Chain of ${set.length} numbers`, text: `If this square was ${mine ? "safe" : "a mine"}, the marked numbers would not add up.`, clues: set, mines: [], safe: [], basis: set };
     }
-    return gaveUp ? { name: "Long chain", text: `It follows from many numbers together, so it was hard to see.`, clues: [], mines: [], safe: [], basis: [] }
-      : { name: "Mine counting", text: `The numbers alone do not settle it, but together with how many mines are left, the square had to be ${result}.`, clues: [], mines: [], safe: [], basis: null };
+    return gaveUp ? { name: "Long chain", text: `Needs many numbers together.`, clues: [], mines: [], safe: [], basis: [] }
+      : { name: "Mine counting", text: `You need the number of mines left. With that, the square is ${result}.`, clues: [], mines: [], safe: [], basis: null };
   }
   return { explain, possible };
 })();

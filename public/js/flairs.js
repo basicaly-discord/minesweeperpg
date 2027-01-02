@@ -1,11 +1,11 @@
 "use strict";
 // Small badges shown next to a name. Used by the server to give them and by the page to draw them. Rarest last.
 const Flairs = (() => {
-  const number = (n) => ({ id: `n${n}`, number: n, name: `${n}`, how: n === 8 ? "Open an 8 on a standard board. Almost nobody ever sees one" : `Open a ${n} on a standard board` });
+  const number = (n) => ({ id: `n${n}`, number: n, name: `${n}`, how: n === 8 ? "Open an 8 on a standard board" : `Open a ${n} on a standard board` });
   const LIST = [
     ...[1, 2, 3, 4].map(number),
     { id: "w10", text: "10", kind: "feat", name: "10 wins", how: "Win 10 games" },
-    { id: "luck", text: "50/50", kind: "luck", name: "Coin flip", how: "Win a ranked game after surviving a forced guess of 50% or worse" },
+    { id: "luck", text: "50/50", kind: "luck", name: "Coin flip", how: "Win a ranked game after surviving a 50/50" },
     number(5),
     { id: "exp", text: "EXP", kind: "feat", name: "Expert cleared", how: "Win a ranked Expert game" },
     { id: "b5", text: "<5s", kind: "quick", name: "Beginner under 5", how: "Win a ranked Beginner game in under 5 seconds" },
@@ -23,7 +23,9 @@ const Flairs = (() => {
     { id: "elo2000", text: "MASTER", kind: "elite", name: "Master", how: "Reach 2000 Elo" },
     number(8),
   ];
-  const BY_ID = Object.fromEntries(LIST.map((f) => [f.id, f])), MAX = 1;
+  // a title, not a flair: accounts from the old BVForge always have it, and nobody can earn it now
+  const LEGACY = { id: "legacy", text: "LEGACY", kind: "legacy", name: "Legacy", how: "Played on the old BVForge" };
+  const BY_ID = Object.fromEntries([LEGACY, ...LIST].map((f) => [f.id, f])), MAX = 1;
   // what one game earns. run: the saved summary; wins, peak: the player's totals after it; efficiency: 1 is 100%
   function earned({ run, numbers, wins, peak, efficiency, flip, worth }) {
     const ids = [], win = run.won && run.ranked, under = (s) => win && run.ms < s * 1000, at = (level) => run.level === level;

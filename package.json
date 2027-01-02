@@ -1,6 +1,6 @@
 {
   "name": "bvforge",
-  "version": "5.23.0",
+  "version": "5.24.0",
   "private": true,
   "description": "Minesweeper with a leaderboard and replays",
   "main": "server.js",

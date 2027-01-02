@@ -51,7 +51,7 @@ function rated(elo) { $("#me").textContent = elo ? `${name} · ${elo}` : name; }
 // where the points of a game came from, line by line
 function eloBox(e) {
   return `<h2>Elo <b class="${e.change < 0 ? "down" : e.change > 0 ? "up" : ""}">${signed(e.change)}</b></h2>
-    <p>${e.held ? `This game was reported as unusual. Its points are added once an admin has cleared it.` : `${e.before} → <b>${e.after}</b> · ${esc(e.title)}`}</p>
+    <p>${e.held ? `This game was reported. You get the points if an admin clears it.` : `${e.before} → <b>${e.after}</b> · ${esc(e.title)}`}</p>
     <ul>${e.lines.map(([n, text]) => `<li><b class="${n < 0 ? "down" : n > 0 ? "up" : ""}">${n === null ? "" : signed(n)}</b><span>${esc(text)}</span></li>`).join("")}</ul>`;
 }
 // the board just before one of the moves
@@ -74,7 +74,7 @@ function showHints(el, e, r, grid) {
     for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) view.cells[b * w + a] = cells[(b + y0) * r.w + a + x0];
     close.forEach((i) => view.flags.add(small(i)));
     const box = document.createElement("div"); box.className = "hint";
-    box.innerHTML = `<div class="scroll"><div class="frame"><div class="grid"></div></div></div><div><h3>${esc(p.name)}</h3><p>${esc(p.text)}</p><p class="key"><i class="k-${x.mine ? "mine" : "safe"}"></i>${x.mine ? "the mine you opened" : "where you could have gone"}${p.clues.length ? '<i class="k-clue"></i>the numbers that prove it' : ""}${small(x.i) >= 0 && !x.mine ? '<i class="k-took"></i>where you went' : ""}${close.length ? "<br>Flags mark mines you could already know." : ""}</p></div>`;
+    box.innerHTML = `<div class="scroll"><div class="frame"><div class="grid"></div></div></div><div><h3>${esc(p.name)}</h3><p>${esc(p.text)}</p><p class="key"><i class="k-${x.mine ? "mine" : "safe"}"></i>${x.mine ? "your click" : "safe square"}${p.clues.length ? '<i class="k-clue"></i>why' : ""}${small(x.i) >= 0 && !x.mine ? '<i class="k-took"></i>your click' : ""}${close.length ? "<br>Flags: known mines." : ""}</p></div>`;
     items[n].after(box);
     const g = $(".grid", box), mark = (i, cls) => g.children[small(i)]?.classList.add(cls);
     $(".frame", box).style.setProperty("--cell", Math.max(16, Math.min(26, Math.floor((Math.min(el.clientWidth - 40, 330) - 10) / (w + 1.5)))) + "px");
@@ -224,7 +224,7 @@ function play(main) {
   // the rating of what is typed in, before it is even started
   const rate = (b) => {
     const wish = Difficulty.fit(b.w, b.h, b.m), share = wish.m / (wish.w * wish.h);
-    $(".rating", main).textContent = `Difficulty: ${Difficulty.text(Difficulty.score(wish.w, wish.h, wish.m))}${prefs.mode === "ng" && share > 0.23 ? ". This crowded, a no-guess board may not exist; you would get a classic one." : ""}`;
+    $(".rating", main).textContent = `Difficulty: ${Difficulty.text(Difficulty.score(wish.w, wish.h, wish.m))}${prefs.mode === "ng" && share > 0.23 ? ". Too dense for No guess, you may get a Classic board." : ""}`;
   };
   const chosen = () => { own.hidden = prefs.level !== "custom"; if (!own.hidden) rate(typed()); };
   own.oninput = () => rate(typed());
@@ -249,7 +249,7 @@ function play(main) {
       // the board took a while to make: the clock starts now, as it did on the server
       started = performance.now(); path = path.map((p) => [0, ...p.slice(1)]); log.path = log.path.map((p) => [0, ...p.slice(1)]);
     }
-    if (!log.actions.length && prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a classic board.", true);
+    if (!log.actions.length && prefs.mode === "ng" && m.mode === "g") say("No no-guess board found, this one is Classic.", true);
     log.actions.push({ t: m.at, a: m.a, i: m.i, on: m.on, c: m.c, hit: m.hit });
     view.wait.delete(m.i);
     if (m.a === "f") return; // already shown
@@ -267,8 +267,8 @@ function play(main) {
   };
   on.saved = (m) => {
     const spot = m.n === n && over && $(".say span", main);
-    if (spot && !m.failed && !m.casual && $(".elo", main).hidden) { $(".elo", main).innerHTML = "<p>Working out your Elo…</p>"; $(".elo", main).hidden = false; }
-    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${m.casual ? " Unranked." : m.low ? ` This board was only ${m.low} 3BV, and times count from ${m.min}.` : view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
+    if (spot && !m.failed && !m.casual && $(".elo", main).hidden) { $(".elo", main).innerHTML = "<p>Calculating Elo…</p>"; $(".elo", main).hidden = false; }
+    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${m.casual ? " Unranked." : m.low ? ` Not on the leaderboard: ${m.low} 3BV, minimum is ${m.min}.` : view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
   };
   on.elo = (m) => {
     if (!m.held) rated(m.after);
@@ -294,10 +294,10 @@ function leaderboard(main, tab) {
   const ask = () => { $("#mode", main).hidden = level === "elo"; send(level === "elo" ? { t: "ratings" } : { t: "leaderboard", level, mode: prefs.mode }); };
   on.ratings = (m) => {
     if (level !== "elo") return;
-    $("#rows", main).innerHTML = `${m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Elo</th><th>Title</th><th>Best</th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td><b>${r.elo}</b></td><td>${esc(r.title)}</td><td>${r.peak}</td></tr>`).join("")}</table>` : "<p>Nobody has a rating yet. Finish a game to get yours.</p>"}
-      <div class="how"><h2>How Elo works</h2><p>Everyone starts at 100. Finishing a board gives points, and harder boards give more. Being faster than your rating expects, good efficiency and very difficult boards add to that.</p>
-      <p>Easy boards stop giving points as you climb: Beginner at 600, Intermediate at 1200. From there your speed decides how far you get.</p>
-      <p>If you die where a square was guaranteed safe, you lose points. If you die on a 50/50 or another forced guess, you lose nothing and keep the points for what you had solved. Guessing and surviving next to a safe square costs a little.</p>
+    $("#rows", main).innerHTML = `${m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Elo</th><th>Title</th><th>Best</th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td><b>${r.elo}</b></td><td>${esc(r.title)}</td><td>${r.peak}</td></tr>`).join("")}</table>` : "<p>No ratings yet.</p>"}
+      <div class="how"><h2>How Elo works</h2><p>You start at 100. You get points for finishing a board, more on harder ones. Speed, efficiency and high difficulty give extra.</p>
+      <p>Beginner stops giving points at 600, Intermediate at 1200. If your 3BV/s is too low for your rating, you stop gaining.</p>
+      <p>Dying when there was a safe square loses points. Dying on a 50/50 or forced guess loses nothing, and you still get points for what you solved. Guessing when there was a safe square costs a bit, even if you survive.</p>
       <p>${m.titles.map(([min, t]) => `${min || 100}: ${esc(t)}`).reverse().join(" · ")}</p></div>`;
     fade($("#rows", main));
   };
@@ -305,8 +305,8 @@ function leaderboard(main, tab) {
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); ask(); });
   on.leaderboard = (m) => {
     if (m.level !== level || m.mode !== prefs.mode) return;
-    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td><a href="#/replay/${r.id}">${secs(r.ms)}</a></td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
-    $("#rows", main).insertAdjacentHTML("beforeend", `<p class="say">Only boards of at least ${m.min} 3BV count here.</p>`);
+    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td><a href="#/replay/${r.id}">${secs(r.ms)}</a></td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button></td></tr>`).join("")}</table>` : "<p>No times yet.</p>";
+    $("#rows", main).insertAdjacentHTML("beforeend", `<p class="say">Minimum ${m.min} 3BV.</p>`);
     fade($("#rows", main));
   };
   $("#rows", main).onclick = (e) => {
@@ -324,7 +324,7 @@ function leaderboard(main, tab) {
 function profile(main, who) {
   const target = who ? decodeURIComponent(who) : name;
   if (!target) {
-    main.innerHTML = `<h1>Sign in</h1><form><input name="name" placeholder="Name" aria-label="Name" autocomplete="username" maxlength="16" required><input name="pass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required><button class="go" value="login">Sign in</button><button value="register">Create account</button></form><p class="say">Please read the <a href="#/rules">rules</a> before you make an account.</p><p class="say bad" aria-live="polite"></p><p class="say">Accounts from the old BVForge work here.</p>`;
+    main.innerHTML = `<h1>Sign in</h1><form><input name="name" placeholder="Name" aria-label="Name" autocomplete="username" maxlength="16" required><input name="pass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required><button class="go" value="login">Sign in</button><button value="register">Create account</button></form><p class="say">Read the <a href="#/rules">rules</a> before signing up.</p><p class="say bad" aria-live="polite"></p><p class="say">Accounts from the old BVForge work here.</p>`;
     $("form", main).onsubmit = (e) => { e.preventDefault(); const f = e.target; send({ t: e.submitter?.value || "login", name: f.elements.name.value, pass: f.elements.pass.value }); };
     on.error = (m) => ($(".say.bad", main).textContent = m.text);
     return;
@@ -333,7 +333,7 @@ function profile(main, who) {
   on.profile = (p) => {
     main.innerHTML = `<h1>${esc(p.name)}<span class="wearing">${chips(p.flairs.worn)}</span></h1><p class="rank"><b>${p.elo}</b> Elo · ${esc(p.title)}${p.peak > p.elo ? ` · best ${p.peak}` : ""}</p><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <a href="#/replay/${p.hardest.id}" title="${levelName(p.hardest)}, ${secs(p.hardest.ms)}">${Difficulty.text(p.hardest.worth)}</a>` : ""}</p>
       ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? `<a href="#/replay/${s.run}">${secs(s.best)}</a>` : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
-      <h2>Flairs <small>${Object.keys(p.flairs.got).length} of ${Flairs.LIST.length}</small></h2><p class="say">${p.name === name ? `Click the one you want next to your name. Hover or tap one to see how to get it.` : "Hover or tap one to see how to get it."}</p>
+      <h2>Flairs <small>${Object.keys(p.flairs.got).length} of ${Flairs.LIST.length}</small></h2><p class="say">${p.name === name ? `Click one to wear it. Hover to see how to get it.` : "Hover to see how to get it."}</p>
       <div class="case">${Flairs.LIST.map((f) => { const has = p.flairs.got[f.id], mine = p.name === name && has; return `<${mine ? `button data-flair="${f.id}" aria-pressed="${p.flairs.worn.includes(f.id)}"` : "div"} tabindex="0" class="slotf${has ? "" : " locked"}" data-say="${esc(f.how)}${has ? ` (got it ${day(has)})` : ""}">${chip(f.id)}<span>${f.number ? `Found a ${f.number}` : esc(f.name)}</span></${mine ? "button" : "div"}>`; }).join("")}</div>
       ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td><a href="#/replay/${r.id}">${r.won ? secs(r.ms) : "Lost"}</a></td><td>${r.casual ? "Unranked" : r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : admin ? `<a href="#/admin/${encodeURIComponent(p.name)}">${p.banned ? "Banned. Manage" : "Ban or manage"} in Admin</a>` : ""}`;
@@ -440,10 +440,10 @@ function adminPage(main, who) {
   on.error = (m) => { done = ""; say(m.text, true); };
   on.admin = (m) => {
     office(true, m.reports.length); say(done); done = "";
-    $(".lists", main).innerHTML = `<h2>Reports</h2><p class="say">Signs of a program playing. They are hints, not proof: watch the replay before you ban. A reported time stays off the leaderboard until you dismiss the report.</p>
+    $(".lists", main).innerHTML = `<h2>Reports</h2><p class="say">Watch the replay before banning. Reported times are hidden from the leaderboard until dismissed.</p>
       ${m.reports.length ? m.reports.map((r) => `<article class="report"><h3>${playerLink(r.name, r.run?.flair)} <small>${new Date(r.at).toLocaleString()}</small></h3>
-        <p>${r.run ? `${levelName(r.run)} · ${MODES[r.run.mode]} · ${r.run.won ? secs(r.run.ms) : "Lost"}` : r.alone ? "A game that was left before the end, so there is no replay" : "Game no longer saved"}${r.touch ? " · says it is a touch screen" : ""}</p><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
-        ${r.run ? `<button data-pv="${r.id}">Watch</button>` : ""} <button data-ban="${esc(r.name)}">Ban…</button> <button data-drop="${r.id}">Dismiss</button><div class="slot"></div></article>`).join("") : "<p>Nothing suspicious.</p>"}
+        <p>${r.run ? `${levelName(r.run)} · ${MODES[r.run.mode]} · ${r.run.won ? secs(r.run.ms) : "Lost"}` : r.alone ? "Left before the end, no replay" : "Game no longer saved"}${r.touch ? " · says it is a touch screen" : ""}</p><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
+        ${r.run ? `<button data-pv="${r.id}">Watch</button>` : ""} <button data-ban="${esc(r.name)}">Ban…</button> <button data-drop="${r.id}">Dismiss</button><div class="slot"></div></article>`).join("") : "<p>No reports.</p>"}
       <h2>Banned players</h2>${m.banned.length ? `<table><tr><th>Player</th><th>Until</th><th>Reason</th><th>By</th><th></th></tr>${m.banned.map((b) => `<tr><td>${playerLink(b.name)}</td><td>${b.until > Date.now() + 50 * 365 * 864e5 ? "Forever" : day(b.until)}</td><td>${esc(b.reason)}</td><td>${esc(b.by)}</td><td><button data-unban="${esc(b.name)}">Unban</button></td></tr>`).join("")}</table>` : "<p>Nobody is banned.</p>"}`;
   };
   $(".lists", main).onclick = (e) => {
@@ -460,11 +460,11 @@ function adminPage(main, who) {
 function rules(main) {
   const part = (title, items) => `<article class="reveal"><h2>${title}</h2><ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul></article>`;
   main.innerHTML = `<h1>Rules</h1><div class="rules">
-    ${part("Fair play", ["Play with your own hands. No bots, solvers, auto clickers or macros.", "Do not change the page or send fake moves to get a better time or more Elo.", "Do not play on someone else's account, or let someone else set times on yours.", "Found a bug that gives an advantage? Tell an admin instead of using it."])}
-    ${part("Accounts", ["One account per person. The site allows one for each network.", "Pick a decent name: nothing hateful or sexual, and do not pretend to be someone else.", "Keep your password to yourself. No admin will ever ask for it."])}
-    ${part("Leaderboard and Elo", ["A time counts from 5 3BV on Beginner, 30 on Intermediate and 100 on Expert.", "Custom boards are not on the leaderboard, but they do give Elo and can be your hardest win.", 'Turn <b>Ranked</b> off to play without Elo, leaderboard or best times. It is set when a game starts, and turning it off or on starts a new one.', 'How points work is explained under <a href="#/leaderboard/elo">Elo</a>.'])}
-    ${part("If you break them", ["Unusual games are reported to an admin automatically. A report is not a ban: a person watches the replay first.", "While a game is reported, its time stays off the leaderboard and its Elo waits.", "Cheating can get you banned, for a while or forever. A banned account is signed out and leaves the leaderboard.", "Do not make a new account to get around a ban."])}
-    ${part("How to play", ["Open every square that has no mine. A number tells how many mines touch that square.", "<b>Left click</b> opens, <b>right click</b> places a flag. On a phone, tap to open and hold to flag.", "Click a number that has all its flags to open the squares around it. Both buttons or the middle button work too.", "<b>No guess</b> boards can always be solved by logic. <b>Classic</b> boards are random: only your first square is sure to be safe.", "The smiley or <b>F2</b> starts a new game."])}
+    ${part("Fair play", ["No bots, solvers, auto clickers or macros.", "Don't modify the site or send fake moves.", "Don't play on someone else's account.", "Report bugs, don't abuse them."])}
+    ${part("Accounts", ["One account per person (one per network).", "No offensive names or impersonating people.", "Never share your password. Admins won't ask for it."])}
+    ${part("Leaderboard and Elo", ["Minimum 3BV: Beginner 5, Intermediate 30, Expert 100.", "Custom boards give Elo but have no leaderboard.", 'Turn <b>Ranked</b> off to play without Elo and leaderboard. Changing it starts a new game.', 'How points work: <a href="#/leaderboard/elo">Elo</a>.'])}
+    ${part("If you break them", ["Suspicious games are reported to an admin, who checks the replay.", "Reported games don't count until they are cleared.", "Cheating gets you banned and removed from the leaderboard.", "No new accounts to avoid a ban."])}
+    ${part("How to play", ["Open all squares without a mine. Numbers show how many mines are around them.", "<b>Left click</b> opens, <b>right click</b> places a flag. On a phone, tap to open and hold to flag.", "Click a number with all its flags placed to open the rest around it (chord).", "<b>No guess</b> boards never need a guess. <b>Classic</b> boards are random, only the first click is safe.", "The smiley or <b>F2</b> starts a new game."])}
   </div>`;
   reveal(main);
 }

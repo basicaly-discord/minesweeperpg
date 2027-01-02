@@ -14,11 +14,12 @@ test("flairs come from new and earlier games, can be chosen, and not from a repo
   store.data["bv5:replays"] = { 5: { id: 5, w: 9, h: 9, mines: [0], themes: [[0, "dark"]], ms: 900, actions: [{ t: 0, a: "o", i: 9, c: [[9, 4]] }], path: pack([[0, 1, 1, 0]]) } };
   const options = { secret: "k", clock: () => now, check: async () => (sus ? [{ kind: "speed", text: "fast" }] : []) }, app = await App.create(store, options), wait = async () => { await app.checked(); await app.checked(); };
   const join = async (name) => { const c = { ip: name, got: [], push: (m) => c.got.push(m) }; await app.handle(c, { t: "login", name, pass: "secret123" }); return c; }, bob = await join("Bob"), boss = await join("X_x"); await wait();
-  const mine = async () => (await app.handle(bob, { t: "profile", name: "Bob" })).flairs; assert.deepEqual(Object.keys((await mine()).got), ["n4"]); assert.deepEqual((await mine()).worn, ["n4"]);
+  const mine = async () => (await app.handle(bob, { t: "profile", name: "Bob" })).flairs; assert.deepEqual(Object.keys((await mine()).got), ["n4"]); assert.deepEqual((await mine()).worn, ["legacy", "n4"]);
   const lose = async (n) => { await app.handle(bob, { t: "new", n, level: "beginner", mode: "ng", theme: "dark" }); await app.handle(bob, { t: "act", n, a: "o", i: 40, at: 0 }); now += 900; await app.handle(bob, { t: "act", n, a: "o", i: bob.game.board.mine.indexOf(1), at: 900 }); await bob.saving; await wait(); };
   sus = true; await lose(1); assert.deepEqual(Object.keys((await mine()).got), ["n4"]);
   const { id } = (await app.handle(boss, { t: "admin" })).reports[0]; await app.handle(boss, { t: "admin_dismiss", id }); await wait(); assert.ok((await mine()).got.n1);
   assert.ok(bob.got.some((m) => m.t === "flair" && m.ids.includes("n1")));
-  assert.deepEqual((await app.handle(bob, { t: "wear", ids: ["n1", "n8", "n1", 7, "__proto__", "n4"] })).ids, ["n1"]); assert.deepEqual((await app.handle(bob, { t: "wear", ids: [] })).ids, []); assert.deepEqual((await mine()).worn, []);
+  assert.deepEqual((await app.handle(bob, { t: "wear", ids: ["n1", "n8", "n1", 7, "__proto__", "n4"] })).ids, ["legacy", "n1"]); assert.deepEqual((await app.handle(bob, { t: "wear", ids: ["legacy"] })).ids, ["legacy"]); assert.equal(Object.keys((await mine()).got).includes("legacy"), false);
+  await app.handle({ ip: "n" }, { t: "register", name: "Newbie", pass: "secret123" }); assert.deepEqual((await app.handle({}, { t: "profile", name: "Newbie" })).flairs.worn, []);
   assert.equal(await app.handle({ ip: "g" }, { t: "wear", ids: ["n1"] }), null);
 });

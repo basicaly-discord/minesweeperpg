@@ -93,3 +93,4 @@ h1 .flair{font-size:13px;line-height:20px}h1 .flair.num{width:24px;height:24px}h
 .key i{display:inline-block;width:13px;height:13px;margin:0 6px 0 0;vertical-align:-2px;border:2px solid}.key i+i,.key i:not(:first-child){margin-left:12px}.k-safe,.m-safe{--mark:#2fbf6b}.k-clue,.m-clue{--mark:#ffc400}.k-took,.k-mine,.m-took,.m-mine{--mark:#f0483e}.key i{border-color:var(--mark)}
 .cell.m-safe,.cell.m-clue,.cell.m-took,.cell.m-mine{z-index:1;box-shadow:0 0 0 2px var(--mark)}.cell.m-safe,.cell.m-mine{z-index:2;background:color-mix(in srgb,var(--mark) 55%,var(--face))}
 @media(prefers-reduced-motion:no-preference){.cell.m-safe{animation:here 1.1s ease-in-out 3}@keyframes here{50%{background:var(--mark);box-shadow:0 0 0 4px var(--mark)}}}
+.flair.legacy{background:none;color:#d9a521;border:1px solid #d9a521;line-height:14px}h1 .flair.legacy{line-height:18px}[data-theme=light] .flair.legacy{color:#7d5a00;border-color:#7d5a00}
