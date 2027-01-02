@@ -1,19 +1,14 @@
 {
   "name": "bvforge",
-  "version": "3.22.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "BVForge Minesweeper community server",
+  "description": "Learn and practice Minesweeper patterns",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "npm run check && npm run test:unit",
-    "check": "node scripts/check.js",
-    "test:unit": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=18"
-  },
-  "dependencies": {
-    "ws": "^8.18.0"
   }
 }

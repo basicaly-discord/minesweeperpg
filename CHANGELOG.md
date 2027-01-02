@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.0
+- Rebuilt from scratch as a place to learn patterns: interactive lessons, no-guess practice boards, quick drill (with your missed positions coming back), weak spots, light and dark.
+- The old game is kept at tag classic-3.22.0. Stored accounts and results are left untouched in the database.
+
 ## 3.22.0
 - Tools are simpler: Fix, Upgrade (levels 1 to 5) and Show on profile. The Workshop, emerald stacking, mastery, matched sets and engraving are gone.
 - Golden Wrench: +75% gold and XP, better than any Legendary.
