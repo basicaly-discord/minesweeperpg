@@ -31,7 +31,7 @@ function connect() {
 
 const seg = (id, options, now) => `<span class="seg" id="${id}">${Object.entries(options).map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === now}">${label}</button>`).join("")}</span>`;
 const segClick = (el, choose) => (el.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; [...el.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); choose(b.dataset.v); });
-const frame = () => `<div class="frame"><div class="head"><span class="led mines">0</span><button class="smiley" aria-label="New game" title="New game (F2)"></button><span class="led time">0</span></div><div class="grid"></div></div>`;
+const frame = () => `<div class="frame"><div class="head"><span class="led mines" role="img"></span><button class="smiley" aria-label="New game" title="New game (F2)"></button><span class="led time" role="img"></span></div><div class="grid"></div></div>`;
 let cleanup = [];
 const listen = (target, type, fn, options) => { target.addEventListener(type, fn, options); cleanup.push(() => target.removeEventListener(type, fn, options)); };
 
@@ -43,10 +43,12 @@ function play(main) {
   let view, n = 0, mineTotal = 0, started = 0, over = false, path = [], timer, pending = false, ready = false;
   const now = () => (started ? Math.round(performance.now() - started) : 0);
   const setFace = (f) => face.style.setProperty("--f", f);
-  const counter = () => ($(".mines", main).textContent = mineTotal - view.flags.size);
+  const counter = () => Led.set($(".mines", main), mineTotal - view.flags.size);
+  const clock = (s) => Led.set($(".time", main), s);
+  clock(0); Led.set($(".mines", main), 0);
   const fresh = () => {
     n++; over = false; started = 0; path = []; ready = false; pending = false; clearInterval(timer); setFace(0); say("");
-    $(".time", main).textContent = "0";
+    clock(0);
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme });
   };
   const flush = () => { if (path.length && ready && !over) send({ t: "path", n, path: path.splice(0, 300) }); };
@@ -110,7 +112,7 @@ function play(main) {
     if (!started) {
       // the clock starts at the first click; samples taken while waiting move onto it
       started = performance.now() - m.at; path = path.map((p) => [0, p[1], p[2], p[3]]);
-      clearInterval(timer); timer = setInterval(() => ($(".time", main).textContent = Math.floor(now() / 1000)), 200);
+      clearInterval(timer); timer = setInterval(() => clock(now() / 1000), 200);
       if (prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a guess board.", true);
     }
     Board.apply(view, m);
@@ -118,7 +120,7 @@ function play(main) {
       over = true; clearInterval(timer); view.mines = m.mines;
       if (m.state === "won") m.mines.forEach((i) => view.flags.add(i));
       setFace(m.state === "won" ? 3 : 2);
-      $(".time", main).textContent = (m.ms / 1000).toFixed(2);
+      clock(m.ms / 1000);
       const replay = m.saved ? ` <a href="#/replay/${m.saved.id}">Watch replay</a>` : name ? "" : ` <a href="#/profile">Sign in</a> to save times and replays.`;
       say(`${m.state === "won" ? `Cleared in ${secs(m.ms)}.` : "Boom."}${m.state === "won" && m.saved && !m.saved.ranked ? " Not counted for the leaderboard." : ""}${replay}`, m.state !== "won");
     }
@@ -200,8 +202,8 @@ function replay(main, id) {
         Fx.play(grid, view, a, state); Sound.play(a, state);
       });
       face.style.setProperty("--f", done ? (r.won ? 3 : 2) : 0);
-      $(".mines", main).textContent = r.mines.length - view.flags.size;
-      $(".time", main).textContent = (Math.min(at, r.ms) / 1000).toFixed(1);
+      Led.set($(".mines", main), r.mines.length - view.flags.size);
+      Led.set($(".time", main), Math.min(at, r.ms) / 1000);
       // the cursor, between the two samples around this moment
       let lo = 0, hi = r.path.length - 1;
       while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (r.path[mid][0] <= at) lo = mid; else hi = mid - 1; }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.0
+- Segmented red digits for the mine counter and timer.
+
 ## 5.7.0
 - New sounds for opening, flagging, winning and losing, by Kenney (CC0).
 
