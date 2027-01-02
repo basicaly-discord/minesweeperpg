@@ -88,7 +88,7 @@ const Stats = (() => {
   }
 
   const list = (rows) => `<dl>${rows.filter(Boolean).map(([term, value]) => `<div><dt tabindex="0" data-tip="${term}">${term}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
-  const group = (title, rows, extra = "") => `<article><h3>${title}</h3>${list(rows)}${extra}</article>`;
+  const group = (title, rows, extra = "") => `<article class="reveal"><h3>${title}</h3>${list(rows)}${extra}</article>`;
 
   // el: where to draw; go(ms): jump to a moment, on the replay page
   function show(el, r, go) {
@@ -97,14 +97,15 @@ const Stats = (() => {
     el.innerHTML = `<h2>${r.abandoned ? "The game you left" : r.won ? (go ? "The win, in numbers" : "Your win, in numbers") : "What happened there"}</h2><p class="say">Hover or tap a term to see what it means.</p><div class="cards">
       ${group("Result", [["Time", sec(r.ms)], ["3BV", r.won ? m.bbbv : `${m.done} / ${m.bbbv}`], ["3BV/s", speed.toFixed(2)], loser && m.done && ["Estimated time", sec((r.ms * m.bbbv) / m.done)], loser && ["Cleared", pct(m.opened / m.safe)],
         r.won && ["RQP", (s / speed).toFixed(2)], r.won && ["QG", (s ** 1.7 / m.bbbv).toFixed(2)], ["Speed by thirds", m.thirds.map((v) => v.toFixed(1)).join(" · ")]])}
-      <article class="zini${r.w > 16 ? " wide" : ""}"><h3>ZiNi</h3><p>Working it out…</p></article>
+      <article class="reveal zini${r.w > 16 ? " wide" : ""}"><h3>ZiNi</h3><p>Working it out…</p></article>
       ${group("Clicks", [["Clicks", m.clicks], ["Clicks/s", (m.clicks / s).toFixed(2)], ["Efficiency", pct(m.done / m.clicks)], ["Correctness", pct(m.useful / m.clicks)], ["Throughput", (m.done / m.useful).toFixed(2)], ["Opened", m.opens], ["Chords", m.chords], ["Flags", m.flags], ["Flags removed", m.unflags], ["Wrong flags", m.wrong], ["Wasted clicks", m.clicks - m.useful]])}
-      <article class="guesses"><h3>Guesses</h3><p>Checking every move…</p></article>
+      <article class="reveal guesses"><h3>Guesses</h3><p>Checking every move…</p></article>
       ${group("Board", [["Openings", m.openings], ["Islands", m.islands], ["Biggest opening", m.biggest], ["Density", pct(r.mines.length / (r.w * r.h), 1)], ["3BV per square", (m.bbbv / m.safe).toFixed(2)], ["Highest number", m.counts.findLastIndex((n) => n > 0)]],
         `<p class="nums">${m.counts.slice(1).map((n, k) => `<span><i style="--g:${k}"></i>${n}</span>`).join("")}</p>`)}
       ${group("Mouse", [["Mouse path", m.distance.toFixed(0) + " squares"], m.longest && m.distance > 0 && ["Path straightness", pct(Math.min(1, m.direct / m.distance))], r.ms - m.still > 300 && ["Mouse speed", (m.distance / ((r.ms - m.still) / 1000)).toFixed(1) + " sq/s"], ["Standing still", sec(m.still)], m.longest && ["Time per move", sec(r.actions.at(-1).t / (r.actions.length - 1))], m.longest && ["Longest pause", `${sec(m.longest.ms)}${go ? ` <button data-t="${m.longest.t - m.longest.ms}">See it</button>` : ""}`]],
         `<p>Where the mouse spent its time</p><div class="heat" style="--w:${r.w}">${m.heat.map((t) => `<i style="opacity:${Math.sqrt(t / Math.max(1, ...m.heat)).toFixed(2)}"></i>`).join("")}</div>`)}
     </div>`;
+    fade(el); reveal(el);
     el.onclick = (e) => { const t = e.target.closest("[data-t]")?.dataset.t; if (t !== undefined && go) go(Number(t)); };
 
     el.worker?.terminate();

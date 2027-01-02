@@ -10,6 +10,17 @@ const prefs = {
   save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token })); } catch {} },
 };
 let name = "", socket, waiting = [], on = {};
+const replays = new Map(), asked = new Map(); // number -> promise; number -> how to settle it
+function getReplay(id) {
+  id = Number(id);
+  if (!replays.has(id)) {
+    const wait = new Promise((resolve, reject) => asked.set(id, { resolve, reject }));
+    wait.catch(() => replays.delete(id)); replays.set(id, wait); send({ t: "replay", id });
+    if (replays.size > 20) replays.delete(replays.keys().next().value);
+  }
+  return replays.get(id);
+}
+function settle(id, how, value) { asked.get(id)?.[how](value); asked.delete(id); }
 
 /* ---------- the connection ---------- */
 function send(m) { if (socket?.readyState === 1) socket.send(JSON.stringify(m)); else waiting.push(m); }
@@ -24,15 +35,24 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.t === "auth") { name = m.name; prefs.token = m.token; prefs.save(); $("#me").textContent = name; if (location.hash === "#/profile") render(); on.auth?.(); }
     else if (m.t === "signedout") { name = ""; prefs.token = ""; prefs.save(); $("#me").textContent = "Sign in"; if (location.hash === "#/profile") render(); }
+    else if (m.t === "replay") settle(m.replay.id, "resolve", m.replay);
+    else if (m.t === "error" && m.replay !== undefined) settle(Number(m.replay), "reject", m.text);
     else on[m.t]?.(m);
   };
-  socket.onclose = () => { waiting = []; on.lost?.(); setTimeout(connect, 1500); };
+  socket.onclose = () => { waiting = []; [...asked.keys()].forEach((id) => settle(id, "reject", "Connection lost. Try again.")); on.lost?.(); setTimeout(connect, 1500); };
 }
 
 const seg = (id, options, now) => `<span class="seg" id="${id}">${Object.entries(options).map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === now}">${label}</button>`).join("")}</span>`;
 const segClick = (el, choose) => (el.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; [...el.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); choose(b.dataset.v); });
 const frame = () => `<div class="frame"><div class="head"><span class="led mines" role="img"></span><button class="smiley" aria-label="New game" title="New game (F2)"></button><span class="led time" role="img"></span></div><div class="grid"></div></div>`;
 let cleanup = [];
+// things marked "reveal" fade in once, as they come into view
+const watcher = new IntersectionObserver((seen) => seen.filter((e) => e.isIntersecting).forEach((e, k) => {
+  watcher.unobserve(e.target); e.target.style.transitionDelay = Math.min(k, 5) * 45 + "ms"; e.target.classList.add("seen");
+  setTimeout(() => e.target.classList.remove("reveal", "seen"), 700);
+}), { rootMargin: "0px 0px -30px" });
+const reveal = (root) => root.querySelectorAll(".reveal:not(.seen)").forEach((el) => watcher.observe(el));
+const fade = (el) => matchMedia("(prefers-reduced-motion:reduce)").matches || el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
 const listen = (target, type, fn, options) => { target.addEventListener(type, fn, options); cleanup.push(() => target.removeEventListener(type, fn, options)); };
 
 /* ---------- playing ---------- */
@@ -143,9 +163,9 @@ function play(main) {
   on.new = (m) => {
     if (m.n !== n) return;
     if (left && m.last?.n === left.n) Stats.show(panel, { ...left, mines: m.last.mines, abandoned: true });
-    left = null; view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
+    left = null; const other = !view || view.w !== m.w; view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
     box.style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
-    grid.classList.add("live"); Board.build(grid, view); counter();
+    grid.classList.add("live"); Board.build(grid, view); counter(); if (other) fade(box);
   };
   on.nothing = (m) => { if (m.n === n && view) { view.wait.delete(m.i); Board.draw(grid, view); } };
   on.act = (m) => {
@@ -188,7 +208,17 @@ function leaderboard(main) {
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); ask(); });
   on.leaderboard = (m) => {
     if (m.level !== prefs.level || m.mode !== prefs.mode) return;
-    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
+    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button> <a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
+    fade($("#rows", main));
+  };
+  $("#rows", main).onclick = (e) => {
+    const button = e.target.closest("[data-pv]"); if (!button) return;
+    const row = button.closest("tr"), open = button.getAttribute("aria-expanded") === "true";
+    main.querySelectorAll(".pv").forEach((x) => x.remove()); main.querySelectorAll("[data-pv]").forEach((x) => x.setAttribute("aria-expanded", "false"));
+    if (open) return;
+    button.setAttribute("aria-expanded", "true");
+    row.insertAdjacentHTML("afterend", '<tr class="pv"><td colspan="6"><div></div></td></tr>');
+    preview($("div", row.nextElementSibling), button.dataset.pv, true);
   };
   on.connected = ask;
   ask();
@@ -201,13 +231,17 @@ function profile(main, who) {
     on.error = (m) => ($(".say", main).textContent = m.text);
     return;
   }
-  main.innerHTML = "<p>Loading…</p>";
   on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
   on.profile = (p) => {
     main.innerHTML = `<h1>${esc(p.name)}</h1><p class="say">Joined ${day(p.joined)}</p>
       ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${LEVELS[s.level]} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
-      ${p.runs.length ? `<h2>Recent games</h2><table><tr><th>Board</th><th>Result</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${LEVELS[r.level]} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
+      ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
+      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${LEVELS[r.level]} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : ""}`;
+    fade(main); reveal(main);
+    // each board loads when it comes near the screen
+    const near = new IntersectionObserver((seen) => seen.filter((e) => e.isIntersecting).forEach((e) => { near.unobserve(e.target); preview(e.target, e.target.dataset.run); }), { rootMargin: "200px" });
+    main.querySelectorAll(".slot").forEach((el) => near.observe(el)); cleanup.push(() => near.disconnect());
     const out = $("#out", main); if (out) out.onclick = () => send({ t: "logout", token: prefs.token });
   };
   on.connected = () => send({ t: "profile", name: target });
@@ -216,67 +250,79 @@ function profile(main, who) {
 
 /* ---------- replays ---------- */
 const CURSOR = '<svg class="cursor" viewBox="0 0 12 18"><path d="M0 0v14l3.500-3 2.500 6 3-1.300-2.500-5.700H11z" fill="#fff" stroke="#000"/></svg>';
-function replay(main, id) {
-  main.innerHTML = "<p>Loading…</p>";
-  on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
-  on.replay = ({ replay: r }) => {
-    main.innerHTML = `<p>${playerLink(r.name)} · ${LEVELS[r.level]} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p>
-      <div class="scroll"><div class="theatre"><div class="stagebox">${frame()}${CURSOR}</div></div></div>
-      <div class="row"><button id="pp">Pause</button><input id="seek" type="range" min="0" aria-label="Position"><select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div><section class="stats" hidden></section>`;
-    const theatre = $(".theatre", main), grid = $(".grid", main), cursor = $(".cursor", main), face = $(".smiley", main), seek = $("#seek", main);
-    const end = Math.max(r.ms, r.actions.at(-1)?.t || 0, r.path.at(-1)?.[0] || 0);
-    seek.max = end;
-    const size = Board.size(r.w, main.clientWidth - 40);
-    $(".frame", main).style.setProperty("--cell", size + "px");
-    let view, next, at = 0, running = true, last = null, frameId;
-    const reset = () => { view = Board.view(r.w, r.h); next = 0; Board.build(grid, view); };
-    const show = (animate) => {
-      // the board as it was, in the theme the player had on at that moment
-      theatre.dataset.theme = r.themes.filter(([t]) => t <= at).at(-1)?.[1] || r.themes[0][1];
-      let changed = false;
-      const fresh = [];
-      while (next < r.actions.length && r.actions[next].t <= at) { fresh.push(r.actions[next]); Board.apply(view, r.actions[next++]); changed = true; }
-      const done = next === r.actions.length && at >= r.ms;
-      if (done) { view.mines = r.mines; if (r.won) r.mines.forEach((i) => view.flags.add(i)); changed = true; }
-      if (changed) Board.draw(grid, view);
-      if (animate) fresh.forEach((a) => {
-        const state = a === r.actions.at(-1) ? (r.won ? "won" : "lost") : "playing";
-        Fx.play(grid, view, a, state); Sound.play(a, state);
-      });
-      face.style.setProperty("--f", done ? (r.won ? 3 : 2) : 0);
-      Led.set($(".mines", main), r.mines.length - view.flags.size);
-      Led.set($(".time", main), Math.min(at, r.ms) / 1000);
-      // the cursor, between the two samples around this moment
-      let lo = 0, hi = r.path.length - 1;
-      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (r.path[mid][0] <= at) lo = mid; else hi = mid - 1; }
-      const a = r.path[lo], b = r.path[lo + 1] || a;
-      cursor.hidden = !a;
-      if (a) {
-        const k = b[0] > a[0] ? Math.max(0, Math.min(1, (at - a[0]) / (b[0] - a[0]))) : 0, x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k;
-        const box = $(".stagebox", main).getBoundingClientRect(), g = grid.getBoundingClientRect();
-        cursor.style.transform = `translate(${g.left - box.left + grid.clientLeft + x * size}px,${g.top - box.top + grid.clientTop + y * size}px)`;
-        cursor.classList.toggle("down", Boolean(a[3]));
-        const inside = x >= 0 && y >= 0 && x < r.w && y < r.h;
-        Board.press(grid, view, a[3] && inside && at < r.ms ? Math.floor(y) * r.w + Math.floor(x) : null);
-      }
-      seek.value = at;
-    };
-    const tick = (time) => {
-      if (running && last !== null) at = Math.min(end, at + (time - last) * Number($("#speed", main).value));
-      last = time;
-      show(running);
-      if (at >= end && running) { running = false; $("#pp", main).textContent = "Replay"; }
-      frameId = requestAnimationFrame(tick);
-    };
-    const jump = (t) => { at = t; reset(); show(); };
-    $("#pp", main).onclick = (e) => { if (at >= end) jump(0); running = !running; e.currentTarget.textContent = running ? "Pause" : "Play"; };
-    seek.oninput = () => jump(Number(seek.value));
-    Stats.show($(".stats", main), r, (t) => { running = false; $("#pp", main).textContent = "Play"; jump(t); $(".theatre", main).scrollIntoView({ block: "nearest" }); });
-    reset(); frameId = requestAnimationFrame(tick);
-    cleanup.push(() => cancelAnimationFrame(frameId));
+let playing = null; // only one replay runs at a time
+// draws a replay that can be played. small: for previews; it shows the finished board until someone presses play
+function player(el, r, small) {
+  el.innerHTML = `<div class="scroll"><div class="theatre"><div class="stagebox">${frame()}${CURSOR}</div></div></div>
+    <div class="row"><button class="pp">Play</button><input class="seek" type="range" min="0" aria-label="Position">${small ? "" : '<select class="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>'}</div>`;
+  const theatre = $(".theatre", el), grid = $(".grid", el), cursor = $(".cursor", el), face = $(".smiley", el), seek = $(".seek", el), button = $(".pp", el), speed = $(".speed", el);
+  const end = Math.max(r.ms, r.actions.at(-1)?.t || 0, r.path.at(-1)?.[0] || 0);
+  seek.max = end; face.tabIndex = -1;
+  const size = small ? Math.max(8, Math.min(20, Math.floor((el.clientWidth - 40) / (r.w + 1.5)))) : Board.size(r.w, el.clientWidth - 40);
+  $(".frame", el).style.setProperty("--cell", size + "px");
+  theatre.classList.toggle("small", Boolean(small));
+  let view, next, at = 0, running = false, last = null, frameId, ended = false;
+  const reset = () => { view = Board.view(r.w, r.h); next = 0; ended = false; Board.build(grid, view); };
+  const show = (animate) => {
+    // the board as it was, in the theme the player had on at that moment
+    theatre.dataset.theme = r.themes.filter(([t]) => t <= at).at(-1)?.[1] || r.themes[0][1];
+    const fresh = [];
+    while (next < r.actions.length && r.actions[next].t <= at) { fresh.push(r.actions[next]); Board.apply(view, r.actions[next++]); }
+    const done = next === r.actions.length && at >= r.ms, finish = done && !ended;
+    if (finish) { ended = true; view.mines = r.mines; if (r.won) r.mines.forEach((i) => view.flags.add(i)); }
+    if (fresh.length || finish) Board.draw(grid, view);
+    if (animate) fresh.filter((a) => a !== r.actions.at(-1)).forEach((a) => { Fx.play(grid, view, a, "playing"); Sound.play(a, "playing"); });
+    if (animate && finish) { const a = r.actions.at(-1), state = r.won ? "won" : "lost"; Fx.play(grid, view, a, state); Sound.play(a, state); }
+    face.style.setProperty("--f", done ? (r.won ? 3 : 2) : 0);
+    Led.set($(".mines", el), r.mines.length - view.flags.size);
+    Led.set($(".time", el), Math.min(at, r.ms) / 1000);
+    // the cursor, between the two samples around this moment
+    let lo = 0, hi = r.path.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (r.path[mid][0] <= at) lo = mid; else hi = mid - 1; }
+    const a = r.path[lo], b = r.path[lo + 1] || a;
+    cursor.toggleAttribute("hidden", !a || (small && done && !running));
+    if (a) {
+      const k = b[0] > a[0] ? Math.max(0, Math.min(1, (at - a[0]) / (b[0] - a[0]))) : 0, x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k;
+      const box = $(".stagebox", el).getBoundingClientRect(), g = grid.getBoundingClientRect();
+      cursor.style.transform = `translate(${g.left - box.left + grid.clientLeft + x * size}px,${g.top - box.top + grid.clientTop + y * size}px)`;
+      cursor.classList.toggle("down", Boolean(a[3]));
+      const inside = x >= 0 && y >= 0 && x < r.w && y < r.h;
+      Board.press(grid, view, a[3] && inside && at < r.ms ? Math.floor(y) * r.w + Math.floor(x) : null);
+    }
+    seek.value = at;
   };
-  on.connected = () => send({ t: "replay", id });
-  send({ t: "replay", id });
+  const label = () => (button.textContent = running ? "Pause" : at >= end ? "Play again" : "Play");
+  const tick = (time) => {
+    if (!el.isConnected || !running) return;
+    if (last !== null) at = Math.min(end, at + (time - last) * Number(speed?.value || 1));
+    last = time; show(true);
+    if (at >= end) return pause();
+    frameId = requestAnimationFrame(tick);
+  };
+  const jump = (t) => { at = Math.min(end, t); reset(); show(); label(); };
+  const pause = () => { running = false; cancelAnimationFrame(frameId); if (playing === pause) playing = null; label(); };
+  const start = () => { if (at >= end) jump(0); if (playing && playing !== pause) playing(); playing = pause; running = true; last = null; label(); frameId = requestAnimationFrame(tick); };
+  button.onclick = () => (running ? pause() : start());
+  seek.oninput = () => jump(Number(seek.value));
+  cleanup.push(pause);
+  jump(small ? end : 0); if (small) button.textContent = "Play"; else start();
+  return { jump: (t) => { pause(); jump(t); } };
+}
+// a small replay inside another page
+function preview(el, id, auto) {
+  getReplay(id).then((r) => { if (!el.isConnected) return; player(el, r, true); fade(el); if (auto) $(".pp", el).click(); },
+    (text) => { if (el.isConnected) el.innerHTML = `<p>${esc(text)}</p>`; });
+}
+function replay(main, id) {
+  const load = () => getReplay(id).then((r) => {
+    if (!main.isConnected) return;
+    main.innerHTML = `<p>${playerLink(r.name)} · ${LEVELS[r.level]} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div><section class="stats" hidden></section>`;
+    const p = player($(".show", main), r);
+    Stats.show($(".stats", main), r, (t) => { p.jump(t); $(".show", main).scrollIntoView({ behavior: "smooth", block: "start" }); });
+    fade(main);
+  }, (text) => (main.innerHTML = `<p>${esc(text)}</p>`));
+  on.connected = () => { if (!$(".show", main)) load(); };
+  load();
 }
 
 function credits(main) {
@@ -287,8 +333,8 @@ function render() {
   cleanup.splice(0).forEach((f) => f()); on = {}; play.theme = null;
   const [page, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const view = document.createElement("div");
-  $("main").replaceChildren(view);
-  ({ leaderboard, profile, replay, credits }[page] || play)(view, arg);
+  $("main").replaceChildren(view); scrollTo({ top: 0, behavior: "instant" });
+  ({ leaderboard, profile, replay, credits }[page] || play)(view, arg); fade(view);
   document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", (a.hash.split("/")[1] || "") === (page || "") ? "page" : "false"));
 }
 function theme() {

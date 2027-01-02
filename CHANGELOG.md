@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.13.0
+- Personal bests play right on the profile, and leaderboard rows have a preview.
+- Pages, tabs and stats fade in smoothly, also while scrolling.
+
 ## 5.12.0
 - Quicker clicks: squares press and flags land at once, overlapping mouse buttons count, both buttons chord, no-guess boards are made ahead, and the result no longer waits for saving.
 - The board gives: squares light up under the mouse, sink while held (and around a number you hold), with a soft press sound.

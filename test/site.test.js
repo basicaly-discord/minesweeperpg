@@ -43,6 +43,7 @@ test("old accounts sign in, old data is never written, and a win reaches the boa
   const { replay } = await app.handle(conn, { t: "replay", id: done.saved.id });
   assert.equal(replay.themes[0][1], "light"); assert.deepEqual(replay.path.slice(0, 3), [[0, 4.5, 4.5, 1], [0, 4.5, 4.5, 0], [0, 4, 4, 0]]); assert.equal(replay.mines.length, 10);
   assert.equal((await app.handle(conn, { t: "profile", name: "Veteran" })).stats[0].won, 1);
+  assert.equal((await app.handle(conn, { t: "profile", name: "Veteran" })).stats[0].run, done.saved.id);
   assert.equal(JSON.stringify(store.data["ms:users"]), old);
   assert.deepEqual(Object.keys(store.data).filter((k) => !k.startsWith("bv5:")), ["ms:users"]);
 });
