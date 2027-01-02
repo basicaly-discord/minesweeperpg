@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.2.0
+- Classic Minesweeper tiles and numbers (light and dark); other number sets removed.
+- Catalogue grown to 25 patterns, easy to hard, each with a preview and a step-by-step explanation.
+
 ## 4.1.0
 - Pattern packs with progress and difficulty, new dark-first look, classic numbers in light and dark.
 
