@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.2.0
+- Smoother animations: squares sink while held, open with a soft flash, flags fade in, and a win or loss spreads in a ring. The shake and confetti are gone.
+
 ## 5.1.0
 - Animations are back: openings spread from the click, flags drop in, a shake on a mine, a wave and confetti on a win.
 - Square corners everywhere. Flag mode removed (hold a square to flag on touch screens).

@@ -23,6 +23,11 @@ const Board = {
     for (const [i, n] of a.c || []) view.cells[i] = n;
     if (a.hit !== undefined) view.hit = a.hit;
   },
+  // shows one covered square pushed in, or none
+  press(el, i) {
+    el.querySelector(".down")?.classList.remove("down");
+    if (i !== null && i >= 0) el.children[i]?.classList.add("down");
+  },
   // squares as large as fit, the same on every level where there is room
   size(w, room) { return Math.max(17, Math.min(30, Math.floor((room - 40) / w))); },
 };

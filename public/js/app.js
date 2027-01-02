@@ -72,6 +72,8 @@ function play(main) {
     if (path.length >= 300) flush();
   };
   listen(window, "pointermove", (e) => (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]).forEach((p) => sample(p, e.buttons)));
+  const sink = (e, held) => view && Board.press(grid, held && !over ? index(e) : null);
+  listen(window, "pointermove", (e) => sink(e, e.buttons & 1));
   const index = (e) => { const c = e.target.closest(".cell"); return c && grid.contains(c) ? [...grid.children].indexOf(c) : null; };
   let held = 0, hold = false;
   grid.oncontextmenu = (e) => e.preventDefault();
@@ -81,14 +83,15 @@ function play(main) {
     if (e.button === 2) return act("f", i);
     if (e.button === 1) { e.preventDefault(); return act("c", i); }
     if (!over) setFace(1);
+    sink(e, 1);
     if (e.pointerType !== "mouse") held = setTimeout(() => { hold = true; navigator.vibrate?.(15); act("f", i); }, 320);
   };
   listen(window, "pointerup", (e) => {
-    clearTimeout(held); sample(e, 0);
+    clearTimeout(held); sample(e, 0); sink(e, 0);
     if (!over) setFace(0);
     if (e.button === 0 && !hold && e.target.closest(".grid") === grid) act("o", index(e));
   });
-  listen(window, "pointercancel", () => clearTimeout(held));
+  listen(window, "pointercancel", (e) => { clearTimeout(held); sink(e, 0); });
   listen(window, "keydown", (e) => { if (e.key === "F2") { e.preventDefault(); fresh(); } });
 
   face.onclick = fresh;
@@ -120,7 +123,7 @@ function play(main) {
       say(`${m.state === "won" ? `Cleared in ${secs(m.ms)}.` : "Boom."}${m.state === "won" && m.saved && !m.saved.ranked ? " Not counted for the leaderboard." : ""}${replay}`, m.state !== "won");
     }
     Board.draw(grid, view); counter();
-    Fx.play(grid, $(".frame", main), view, m, m.state);
+    Fx.play(grid, view, m, m.state);
   };
   on.connected = fresh;
   on.auth = () => { if (!started) fresh(); };
@@ -191,7 +194,7 @@ function replay(main, id) {
       const done = next === r.actions.length && at >= r.ms;
       if (done) { view.mines = r.mines; if (r.won) r.mines.forEach((i) => view.flags.add(i)); changed = true; }
       if (changed) Board.draw(grid, view);
-      if (animate) fresh.forEach((a) => Fx.play(grid, $(".frame", main), view, a, a === r.actions.at(-1) ? (r.won ? "won" : "lost") : "playing"));
+      if (animate) fresh.forEach((a) => Fx.play(grid, view, a, a === r.actions.at(-1) ? (r.won ? "won" : "lost") : "playing"));
       face.style.setProperty("--f", done ? (r.won ? 3 : 2) : 0);
       $(".mines", main).textContent = r.mines.length - view.flags.size;
       $(".time", main).textContent = (Math.min(at, r.ms) / 1000).toFixed(1);
@@ -205,6 +208,8 @@ function replay(main, id) {
         const box = $(".stagebox", main).getBoundingClientRect(), g = grid.getBoundingClientRect();
         cursor.style.transform = `translate(${g.left - box.left + 3 + x * size}px,${g.top - box.top + 3 + y * size}px)`;
         cursor.classList.toggle("down", Boolean(a[3]));
+        const inside = x >= 0 && y >= 0 && x < r.w && y < r.h;
+        Board.press(grid, a[3] && inside && at < r.ms ? Math.floor(y) * r.w + Math.floor(x) : null);
       }
       seek.value = at;
     };
