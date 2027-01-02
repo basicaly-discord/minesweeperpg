@@ -54,6 +54,35 @@ function eloBox(e) {
     <p>${e.held ? `This game was reported as unusual. Its points are added once an admin has cleared it.` : `${e.before} → <b>${e.after}</b> · ${esc(e.title)}`}</p>
     <ul>${e.lines.map(([n, text]) => `<li><b class="${n < 0 ? "down" : n > 0 ? "up" : ""}">${n === null ? "" : signed(n)}</b><span>${esc(text)}</span></li>`).join("")}</ul>`;
 }
+// the board just before one of the moves
+function before(r, k) {
+  const cells = Array(r.w * r.h).fill(null);
+  for (const a of r.actions.slice(0, k)) for (const [i, n] of a.c || []) cells[i] = n;
+  return cells;
+}
+// under each guess that had a sure square: that square, the numbers that gave it away, and the pattern's name
+function showHints(el, e, r, grid) {
+  const items = el.querySelectorAll("li");
+  // opening a proved mine gets two: why it was a mine, and where to go instead
+  const list = e.lines.flatMap(([, , x], n) => (!x ? [] : [...(x.spot === undefined ? [] : [[n, { ...x, mine: false }]]), ...(x.mine ? [[n, x]] : [])]));
+  list.forEach(([n, x]) => {
+    const cells = before(r, x.k), square = x.mine ? x.i : x.spot, p = Patterns.explain({ w: r.w, h: r.h, cells, square, mine: x.mine }); if (cells[square] !== null) return;
+    const close = p.mines.filter((i) => p.clues.some((c) => Math.abs((i % r.w) - (c % r.w)) < 2 && Math.abs(Math.floor(i / r.w) - Math.floor(c / r.w)) < 2));
+    // a cut-out of the board around it, at least 7 by 5
+    const all = [square, ...p.clues, ...close], span = (v, size, least) => { let a = Math.max(0, Math.min(...v) - 1), b = Math.min(size - 1, Math.max(...v) + 1); while (b - a + 1 < Math.min(least, size)) { if (a > 0) a--; if (b < size - 1 && b - a + 1 < least) b++; } return [a, b]; };
+    const [x0, x1] = span(all.map((i) => i % r.w), r.w, 7), [y0, y1] = span(all.map((i) => Math.floor(i / r.w)), r.h, 5), w = x1 - x0 + 1, h = y1 - y0 + 1, view = Board.view(w, h), small = (i) => { const a = (i % r.w) - x0, b = Math.floor(i / r.w) - y0; return a < 0 || b < 0 || a >= w || b >= h ? -1 : b * w + a; };
+    for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) view.cells[b * w + a] = cells[(b + y0) * r.w + a + x0];
+    close.forEach((i) => view.flags.add(small(i)));
+    const box = document.createElement("div"); box.className = "hint";
+    box.innerHTML = `<div class="scroll"><div class="frame"><div class="grid"></div></div></div><div><h3>${esc(p.name)}</h3><p>${esc(p.text)}</p><p class="key"><i class="k-${x.mine ? "mine" : "safe"}"></i>${x.mine ? "the mine you opened" : "where you could have gone"}${p.clues.length ? '<i class="k-clue"></i>the numbers that prove it' : ""}${small(x.i) >= 0 && !x.mine ? '<i class="k-took"></i>where you went' : ""}${close.length ? "<br>Flags mark mines you could already know." : ""}</p></div>`;
+    items[n].after(box);
+    const g = $(".grid", box), mark = (i, cls) => g.children[small(i)]?.classList.add(cls);
+    $(".frame", box).style.setProperty("--cell", Math.max(16, Math.min(26, Math.floor((Math.min(el.clientWidth - 40, 330) - 10) / (w + 1.5)))) + "px");
+    Board.build(g, view); p.clues.forEach((i) => mark(i, "m-clue")); if (!x.mine) mark(x.i, "m-took"); mark(square, x.mine ? "m-mine" : "m-safe");
+    // the same squares light up on the big board when this is how the game ended
+    if (grid && x.lost && !x.mine) { p.clues.forEach((i) => grid.children[i].classList.add("m-clue")); grid.children[square].classList.add("m-safe"); }
+  });
+}
 // the admin link, with the number of reports waiting
 let admin = false;
 function office(is, count = 0) { admin = Boolean(is); const a = $("#office"); a.hidden = !admin; a.textContent = count ? `Admin (${count})` : "Admin"; }
@@ -244,7 +273,7 @@ function play(main) {
   on.elo = (m) => {
     if (!m.held) rated(m.after);
     const el = $(".elo", main); if (m.n !== n || !over) return;
-    el.innerHTML = eloBox(m); el.hidden = false; fade(el);
+    el.innerHTML = eloBox(m); el.hidden = false; showHints(el, m, { w: view.w, h: view.h, actions: log.actions }, grid); fade(el);
   };
   on.connected = fresh;
   on.auth = () => { ranked.hidden = false; if (!started) fresh(); };
@@ -392,7 +421,7 @@ function replay(main, id) {
   const load = () => getReplay(id).then((r) => {
     if (!main.isConnected) return;
     main.innerHTML = `<p>${playerLink(r.name, r.flair)} · ${levelName({ ...r, m: r.mines.length })} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div>${r.elo ? `<section class="elo">${eloBox(r.elo)}</section>` : ""}<section class="stats" hidden></section>`;
-    const p = player($(".show", main), r);
+    const p = player($(".show", main), r); if (r.elo) showHints($(".elo", main), r.elo, r);
     Stats.show($(".stats", main), r, (t) => { p.jump(t); $(".show", main).scrollIntoView({ behavior: "smooth", block: "start" }); });
     fade(main);
   }, (text) => (main.innerHTML = `<p>${esc(text)}</p>`));

@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.22.0
+- When a safe square was there, the Elo overview shows it on the board with the numbers that prove it and the name of the pattern.
+
 ## 5.21.0
 - Flairs next to names: one for each number you find, and more for milestones. Choose up to three on your profile.
 
