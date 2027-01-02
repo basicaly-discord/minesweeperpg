@@ -43,10 +43,10 @@ const Stats = (() => {
     "Forced guesses": "No safe square existed anywhere. Not your fault.",
     "Avoidable guesses": "A provably safe square was sitting somewhere else. Your fault.",
     Luck: "The chance of surviving every guess you made. Low and still alive? Buy a ticket.",
+    "Best possible luck": "The chance you would have had by taking the safest square every time you guessed.",
     "Riskiest move": "The biggest chance of hitting a mine you accepted.",
   };
   const pct = (v, d = 0) => (v * 100).toFixed(d) + "%", sec = (ms) => (ms / 1000).toFixed(2) + "s";
-  const wait = () => new Promise((done) => setTimeout(done));
   const where = (r, i) => `row ${Math.floor(i / r.w) + 1}, column ${(i % r.w) + 1}`;
 
   // plain numbers about the board and the way it was played
@@ -91,8 +91,8 @@ const Stats = (() => {
   const group = (title, rows, extra = "") => `<article><h3>${title}</h3>${list(rows)}${extra}</article>`;
 
   // el: where to draw; go(ms): jump to a moment, on the replay page
-  async function show(el, r, go) {
-    const turn = (el.turn = (el.turn || 0) + 1), m = measure(r), s = r.ms / 1000, speed = m.done / s, loser = !r.won;
+  function show(el, r, go) {
+    const m = measure(r), s = r.ms / 1000, speed = m.done / s, loser = !r.won;
     el.hidden = false; clearInterval(el.timer);
     el.innerHTML = `<h2>${r.abandoned ? "The game you left" : r.won ? (go ? "The win, in numbers" : "Your win, in numbers") : "What happened there"}</h2><p class="say">Hover or tap a term to see what it means.</p><div class="cards">
       ${group("Result", [["Time", sec(r.ms)], ["3BV", r.won ? m.bbbv : `${m.done} / ${m.bbbv}`], ["3BV/s", speed.toFixed(2)], loser && m.done && ["Estimated time", sec((r.ms * m.bbbv) / m.done)], loser && ["Cleared", pct(m.opened / m.safe)],
@@ -107,18 +107,45 @@ const Stats = (() => {
     </div>`;
     el.onclick = (e) => { const t = e.target.closest("[data-t]")?.dataset.t; if (t !== undefined && go) go(Number(t)); };
 
-    await wait(); if (el.turn !== turn) return;
-    zini($(".zini", el), el, r, m);
-    const g = await Guesses.find(r, wait); if (el.turn !== turn || !el.isConnected) return;
-    const avoidable = g.moves.filter((x) => !x.forced), worst = g.moves.reduce((a, x) => (x.risk > (a?.risk || 0) ? x : a), null);
-    $(".guesses", el).innerHTML = `<h3>Guesses</h3>${list([["Guesses", g.moves.length], ["Forced guesses", g.moves.length - avoidable.length], ["Avoidable guesses", avoidable.length], ["Luck", pct(g.luck, g.luck < 0.1 ? 2 : 0)], worst && ["Riskiest move", pct(worst.risk)]])}
-      ${g.moves.length ? `<ol>${g.moves.map((x) => `<li>${sec(x.t)}, ${where(r, x.i)}${x.chord ? " (chord)" : ""}: ${pct(x.risk)} mine chance. ${x.forced ? (x.risk - x.best > 0.005 ? `Forced, but ${pct(x.best)} was on offer.` : "Forced, and the best odds there were.") : "A safe square was available."}${x.survived ? "" : " <b>Boom.</b>"}${go ? ` <button data-t="${Math.max(0, x.t - 700)}">See it</button>` : ""}</li>`).join("")}</ol>` : g.skipped ? "" : "<p>None. Pure logic.</p>"}
-      ${g.skipped ? `<p>${g.skipped} ${g.skipped === 1 ? "move was" : "moves were"} too complicated to check.</p>` : ""}`;
+    el.worker?.terminate();
+    const worker = (el.worker = new Worker("/js/worker.js"));
+    worker.onmessage = ({ data }) => {
+      if (!el.isConnected) return worker.terminate();
+      if (data.zini) zini($(".zini", el), el, r, m, data.zini);
+      if (data.guesses) { guesses($(".guesses", el), r, data.guesses, go); worker.terminate(); }
+    };
+    worker.onerror = () => { for (const p of el.querySelectorAll(".zini>p,.guesses>p")) p.textContent = "This could not be worked out."; };
+    worker.postMessage({ w: r.w, h: r.h, mines: r.mines, actions: r.actions });
   }
 
-  // ZiNi is worked out on the spot, and its route plays right here
-  function zini(box, el, r, m) {
-    const z = ZiNi.solve(r.w, r.h, r.mines, 250), n = z.best.length;
+  /* every guess, on the board it was made on */
+  function guesses(box, r, g, go) {
+    const list2 = g.moves, avoidable = list2.filter((x) => !x.forced), worst = list2.reduce((a, x) => (x.risk > (a?.risk || 0) ? x : a), null);
+    const lost = list2.length && !list2.at(-1).survived, bestLuck = list2.reduce((p, x) => p * (1 - x.best), 1);
+    box.innerHTML = `<h3>Guesses</h3>${list([["Guesses", list2.length], ["Forced guesses", list2.length - avoidable.length], ["Avoidable guesses", avoidable.length], ["Luck", pct(g.luck, g.luck < 0.1 ? 2 : 0)], list2.length && ["Best possible luck", pct(bestLuck, bestLuck < 0.1 ? 2 : 0)], worst && ["Riskiest move", pct(worst.risk)]])}
+      ${list2.length || g.skipped ? "" : "<p>None. Pure logic.</p>"}${g.skipped ? `<p>${g.skipped} ${g.skipped === 1 ? "move was" : "moves were"} too complicated to check.</p>` : ""}
+      ${list2.length ? `<div class="row"><button data-g="-1">Previous</button><button data-g="1">Next</button>${go ? '<button data-g="see">See it in the replay</button>' : ""}</div><div class="read" aria-live="polite"></div><div class="scroll"><div class="frame"><div class="grid odds"></div></div></div><p>Numbers are the mine chance in percent. Green is safe, yellow is the square you clicked.</p>` : ""}`;
+    if (!list2.length) return;
+    box.classList.toggle("wide", r.w > 16);
+    const grid = $(".grid", box); let k = lost ? list2.length - 1 : 0;
+    $(".frame", box).style.setProperty("--cell", Math.max(10, Math.min(28, Math.floor((box.clientWidth - 46) / (r.w + 1.5)))) + "px");
+    const show = () => {
+      const x = list2[k], view = Board.view(r.w, r.h), flags = new Set(x.flags), free = x.odds.flatMap((p, i) => (p !== null && !flags.has(i) ? [i] : []));
+      view.cells = x.cells; view.flags = flags; Board.build(grid, view);
+      free.forEach((i) => { const c = grid.children[i], p = x.odds[i]; c.style.setProperty("--risk", (p * 75).toFixed(0)); c.textContent = p > 0 && p < 0.01 ? "<1" : Math.round(p * 100); if (p < 1e-9) c.classList.add("sure"); });
+      grid.children[x.i].classList.add("took");
+      const sure = x.odds.filter((p) => p !== null && p < 1e-9).length, lowest = x.odds.flatMap((p, i) => (p !== null && Math.abs(p - x.best) < 1e-9 ? [i] : [])), spot = lowest.sort((a, b) => Math.hypot((a % r.w) - (x.i % r.w), Math.floor(a / r.w) - Math.floor(x.i / r.w)) - Math.hypot((b % r.w) - (x.i % r.w), Math.floor(b / r.w) - Math.floor(x.i / r.w)))[0];
+      const verdict = x.risk > 1 - 1e-9 ? "The numbers already proved this one was a mine." : sure ? `There ${sure === 1 ? "was 1 safe square" : `were ${sure} safe squares`} on the board; the nearest was ${where(r, spot)}.` : x.risk - x.best > 0.005 ? `You had to guess, but ${where(r, spot)} was only ${pct(x.best)}.` : "You had to guess, and you took the best odds there were.";
+      $(".read", box).innerHTML = `<b>Guess ${k + 1} of ${list2.length}</b>, at ${sec(x.t)}: ${x.chord ? "a chord on" : ""} ${where(r, x.i)}, ${pct(x.risk)} chance of a mine. ${verdict} <b>${x.survived ? "You lived." : "That was the mine."}</b>`;
+      box.querySelector("[data-g='-1']").disabled = !k; box.querySelector("[data-g='1']").disabled = k === list2.length - 1;
+    };
+    $(".row", box).onclick = (e) => { const d = e.target.dataset.g; if (!d) return; if (d === "see") return go(Math.max(0, list2[k].t - 700)); k += Number(d); show(); };
+    show();
+  }
+
+  // the route of the shortest run plays right here
+  function zini(box, el, r, m, z) {
+    const n = z.best.length;
     box.innerHTML = `<h3>ZiNi</h3>${list([["ZiNi", z.zini], ["Human ZiNi", z.human], ["Shortest found", `${n} clicks`], ["Top efficiency", pct(z.bv / n)], r.won && ["ZiNi efficiency", pct(z.zini / m.clicks)]])}
       <div class="row"><button data-z="0">Start</button><button data-z="-1">Back</button><button data-z="1">Next</button><button data-z="play">Play the route</button></div><p class="step" aria-live="polite"></p><div class="scroll"><div class="frame"><div class="grid"></div></div></div>`;
     const grid = $(".grid", box), button = $("[data-z=play]", box);

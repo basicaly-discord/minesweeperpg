@@ -39,68 +39,101 @@ const listen = (target, type, fn, options) => { target.addEventListener(type, fn
 function play(main) {
   main.innerHTML = `<div class="row">${seg("level", LEVELS, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
     <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="stats" hidden></section>`;
-  const grid = $(".grid", main), face = $(".smiley", main), say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
-  let view, n = 0, mineTotal = 0, started = 0, over = false, path = [], timer, pending = false, ready = false;
+  const grid = $(".grid", main), box = $(".frame", main), face = $(".smiley", main), panel = $(".stats", main);
+  const say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
+  let view, n = 0, mineTotal = 0, started = 0, over = false, ready = false, timer, left = null;
+  let path = [], log = { path: [], actions: [] }; // path: still to send; log: the whole game, for the stats
   const now = () => (started ? Math.round(performance.now() - started) : 0);
   const setFace = (f) => face.style.setProperty("--f", f);
   const counter = () => Led.set($(".mines", main), mineTotal - view.flags.size);
   const clock = (s) => Led.set($(".time", main), s);
+  const live = () => view && ready && !over;
   clock(0); Led.set($(".mines", main), 0);
-  // what the stats need to know about the game being played
-  let log = { path: [], actions: [] };
-  const report = (mines, more) => Stats.show($(".stats", main), { w: view.w, h: view.h, mines, level: prefs.level, path: log.path, actions: log.actions, ...more });
-  let left = null;
+
   const fresh = () => {
-    left = started && !over ? { n, ms: now(), w: view.w, h: view.h, path: log.path, actions: log.actions } : null;
-    log = { path: [], actions: [] };
-    n++; over = false; started = 0; path = []; ready = false; pending = false; clearInterval(timer); setFace(0); say("");
-    clock(0);
+    left = started && !over ? { n, ms: now(), w: view.w, h: view.h, ...log } : null;
+    n++; over = false; started = 0; path = []; log = { path: [], actions: [] }; ready = false; clearInterval(timer); setFace(0); say(""); clock(0);
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme });
   };
-  const flush = () => { if (path.length && ready && !over) send({ t: "path", n, path: path.splice(0, 300) }); };
-  const act = (a, i) => {
-    if (over || !ready || i === null || (pending && !started)) return;
-    const cell = view.cells[i], flag = view.flags.has(i);
-    if (a === "o" && cell !== null) a = "c";
-    if ((a === "o" && flag) || (a === "f" && (cell !== null || !started)) || (a === "c" && !cell)) return;
-    if (!started) pending = true;
-    send({ t: "act", n, a, i, at: now(), path: path.splice(0, 400) });
+  const flush = () => { if (path.length && live()) send({ t: "path", n, path: path.splice(0, 300) }); };
+  const post = (a, i, more) => send({ t: "act", n, a, i, at: now(), path: path.splice(0, 400), ...more });
+
+  // what a click does shows at once; the server then says what was under the square
+  const open = (i) => {
+    if (!live() || i === null || view.flags.has(i) || view.cells[i] === 0) return;
+    if (view.cells[i]) { if (Board.around(view.w, view.h, i).some((j) => view.cells[j] === null && !view.flags.has(j))) { Sound.tap(); post("c", i); } return; }
+    if (!started) { started = performance.now(); timer = setInterval(() => clock(now() / 1000), 100); }
+    view.wait.add(i); Board.draw(grid, view); Sound.tap(); post("o", i);
+  };
+  const flag = (i) => {
+    if (!live() || !started || i === null || view.cells[i] !== null || view.wait.has(i)) return;
+    const on = view.flags.has(i) ? 0 : 1, a = { a: "f", i, on };
+    Board.apply(view, a); Board.draw(grid, view); counter();
+    Fx.play(grid, view, a, "playing"); Sound.play(a, "playing"); post("f", i, { on });
   };
 
   /* the mouse, in squares from the board's top left corner, exactly as it moves */
-  const where = (e) => { const r = grid.getBoundingClientRect(), edge = grid.clientLeft, size = (r.width - 2 * edge) / view.w; return [(e.clientX - r.left - edge) / size, (e.clientY - r.top - edge) / size]; };
-  const sample = (e, held = e.buttons) => {
-    if (!view || over) return;
-    const [x, y] = where(e);
+  const measure = () => { const r = grid.getBoundingClientRect(), edge = grid.clientLeft; return { x: r.left + edge, y: r.top + edge, size: (r.width - 2 * edge) / view.w }; };
+  const sample = (e, held, m) => {
+    if (!live()) return;
+    const x = Math.round(((e.clientX - m.x) / m.size) * 100) / 100, y = Math.round(((e.clientY - m.y) / m.size) * 100) / 100;
     // before the first click only the latest spot matters: it is where the replay's cursor starts
     if (!started) { path = []; log.path = []; }
     const t = now(), before = path.at(-1);
     if (started && before && t - before[0] < 8 && before[3] === (held ? 1 : 0)) return;
-    path.push([t, Math.round(x * 100) / 100, Math.round(y * 100) / 100, held ? 1 : 0]);
-    log.path.push(path.at(-1));
+    path.push([t, x, y, held ? 1 : 0]); log.path.push(path.at(-1));
     if (path.length >= 300) flush();
   };
-  listen(window, "pointermove", (e) => (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]).forEach((p) => sample(p, e.buttons)));
-  const sink = (e, held) => view && Board.press(grid, held && !over ? index(e) : null);
-  listen(window, "pointermove", (e) => sink(e, e.buttons & 1));
-  const index = (e) => { const c = e.target.closest(".cell"); return c && grid.contains(c) ? [...grid.children].indexOf(c) : null; };
-  let held = 0, hold = false;
-  grid.oncontextmenu = (e) => e.preventDefault();
-  grid.onpointerdown = (e) => {
-    sample(e, 1);
-    const i = index(e); hold = false;
-    if (e.button === 2) return act("f", i);
-    if (e.button === 1) { e.preventDefault(); return act("c", i); }
-    if (!over) setFace(1);
-    sink(e, 1);
-    if (e.pointerType !== "mouse") held = setTimeout(() => { hold = true; navigator.vibrate?.(15); act("f", i); }, 320);
+  // the square under the pointer; a hair outside the edge still counts
+  const cellAt = (e, m = measure()) => {
+    const x = (e.clientX - m.x) / m.size, y = (e.clientY - m.y) / m.size, near = 0.2;
+    if (x < -near || y < -near || x >= view.w + near || y >= view.h + near) return null;
+    return Math.max(0, Math.min(view.h - 1, Math.floor(y))) * view.w + Math.max(0, Math.min(view.w - 1, Math.floor(x)));
   };
-  listen(window, "pointerup", (e) => {
-    clearTimeout(held); sample(e, 0); sink(e, 0);
-    if (!over) setFace(0);
-    if (e.button === 0 && !hold && e.target.closest(".grid") === grid) act("o", index(e));
+  const sink = (i) => { if (view) Board.press(grid, view, over ? null : i); };
+
+  let leftDown = null, both = false; // leftDown: the square where the left button went down
+  listen(window, "pointermove", (e) => {
+    if (!view || e.pointerType === "touch") return;
+    const m = measure(), all = e.getCoalescedEvents?.() || [];
+    (all.length ? all : [e]).forEach((p) => sample(p, e.buttons, m));
+    sink(leftDown !== null || both ? cellAt(e, m) : null);
   });
-  listen(window, "pointercancel", (e) => { clearTimeout(held); sink(e, 0); });
+  grid.oncontextmenu = (e) => e.preventDefault();
+  // mouse events report every button on its own, even when one goes down before another is up
+  listen(grid, "mousedown", (e) => {
+    e.preventDefault(); if (!live()) return;
+    const m = measure(), i = cellAt(e, m); sample(e, 1, m);
+    if (e.button === 0) { leftDown = i; if (e.buttons & 2 && view.cells[i]) both = true; setFace(1); sink(i); Sound.press(); }
+    else if (e.button === 1) { both = true; setFace(1); sink(i); Sound.press(); }
+    else if (e.button === 2) {
+      if (view.cells[i]) { if (leftDown !== null) both = true; return; }
+      // a left click that was still being released when the flag came
+      if (leftDown !== null && leftDown !== i) open(leftDown);
+      leftDown = null; sink(null); setFace(0); flag(i);
+    }
+  });
+  listen(window, "mouseup", (e) => {
+    if (!view) return;
+    const m = measure(); if (live()) sample(e, e.buttons, m);
+    const i = cellAt(e, m), was = leftDown, chord = both;
+    if (chord) { both = false; leftDown = null; } else if (e.button === 0) leftDown = null; else return;
+    sink(null); if (!over) setFace(0);
+    if (chord) { if (i !== null && view.cells[i]) open(i); } else if (was !== null) open(i);
+  });
+  listen(window, "blur", () => { leftDown = null; both = false; sink(null); });
+  // touch: tap opens, hold flags
+  let hold = 0, touch = null;
+  listen(grid, "pointerdown", (e) => {
+    if (e.pointerType === "mouse" || !live()) return;
+    const m = measure(), i = cellAt(e, m); sample(e, 1, m); touch = i; sink(i); setFace(1);
+    clearTimeout(hold); hold = setTimeout(() => { touch = null; sink(null); navigator.vibrate?.(15); view.cells[i] ? open(i) : flag(i); }, 260);
+  });
+  const lift = (e, tap) => { if (!view || e.pointerType === "mouse") return; clearTimeout(hold); if (live()) sample(e, 0, measure()); sink(null); if (!over) setFace(0); if (tap && touch !== null && cellAt(e) === touch) open(touch); touch = null; };
+  listen(window, "pointerup", (e) => lift(e, true));
+  listen(window, "pointercancel", (e) => lift(e, false));
+  // a tap is also sent as mouse events; those must not count twice
+  listen(grid, "touchend", (e) => e.cancelable && e.preventDefault(), { passive: false });
   listen(window, "keydown", (e) => { if (e.key === "F2") { e.preventDefault(); fresh(); } });
 
   face.onclick = fresh;
@@ -109,40 +142,39 @@ function play(main) {
 
   on.new = (m) => {
     if (m.n !== n) return;
-    if (left && m.last?.n === left.n) Stats.show($(".stats", main), { ...left, mines: m.last.mines, abandoned: true });
-    left = null;
-    view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
-    $(".frame", main).style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
-    Board.build(grid, view); counter();
+    if (left && m.last?.n === left.n) Stats.show(panel, { ...left, mines: m.last.mines, abandoned: true });
+    left = null; view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
+    box.style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
+    grid.classList.add("live"); Board.build(grid, view); counter();
   };
+  on.nothing = (m) => { if (m.n === n && view) { view.wait.delete(m.i); Board.draw(grid, view); } };
   on.act = (m) => {
     if (m.n !== n) return;
-    pending = false;
-    if (!started) {
-      // the clock starts at the first click; samples taken while waiting move onto it
-      started = performance.now() - m.at; path = path.map((p) => [0, p[1], p[2], p[3]]);
-      clearInterval(timer); timer = setInterval(() => clock(now() / 1000), 200);
-      if (prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a classic board.", true);
-    }
-    Board.apply(view, m); log.actions.push({ t: m.at, a: m.a, i: m.i, on: m.on, c: m.c, hit: m.hit });
+    if (!log.actions.length && prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a classic board.", true);
+    log.actions.push({ t: m.at, a: m.a, i: m.i, on: m.on, c: m.c, hit: m.hit });
+    view.wait.delete(m.i);
+    if (m.a === "f") return; // already shown
+    Board.apply(view, m);
     if (m.state !== "playing") {
-      over = true; clearInterval(timer); view.mines = m.mines;
+      over = true; clearInterval(timer); view.mines = m.mines; view.wait.clear(); sink(null); grid.classList.remove("live");
       if (m.state === "won") m.mines.forEach((i) => view.flags.add(i));
-      setFace(m.state === "won" ? 3 : 2);
-      clock(m.ms / 1000);
-      const replay = m.saved ? ` <a href="#/replay/${m.saved.id}">Watch replay</a>` : name ? "" : ` <a href="#/profile">Sign in</a> to save times and replays.`;
-      say(`${m.state === "won" ? `Cleared in ${secs(m.ms)}.` : "Boom."}${m.state === "won" && m.saved && !m.saved.ranked ? " Not counted for the leaderboard." : ""}${replay}`, m.state !== "won");
-      report(m.mines, { won: m.state === "won", ms: m.ms });
+      setFace(m.state === "won" ? 3 : 2); clock(m.ms / 1000);
+      say(`${m.state === "won" ? `Cleared in ${secs(m.ms)}.` : "You hit a mine."}<span></span>${name ? "" : ' <a href="#/profile">Sign in</a> to save times and replays.'}`, m.state !== "won");
     }
     Board.draw(grid, view); counter();
-    Fx.play(grid, view, m, m.state);
-    Sound.play(m, m.state);
+    Fx.play(grid, view, m, m.state); Sound.play(m, m.state, true);
+    // the stats wait until the ending has played
+    if (over) { const round = { w: view.w, h: view.h, mines: m.mines, won: m.state === "won", ms: m.ms, ...log }, game = n; setTimeout(() => panel.isConnected && (n === game || panel.hidden) && Stats.show(panel, round), 350); }
+  };
+  on.saved = (m) => {
+    const spot = m.n === n && over && $(".say span", main);
+    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
   };
   on.connected = fresh;
   on.auth = () => { if (!started) fresh(); };
   on.lost = () => { ready = false; clearInterval(timer); say("Connection lost. Reconnecting…", true); };
   const ticker = setInterval(flush, 1000);
-  cleanup.push(() => { clearInterval(timer); clearInterval(ticker); });
+  cleanup.push(() => { clearInterval(timer); clearInterval(ticker); clearTimeout(hold); });
   play.theme = () => { if (started && !over) send({ t: "theme", n, theme: prefs.theme, at: now() }); else if (ready && !started) fresh(); };
   if (socket?.readyState === 1) fresh();
 }
@@ -225,7 +257,7 @@ function replay(main, id) {
         cursor.style.transform = `translate(${g.left - box.left + grid.clientLeft + x * size}px,${g.top - box.top + grid.clientTop + y * size}px)`;
         cursor.classList.toggle("down", Boolean(a[3]));
         const inside = x >= 0 && y >= 0 && x < r.w && y < r.h;
-        Board.press(grid, a[3] && inside && at < r.ms ? Math.floor(y) * r.w + Math.floor(x) : null);
+        Board.press(grid, view, a[3] && inside && at < r.ms ? Math.floor(y) * r.w + Math.floor(x) : null);
       }
       seek.value = at;
     };

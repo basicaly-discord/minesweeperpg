@@ -115,7 +115,9 @@ async function find(round, pause = () => null) {
         if (safe < 1 - 1e-9) {
           let best = now.outside ?? 1;
           for (const p of now.risk.values()) best = Math.min(best, p);
-          moves.push({ t: a.t, i: a.i, chord: a.a === "c", risk: 1 - safe, best, forced: best > 1e-9, survived: a.hit === undefined });
+          moves.push({ t: a.t, i: a.i, chord: a.a === "c", risk: 1 - safe, best, forced: best > 1e-9, survived: a.hit === undefined,
+            // the position as it was: the mine chance of every covered square, and the open numbers
+            odds: nums.map((_, c) => (open.has(c) ? null : riskOf(c))), cells: nums.map((v, c) => (open.has(c) ? v : null)), flags: [...flags] });
         }
       } catch (e) { if (!(e instanceof RangeError)) throw e; skipped++; }
     }

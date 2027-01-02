@@ -26,6 +26,7 @@ async function win(app, conn, pass, n) {
     pass(400);
     r = (await app.handle(conn, { t: "act", n, a: "o", i, at: conn.game.last + 400, path: [] })) || r;
   }
+  r.saved = await conn.saving;
   return r;
 }
 test("old accounts sign in, old data is never written, and a win reaches the board, profile and replay", async () => {
@@ -66,4 +67,17 @@ test("the server serves the page and nothing else from the folder", async (t) =>
   for (const u of ["/", "/js/app.js", "/img/classic-dark.png", "/img/faces.png", "/sounds/win.mp3", "/sounds/lose.mp3", "/fonts/Tektur-Regular.ttf"]) assert.equal((await get(u)).status, 200, u);
   for (const u of ["/server.js", "/lib/app.js", "/%2e%2e%2fpackage.json"]) assert.equal((await get(u)).status, 302, u);
   assert.ok((await (await get("/")).text()).includes(`BVForge v${require("../package.json").version}`));
+});
+test("boards made ahead fit the clicked square, mirrored or not, and need no guess", async () => {
+  const { Pool } = require("../lib/pool"), pool = new Pool(LEVELS, 4);
+  while (pool.ready.beginner.length < 4) await new Promise((r) => setTimeout(r, 20));
+  let used = 0;
+  for (const start of [0, 8, 40, 72, 80, 13]) { const g = pool.take("beginner", start); if (!g) continue; used++; assert.equal(g.mine.reduce((a, b) => a + b), 10); assert.equal(B.number(g, start), 0); assert.ok(B.solvable(g, start)); }
+  assert.ok(used >= 2); await pool.stop();
+});
+test("a click on a square that has just opened becomes a chord; a flag says what it wants", () => {
+  const { Game } = require("../lib/game"), game = new Game("beginner", "ng", "dark", 0); game.act("o", 40, 0, 1);
+  const g = game.board, i = g.open.findIndex((o, k) => o && B.number(g, k) === 1), mine = B.around(g, i).find((k) => g.mine[k]);
+  assert.equal(game.act("f", mine, 1, 2, 1).on, 1); assert.equal(game.act("f", mine, 1, 2, 1), null); assert.equal(g.flag[mine], 1);
+  const r = game.act("o", i, 2, 3); assert.ok(r === null || r.a === "c");
 });

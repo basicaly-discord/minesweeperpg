@@ -26,14 +26,17 @@ const Sound = (() => {
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = files[k]; g.gain.value = 0.5; s.connect(g).connect(ctx.destination); s.start();
   }
+  // pressing a button, and letting go on a covered square: these do not wait for the server
+  const press = () => on && ctx && tone(210, 150, 28, 0.07);
+  const tap = () => on && ctx && tone(430, 250, 60, 0.16);
   // a: one action as the server reported it; state: "won", "lost" or "playing"
-  function play(a, state) {
+  function play(a, state, tapped) {
     if (!on || !ctx) return;
     if (state === "won") return file("win");
     if (state === "lost") return file("lose");
     if (a.a === "f") return a.on ? tone(520, 880, 60, 0.12) : tone(700, 380, 60, 0.1);
     if (!a.c?.length) return;
-    tone(430, 250, 60, 0.16);
+    if (!tapped) tap();
     // a big opening gets a few lighter ticks as it spreads
     for (let i = 1; i < Math.min(4, 1 + Math.floor(a.c.length / 10)); i++) tone(430 + i * 70, 280, 45, 0.09, i * 0.05);
   }
@@ -42,5 +45,5 @@ const Sound = (() => {
     try { localStorage.setItem("bvforge.sound", on ? "on" : "off"); } catch {}
     return on;
   }
-  return { play, toggle, get on() { return on; } };
+  return { play, press, tap, toggle, get on() { return on; } };
 })();

@@ -1,7 +1,7 @@
 @font-face{font-family:Tektur;src:url(/fonts/Tektur-Regular.ttf);font-weight:400;font-display:swap}
 @font-face{font-family:Tektur;src:url(/fonts/Tektur-Medium.ttf);font-weight:500 900;font-display:swap}
-:root,[data-theme=dark]{color-scheme:dark;--bg:#16171a;--panel:#222428;--ink:#e8eaee;--dim:#8d929c;--line:#33363c;--accent:#8c9eff;--open:#3a3d42;--face:#45484d;--lit:#71767d;--shade:#202225;--grid:#25272a;--strip:url(/img/classic-dark.png)}
-[data-theme=light]{color-scheme:light;--bg:#e6e6e6;--panel:#f6f6f6;--ink:#1c1e22;--dim:#666b73;--line:#c6c8cc;--accent:#2746b8;--open:#c0c0c0;--face:#c0c0c0;--lit:#fff;--shade:#808080;--grid:#808080;--strip:url(/img/classic-light.png)}
+:root,[data-theme=dark]{color-scheme:dark;--bg:#16171a;--panel:#222428;--ink:#e8eaee;--dim:#8d929c;--line:#33363c;--accent:#8c9eff;--hover:#4f5359;--fresh:#565b63;--open:#3a3d42;--face:#45484d;--lit:#71767d;--shade:#202225;--grid:#25272a;--strip:url(/img/classic-dark.png)}
+[data-theme=light]{color-scheme:light;--bg:#e6e6e6;--panel:#f6f6f6;--ink:#1c1e22;--dim:#666b73;--line:#c6c8cc;--accent:#2746b8;--hover:#cdcdcd;--fresh:#dedede;--open:#c0c0c0;--face:#c0c0c0;--lit:#fff;--shade:#808080;--grid:#808080;--strip:url(/img/classic-light.png)}
 *,::before,::after{box-sizing:border-box;border-radius:0!important}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 Tektur,system-ui,sans-serif;font-synthesis:none}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -22,10 +22,13 @@ button{cursor:pointer}button[aria-pressed=true],.go{background:var(--accent);bor
 .smiley{display:grid;place-items:center;width:calc(var(--u)*26);height:calc(var(--u)*26);min-height:0;padding:0;background:var(--face);border:calc(var(--u)*2) solid;border-color:var(--lit) var(--shade) var(--shade) var(--lit);outline:calc(var(--u)*1) solid var(--shade);outline-offset:0}
 .smiley::before{content:"";width:calc(var(--u)*17);height:calc(var(--u)*17);background:url(/img/faces.png) calc(var(--f,0)*var(--u)*-17) 0/calc(var(--u)*68) calc(var(--u)*17);image-rendering:pixelated}
 .smiley:focus-visible{outline:calc(var(--u)*1) solid var(--accent);outline-offset:0}
+.smiley:active::before{transform:translate(calc(var(--u)*.5),calc(var(--u)*.5))}
 .smiley:active{border-color:var(--shade) var(--lit) var(--lit) var(--shade)}
 .board{display:grid;grid-template-columns:repeat(var(--w),var(--cell));grid-auto-rows:var(--cell);width:max-content;border:calc(var(--u)*3) solid;border-color:var(--shade) var(--lit) var(--lit) var(--shade);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .cell{position:relative;background:var(--face);border:calc(var(--cell)*.125) solid;border-color:var(--lit) var(--shade) var(--shade) var(--lit)}
-.cell.open,.cell.down:not(.g){background:var(--open);border-width:2px 0 0 2px;border-color:var(--grid)}
+.board{cursor:default}
+@media(hover:hover){.board.live .cell:not(.open):hover{background:var(--hover)}}
+.cell.open,.cell.wait,.cell.down:not(.g){background:var(--open);border-width:2px 0 0 2px;border-color:var(--grid)}
 .cell.boom{background:#e22}
 .cell.g::after{content:"";position:absolute;inset:0;background:var(--strip) calc(var(--g)*10%) 0/1100% 100% no-repeat}
 .cell.g:not(.open)::after{inset:calc(var(--cell)*-.125)}
@@ -52,3 +55,5 @@ form{display:flex;flex-direction:column;gap:8px;max-width:270px;margin:12px auto
 .heat{display:grid;grid-template-columns:repeat(var(--w),1fr);max-width:420px;border:1px solid var(--line)}.heat i{aspect-ratio:1;background:#ff3b30}
 .cell.now{box-shadow:inset 0 0 0 2px #ffd400;z-index:1}
 #tip{position:fixed;z-index:30;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;background:var(--ink);color:var(--bg);font-size:13px;pointer-events:none}
+.odds .cell:not(.open):not(.g){display:grid;place-items:center;font-size:calc(var(--cell)*.42);line-height:1;color:var(--ink);background:color-mix(in srgb,#ff3b30 calc(var(--risk)*1%),var(--face))}
+.odds .cell.sure:not(.g){background:#2f9e5b;color:#fff}.odds .cell.took{box-shadow:0 0 0 2px #ffd400;z-index:2}

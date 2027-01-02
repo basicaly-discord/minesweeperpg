@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.12.0
+- Quicker clicks: squares press and flags land at once, overlapping mouse buttons count, both buttons chord, no-guess boards are made ahead, and the result no longer waits for saving.
+- The board gives: squares light up under the mouse, sink while held (and around a number you hold), with a soft press sound.
+- New, calmer animations. Losing just shows the mines, nearest first.
+- Guess analysis: see each guess on the board with the mine chance of every square.
+
 ## 5.11.0
 - Full stats after every win, loss or abandoned game, and under every replay: 3BV, 3BV/s, ZiNi with its route, clicks, mouse, guesses and more. Hover a term to see what it means.
 - Guess mode is now Classic: an ordinary random board where only the first square is sure to be safe.

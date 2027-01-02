@@ -6,6 +6,8 @@ const path = require("path");
 const { WebSocketServer } = require("ws");
 const Store = require("./lib/store");
 const App = require("./lib/app");
+const { Pool } = require("./lib/pool");
+const { LEVELS } = require("./lib/game");
 
 const ROOT = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".ttf": "font/ttf" };
@@ -27,8 +29,10 @@ function serve(req, res) {
 
 async function start(env, port) {
   // loading before listening: a server that cannot read its accounts must not go live
-  const app = await App.create(Store.open(env), { secret: String(env.IP_HASH_SECRET || "") });
+  const pool = new Pool(LEVELS);
+  const app = await App.create(Store.open(env), { secret: String(env.IP_HASH_SECRET || ""), pool });
   const server = http.createServer((req, res) => { try { serve(req, res); } catch { res.writeHead(400); res.end("Bad request"); } });
+  server.on("close", () => pool.stop());
   const sockets = new WebSocketServer({ server, maxPayload: 32 * 1024 });
   const perNetwork = new Map();
   const behindProxy = env.RENDER === "true" || env.TRUST_PROXY === "true";
@@ -42,7 +46,7 @@ async function start(env, port) {
     perNetwork.set(ip, count);
     ws.on("close", () => perNetwork.set(ip, perNetwork.get(ip) - 1));
     ws.on("error", () => {});
-    const conn = { ip, user: null, game: null };
+    const conn = { ip, user: null, game: null, push: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)) };
     let tokens = 200, last = Date.now(), queue = Promise.resolve();
     ws.on("message", (raw) => {
       const now = Date.now(); tokens = Math.min(200, tokens + (now - last) / 25); last = now;
