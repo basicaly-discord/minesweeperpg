@@ -253,8 +253,8 @@ function play(main) {
 
 /* ---------- leaderboard and profiles ---------- */
 const playerLink = (n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`;
-function leaderboard(main) {
-  let level = LEVELS[prefs.level] ? prefs.level : "beginner"; // custom boards differ too much to rank
+function leaderboard(main, tab) {
+  let level = tab === "elo" ? "elo" : LEVELS[prefs.level] ? prefs.level : "beginner"; // custom boards differ too much to rank
   main.innerHTML = `<h1>Leaderboard</h1><div class="row">${seg("level", { ...LEVELS, elo: "Elo" }, level)}${seg("mode", MODES, prefs.mode)}</div><div id="rows"></div>`;
   const ask = () => { $("#mode", main).hidden = level === "elo"; send(level === "elo" ? { t: "ratings" } : { t: "leaderboard", level, mode: prefs.mode }); };
   on.ratings = (m) => {
@@ -289,9 +289,9 @@ function leaderboard(main) {
 function profile(main, who) {
   const target = who ? decodeURIComponent(who) : name;
   if (!target) {
-    main.innerHTML = `<h1>Sign in</h1><form><input name="name" placeholder="Name" aria-label="Name" autocomplete="username" maxlength="16" required><input name="pass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required><button class="go" value="login">Sign in</button><button value="register">Create account</button></form><p class="say bad" aria-live="polite"></p><p class="say">Accounts from the old BVForge work here.</p>`;
+    main.innerHTML = `<h1>Sign in</h1><form><input name="name" placeholder="Name" aria-label="Name" autocomplete="username" maxlength="16" required><input name="pass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required><button class="go" value="login">Sign in</button><button value="register">Create account</button></form><p class="say">Please read the <a href="#/rules">rules</a> before you make an account.</p><p class="say bad" aria-live="polite"></p><p class="say">Accounts from the old BVForge work here.</p>`;
     $("form", main).onsubmit = (e) => { e.preventDefault(); const f = e.target; send({ t: e.submitter?.value || "login", name: f.elements.name.value, pass: f.elements.pass.value }); };
-    on.error = (m) => ($(".say", main).textContent = m.text);
+    on.error = (m) => ($(".say.bad", main).textContent = m.text);
     return;
   }
   on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
@@ -422,6 +422,17 @@ function adminPage(main, who) {
   send({ t: "admin" });
 }
 
+function rules(main) {
+  const part = (title, items) => `<article class="reveal"><h2>${title}</h2><ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul></article>`;
+  main.innerHTML = `<h1>Rules</h1><div class="rules">
+    ${part("Fair play", ["Play with your own hands. No bots, solvers, auto clickers or macros.", "Do not change the page or send fake moves to get a better time or more Elo.", "Do not play on someone else's account, or let someone else set times on yours.", "Found a bug that gives an advantage? Tell an admin instead of using it."])}
+    ${part("Accounts", ["One account per person. The site allows one for each network.", "Pick a decent name: nothing hateful or sexual, and do not pretend to be someone else.", "Keep your password to yourself. No admin will ever ask for it."])}
+    ${part("Leaderboard and Elo", ["A time counts from 5 3BV on Beginner, 30 on Intermediate and 100 on Expert.", "Custom boards are not on the leaderboard, but they do give Elo and can be your hardest win.", 'How points work is explained under <a href="#/leaderboard/elo">Elo</a>.'])}
+    ${part("If you break them", ["Unusual games are reported to an admin automatically. A report is not a ban: a person watches the replay first.", "While a game is reported, its time stays off the leaderboard and its Elo waits.", "Cheating can get you banned, for a while or forever. A banned account is signed out and leaves the leaderboard.", "Do not make a new account to get around a ban."])}
+    ${part("How to play", ["Open every square that has no mine. A number tells how many mines touch that square.", "<b>Left click</b> opens, <b>right click</b> places a flag. On a phone, tap to open and hold to flag.", "Click a number that has all its flags to open the squares around it. Both buttons or the middle button work too.", "<b>No guess</b> boards can always be solved by logic. <b>Classic</b> boards are random: only your first square is sure to be safe.", "The smiley or <b>F2</b> starts a new game."])}
+  </div>`;
+  reveal(main);
+}
 function credits(main) {
   main.innerHTML = `<h1>Credits</h1><p>Numbers from Minesweeper graphics by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured for the dark theme and shared under the same licence.</p><p>Font: Tektur, <a href="https://openfontlicense.org">SIL Open Font License</a>.</p>`;
 }
@@ -431,7 +442,7 @@ function render() {
   const [page, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const view = document.createElement("div");
   $("main").replaceChildren(view); scrollTo({ top: 0, behavior: "instant" });
-  ({ leaderboard, profile, replay, credits, admin: adminPage }[page] || play)(view, arg); fade(view);
+  ({ leaderboard, profile, replay, rules, credits, admin: adminPage }[page] || play)(view, arg); fade(view);
   document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", (a.hash.split("/")[1] || "") === (page || "") ? "page" : "false"));
 }
 function theme() {

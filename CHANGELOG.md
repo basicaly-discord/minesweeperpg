@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.19.0
+- Rules page.
+
 ## 5.18.0
 - Elo, from 100 (Beginner) to 2000 (Master), with a line-by-line overview after every game, on profiles and in its own ranking.
 
