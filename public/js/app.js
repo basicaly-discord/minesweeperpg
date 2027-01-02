@@ -6,9 +6,9 @@ const levelName = (r) => LEVELS[r.level] || (r.w ? `Custom ${r.w}×${r.h}, ${r.m
 const secs = (ms) => (ms / 1000).toFixed(2) + "s";
 const day = (t) => (t ? new Date(t).toLocaleDateString() : "—");
 const prefs = {
-  level: "beginner", mode: "ng", theme: "dark", token: "", custom: { w: 20, h: 20, m: 70 }, stats: false,
+  level: "beginner", mode: "ng", theme: "dark", token: "", custom: { w: 20, h: 20, m: 70 }, stats: false, ranked: true,
   load() { try { Object.assign(this, JSON.parse(localStorage.getItem("bvforge") || "{}")); } catch {} },
-  save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token, custom: this.custom, stats: this.stats })); } catch {} },
+  save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token, custom: this.custom, stats: this.stats, ranked: this.ranked })); } catch {} },
 };
 let name = "", socket, waiting = [], on = {};
 const replays = new Map(), asked = new Map(); // number -> promise; number -> how to settle it
@@ -77,13 +77,13 @@ const listen = (target, type, fn, options) => { target.addEventListener(type, fn
 /* ---------- playing ---------- */
 function play(main) {
   const number = (key, label, [lo, hi]) => `<label>${label} <input type="number" name="${key}" min="${lo}" max="${hi}" inputmode="numeric" value="${prefs.custom[key]}"></label>`;
-  main.innerHTML = `<div class="row">${seg("level", { ...LEVELS, custom: "Custom" }, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
+  main.innerHTML = `<div class="row">${seg("level", { ...LEVELS, custom: "Custom" }, prefs.level)}${seg("mode", MODES, prefs.mode)}<label class="switch ranked" title="Off: no Elo, leaderboard or best time" hidden><input type="checkbox" role="switch">Ranked</label></div>
     <form class="row own" hidden>${number("w", "Width", Difficulty.LIMITS.w)}${number("h", "Height", Difficulty.LIMITS.h)}${number("m", "Mines", [1, 1000])}<button class="go">Start</button></form><p class="rating"></p>
-    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="elo" aria-live="polite" hidden></section><label class="switch" hidden><input type="checkbox" role="switch">Advanced stats</label><section class="stats" hidden></section>`;
+    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="elo" aria-live="polite" hidden></section><label class="switch more" hidden><input type="checkbox" role="switch">Advanced stats</label><section class="stats" hidden></section>`;
   const grid = $(".grid", main), box = $(".frame", main), face = $(".smiley", main), panel = $(".stats", main);
   const say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
   // the numbers of a finished game stay out of sight until the switch is on; the choice is remembered
-  const toggle = $(".switch", main), input = $("input", toggle); let round = null;
+  const toggle = $(".more", main), input = $("input", toggle); let round = null;
   const stats = () => { toggle.hidden = !round; if (round && prefs.stats) Stats.show(panel, round); else Stats.hide(panel); };
   input.checked = prefs.stats;
   input.onchange = () => { prefs.stats = input.checked; prefs.save(); stats(); if (prefs.stats) toggle.scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -100,7 +100,7 @@ function play(main) {
     sendTaps();
     round = null; stats(); $(".elo", main).hidden = true;
     n++; over = false; started = 0; path = []; log = { path: [], actions: [] }; ready = false; clearInterval(timer); setFace(0); say(""); clock(0);
-    send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ...(prefs.level === "custom" && prefs.custom) });
+    send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ranked: prefs.ranked, ...(prefs.level === "custom" && prefs.custom) });
   };
   const flush = () => { if (path.length && live()) send({ t: "path", n, path: path.splice(0, 300) }); };
   const post = (a, i, more) => send({ t: "act", n, a, i, ...(finger && { touch: 1 }), at: now(), path: path.splice(0, 400), ...more });
@@ -202,6 +202,9 @@ function play(main) {
   segClick($("#level", main), (v) => { prefs.level = v; prefs.save(); chosen(); fresh(); });
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); chosen(); fresh(); });
   chosen();
+  // guests have nothing to rank, so they do not see the switch
+  const ranked = $(".ranked", main), box2 = $("input", ranked); ranked.hidden = !name; box2.checked = prefs.ranked;
+  box2.onchange = () => { prefs.ranked = box2.checked; prefs.save(); fresh(); };
 
   on.new = (m) => {
     if (m.n !== n) return;
@@ -234,8 +237,8 @@ function play(main) {
   };
   on.saved = (m) => {
     const spot = m.n === n && over && $(".say span", main);
-    if (spot && !m.failed && $(".elo", main).hidden) { $(".elo", main).innerHTML = "<p>Working out your Elo…</p>"; $(".elo", main).hidden = false; }
-    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${m.low ? ` This board was only ${m.low} 3BV, and times count from ${m.min}.` : view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
+    if (spot && !m.failed && !m.casual && $(".elo", main).hidden) { $(".elo", main).innerHTML = "<p>Working out your Elo…</p>"; $(".elo", main).hidden = false; }
+    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${m.casual ? " Unranked." : m.low ? ` This board was only ${m.low} 3BV, and times count from ${m.min}.` : view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
   };
   on.elo = (m) => {
     if (!m.held) rated(m.after);
@@ -243,7 +246,7 @@ function play(main) {
     el.innerHTML = eloBox(m); el.hidden = false; fade(el);
   };
   on.connected = fresh;
-  on.auth = () => { if (!started) fresh(); };
+  on.auth = () => { ranked.hidden = false; if (!started) fresh(); };
   on.lost = () => { ready = false; clearInterval(timer); say("Connection lost. Reconnecting…", true); };
   const ticker = setInterval(() => { flush(); sendTaps(); }, 1000);
   cleanup.push(() => { sendTaps(); clearInterval(timer); clearInterval(ticker); clearTimeout(hold); });
@@ -300,7 +303,7 @@ function profile(main, who) {
       ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
       ${p.hardest ? `<h2>Hardest win</h2><div class="cards bests"><article class="reveal${p.hardest.w > 16 ? " wide" : ""}"><h3>${Difficulty.text(p.hardest.worth)} <b>${secs(p.hardest.ms)}</b></h3><p>${levelName(p.hardest)} · ${MODES[p.hardest.mode]}</p><div class="slot" data-run="${p.hardest.id}"></div><a href="#/replay/${p.hardest.id}">Full replay and stats</a></article></div>` : ""}
       ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
-      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
+      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${r.casual ? "Unranked" : r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : admin ? `<a href="#/admin/${encodeURIComponent(p.name)}">${p.banned ? "Banned. Manage" : "Ban or manage"} in Admin</a>` : ""}`;
     fade(main); reveal(main);
     // each board loads when it comes near the screen
@@ -427,7 +430,7 @@ function rules(main) {
   main.innerHTML = `<h1>Rules</h1><div class="rules">
     ${part("Fair play", ["Play with your own hands. No bots, solvers, auto clickers or macros.", "Do not change the page or send fake moves to get a better time or more Elo.", "Do not play on someone else's account, or let someone else set times on yours.", "Found a bug that gives an advantage? Tell an admin instead of using it."])}
     ${part("Accounts", ["One account per person. The site allows one for each network.", "Pick a decent name: nothing hateful or sexual, and do not pretend to be someone else.", "Keep your password to yourself. No admin will ever ask for it."])}
-    ${part("Leaderboard and Elo", ["A time counts from 5 3BV on Beginner, 30 on Intermediate and 100 on Expert.", "Custom boards are not on the leaderboard, but they do give Elo and can be your hardest win.", 'How points work is explained under <a href="#/leaderboard/elo">Elo</a>.'])}
+    ${part("Leaderboard and Elo", ["A time counts from 5 3BV on Beginner, 30 on Intermediate and 100 on Expert.", "Custom boards are not on the leaderboard, but they do give Elo and can be your hardest win.", 'Turn <b>Ranked</b> off to play without Elo, leaderboard or best times. It is set when a game starts, and turning it off or on starts a new one.', 'How points work is explained under <a href="#/leaderboard/elo">Elo</a>.'])}
     ${part("If you break them", ["Unusual games are reported to an admin automatically. A report is not a ban: a person watches the replay first.", "While a game is reported, its time stays off the leaderboard and its Elo waits.", "Cheating can get you banned, for a while or forever. A banned account is signed out and leaves the leaderboard.", "Do not make a new account to get around a ban."])}
     ${part("How to play", ["Open every square that has no mine. A number tells how many mines touch that square.", "<b>Left click</b> opens, <b>right click</b> places a flag. On a phone, tap to open and hold to flag.", "Click a number that has all its flags to open the squares around it. Both buttons or the middle button work too.", "<b>No guess</b> boards can always be solved by logic. <b>Classic</b> boards are random: only your first square is sure to be safe.", "The smiley or <b>F2</b> starts a new game."])}
   </div>`;

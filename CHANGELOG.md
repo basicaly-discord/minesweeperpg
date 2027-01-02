@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.20.0
+- Ranked switch: play without Elo, leaderboard or best times.
+
 ## 5.19.0
 - Rules page.
 

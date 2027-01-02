@@ -101,3 +101,11 @@ test("difficulty: standard levels rank in order and a one-click trick board is w
   assert.deepEqual(s.map(D.name), ["Easy", "Medium", "Hard"]);
   assert.equal(D.name(D.earned(50, 40, 1000, 3)), "Easy"); assert.match(D.name(D.earned(50, 40, 620, 500)), /Skull/);
 });
+test("an unranked win is saved with its replay but gives no Elo, leaderboard place, best time or hardest win", async () => {
+  const { app, pass } = await setup(), conn = { ip: "8", got: [], push: (m) => conn.got.push(m) }; await app.handle(conn, { t: "login", name: "Veteran", pass: "secret123" });
+  const handle = app.handle, off = { handle: (c, m) => handle(c, m.t === "new" ? { ...m, ranked: false } : { ...m, ranked: true }) };
+  const done = await win(off, conn, pass, 1); await app.checked(); assert.equal(done.saved.casual, true); assert.equal(done.saved.ranked, false);
+  const p = await app.handle(conn, { t: "profile", name: "Veteran" }); assert.equal(p.elo, 100); assert.equal(p.hardest, null); assert.equal(p.stats[0].best, null); assert.equal(p.runs[0].casual, true);
+  assert.equal(conn.got.some((m) => m.t === "elo"), false); assert.equal((await app.handle(conn, { t: "leaderboard", level: "beginner", mode: "ng" })).rows.length, 0); assert.equal((await app.handle(conn, { t: "replay", id: done.saved.id })).t, "replay");
+  await win(app, conn, pass, 2); await app.checked(); assert.equal(conn.got.at(-1).t === "elo" || conn.got.some((m) => m.t === "elo"), true);
+});
