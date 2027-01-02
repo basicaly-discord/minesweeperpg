@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.16.0
+- Auto clickers are noticed live, also in short, lost or abandoned games. Reported times wait off the leaderboard.
+- Leaderboard times need at least 5, 30 or 100 3BV.
+
 ## 5.15.0
 - Admin page: reports of suspicious games with their replays, bans and unbans.
 - One account for each network.

@@ -83,6 +83,7 @@ function play(main) {
   clock(0); Led.set($(".mines", main), 0);
 
   const fresh = () => {
+    sendTaps();
     left = started && !over ? { n, ms: now(), w: view.w, h: view.h, ...log } : null;
     n++; over = false; started = 0; path = []; log = { path: [], actions: [] }; ready = false; clearInterval(timer); setFace(0); say(""); clock(0);
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ...(prefs.level === "custom" && prefs.custom) });
@@ -124,6 +125,11 @@ function play(main) {
   };
   const sink = (i) => { if (view) Board.press(grid, view, over ? null : i); };
 
+  // every press on the board is noted, also ones that do nothing: this is what gives an auto clicker away
+  let taps = [];
+  listen(grid, "mousedown", (e) => { if (taps.length < 300) taps.push([Math.round(performance.now()), -1, e.button]); });
+  listen(window, "mouseup", (e) => { const t = taps.findLast((x) => x[2] === e.button && x[1] < 0); if (t) t[1] = Math.round(performance.now() - t[0]); });
+  const sendTaps = () => { if (taps.length && name && socket?.readyState === 1) send({ t: "taps", taps: taps.splice(0) }); else taps = taps.slice(-100); };
   let leftDown = null, both = false; // leftDown: the square where the left button went down
   listen(window, "pointermove", (e) => {
     if (!view || e.pointerType === "touch") return;
@@ -215,13 +221,13 @@ function play(main) {
   };
   on.saved = (m) => {
     const spot = m.n === n && over && $(".say span", main);
-    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
+    if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${m.low ? ` This board was only ${m.low} 3BV, and times count from ${m.min}.` : view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
   };
   on.connected = fresh;
   on.auth = () => { if (!started) fresh(); };
   on.lost = () => { ready = false; clearInterval(timer); say("Connection lost. Reconnecting…", true); };
-  const ticker = setInterval(flush, 1000);
-  cleanup.push(() => { clearInterval(timer); clearInterval(ticker); clearTimeout(hold); });
+  const ticker = setInterval(() => { flush(); sendTaps(); }, 1000);
+  cleanup.push(() => { sendTaps(); clearInterval(timer); clearInterval(ticker); clearTimeout(hold); });
   play.theme = () => { if (started && !over) send({ t: "theme", n, theme: prefs.theme, at: now() }); else if (ready && !started) fresh(); };
   if (socket?.readyState === 1) fresh();
 }
@@ -237,6 +243,7 @@ function leaderboard(main) {
   on.leaderboard = (m) => {
     if (m.level !== level || m.mode !== prefs.mode) return;
     $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button> <a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
+    $("#rows", main).insertAdjacentHTML("beforeend", `<p class="say">Only boards of at least ${m.min} 3BV count here.</p>`);
     fade($("#rows", main));
   };
   $("#rows", main).onclick = (e) => {
@@ -370,9 +377,9 @@ function adminPage(main, who) {
   on.error = (m) => { done = ""; say(m.text, true); };
   on.admin = (m) => {
     office(true, m.reports.length); say(done); done = "";
-    $(".lists", main).innerHTML = `<h2>Reports</h2><p class="say">Signs of a program playing. They are hints, not proof: watch the replay before you ban.</p>
+    $(".lists", main).innerHTML = `<h2>Reports</h2><p class="say">Signs of a program playing. They are hints, not proof: watch the replay before you ban. A reported time stays off the leaderboard until you dismiss the report.</p>
       ${m.reports.length ? m.reports.map((r) => `<article class="report"><h3>${playerLink(r.name)} <small>${new Date(r.at).toLocaleString()}</small></h3>
-        <p>${r.run ? `${levelName(r.run)} · ${MODES[r.run.mode]} · ${r.run.won ? secs(r.run.ms) : "Lost"}` : "Game no longer saved"}${r.touch ? " · says it is a touch screen" : ""}</p><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
+        <p>${r.run ? `${levelName(r.run)} · ${MODES[r.run.mode]} · ${r.run.won ? secs(r.run.ms) : "Lost"}` : r.alone ? "A game that was left before the end, so there is no replay" : "Game no longer saved"}${r.touch ? " · says it is a touch screen" : ""}</p><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
         ${r.run ? `<button data-pv="${r.id}">Watch</button>` : ""} <button data-ban="${esc(r.name)}">Ban…</button> <button data-drop="${r.id}">Dismiss</button><div class="slot"></div></article>`).join("") : "<p>Nothing suspicious.</p>"}
       <h2>Banned players</h2>${m.banned.length ? `<table><tr><th>Player</th><th>Until</th><th>Reason</th><th>By</th><th></th></tr>${m.banned.map((b) => `<tr><td>${playerLink(b.name)}</td><td>${b.until > Date.now() + 50 * 365 * 864e5 ? "Forever" : day(b.until)}</td><td>${esc(b.reason)}</td><td>${esc(b.by)}</td><td><button data-unban="${esc(b.name)}">Unban</button></td></tr>`).join("")}</table>` : "<p>Nobody is banned.</p>"}`;
   };

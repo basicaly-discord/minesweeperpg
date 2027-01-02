@@ -67,3 +67,27 @@ test("one account for each network, IPv6 blocks included", async () => {
   assert.equal((await reg("Six", "2001:db8:1:2:aaaa::1")).t, "auth"); assert.equal((await reg("Six2", "2001:db8:1:2:bbbb::9")).t, "error"); assert.equal((await reg("Six3", "2001:db8:1:3::9")).t, "auth");
   const both = await Promise.all([reg("Race1", "7.7.7.7"), reg("Race2", "7.7.7.7")]); assert.equal(both.filter((r) => r.t === "auth").length, 1);
 });
+const tapping = (n, gap, hold, wobble = 0) => { const rand = seeded(9); let t = 1000; return Array.from({ length: n }, () => [(t += gap * (1 + (rand() - 0.5) * wobble)), hold * (1 + (rand() - 0.5) * wobble), 0]); };
+test("auto clickers are noticed by speed, hold or rhythm; a fast person is not", () => {
+  const { clicking } = require("../lib/watch"), kinds = (t) => clicking(t).map((x) => x.kind);
+  assert.ok(kinds(tapping(60, 50, 1)).includes("clicker")); assert.ok(kinds(tapping(30, 100, 1)).includes("hold")); assert.ok(kinds(tapping(40, 120, 60)).includes("steady"));
+  assert.deepEqual(kinds(tapping(200, 110, 70, 0.6)), []); assert.deepEqual(kinds(tapping(200, 400, 5)), []);
+});
+test("an auto clicker is reported after a quick loss with its replay, and in a game that was left", async () => {
+  const { app, join } = await setup(), boss = await join("X_x"), bob = await join("Bob"), start = (n) => app.handle(bob, { t: "new", n, level: "beginner", mode: "g", theme: "dark" });
+  await start(1); await app.handle(bob, { t: "act", n: 1, a: "o", i: 0, at: 0 }); await app.handle(bob, { t: "taps", taps: tapping(40, 50, 1) });
+  assert.equal(boss.got.length, 0); await app.handle(bob, { t: "act", n: 1, a: "o", i: bob.game.board.mine.indexOf(1), at: 5 });
+  const { id } = await bob.saving; await new Promise((r) => setTimeout(r, 20)); await app.checked();
+  assert.equal(boss.got.at(-1).t, "alert"); let list = (await app.handle(boss, { t: "admin" })).reports; assert.equal(list.length, 1); assert.equal(list[0].run.id, id);
+  await start(2); await app.handle(bob, { t: "act", n: 2, a: "o", i: 0, at: 0 }); await app.handle(bob, { t: "taps", taps: tapping(40, 50, 1) }); await start(3); await app.checked();
+  list = (await app.handle(boss, { t: "admin" })).reports; assert.equal(list.length, 2); assert.equal(list[0].alone, true);
+});
+test("reported times and boards with too little 3BV stay off the leaderboard; dismissing brings the time back", async () => {
+  const store = Store.localStore(), run = (id, uid, bbbv) => ({ id, uid, name: uid, level: "beginner", mode: "g", won: true, ranked: true, ms: 5000 + id, bbbv, at: 1 });
+  store.data["ms:users"] = Object.fromEntries(["X_x", "Lucky", "Fair", "Sus"].map((n) => [n, { id: n, name: n, salt: "s", hash: crypto.scryptSync("secret123", "s", 32).toString("hex") }]));
+  store.data["bv5:runs"] = { 1: run(1, "Lucky", 4), 2: run(2, "Fair", 5), 3: run(3, "Sus", 20) }; store.data["bv5:reports"] = { 3: { id: 3, uid: "Sus", name: "Sus", reasons: [], at: 1 } };
+  const app = await App.create(store, { secret: "k" }), boss = { ip: "1" }; await app.handle(boss, { t: "login", name: "X_x", pass: "secret123" });
+  const names = async () => (await app.handle({}, { t: "leaderboard", level: "beginner", mode: "g" })).rows.map((r) => r.name);
+  assert.deepEqual(await names(), ["Fair"]); assert.equal((await app.handle({}, { t: "profile", name: "Lucky" })).stats.length, 0);
+  await app.handle(boss, { t: "admin_dismiss", id: 3 }); assert.deepEqual(await names(), ["Fair", "Sus"]);
+});
