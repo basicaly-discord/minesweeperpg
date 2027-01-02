@@ -1,7 +1,5 @@
 # BVForge
 
-Learn Minesweeper patterns, practice them on real boards and find your weak spots.
+Classic Minesweeper: three levels, no-guess or guess, a leaderboard, profiles and replays.
 
-`npm start` runs it, `npm test` checks it. The site is in `public/`.
-
-The previous multiplayer game is kept at the tag `classic-3.22.0`.
+`npm start` runs it, `npm test` checks it. New data is stored under `bv5:` in Redis; accounts from earlier versions are read and never written.

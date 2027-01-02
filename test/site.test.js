@@ -1,53 +1,63 @@
 "use strict";
-const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs"), path = require("path");
-const S = require("../public/js/solver"), Lesson = require("../public/js/lesson"), { PATTERNS, SKILLS } = require("../public/js/patterns");
+const test = require("node:test"), assert = require("node:assert/strict"), crypto = require("crypto");
+const B = require("../lib/board"), App = require("../lib/app"), Store = require("../lib/store"), { LEVELS } = require("../lib/game");
 
-test("every lesson board, turned every way, is provable and teaches its own pattern", () => {
-  for (const p of PATTERNS) for (const rows of p.boards) for (let way = 0; way < 8; way++) {
-    const l = Lesson.build(Lesson.turn(rows, way)), where = `${p.id} ${rows.join("/")} ${way}`;
-    assert.ok(l.safe.size + l.mines.size, where);
-    assert.ok(l.by.has(p.skill), `${where} uses ${[...l.by]}`);
-    for (const i of l.safe) assert.equal(l.game.mine[i], 0, where);
-    for (const i of l.mines) assert.equal(l.game.mine[i], 1, where);
+const seeded = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+test("no-guess boards really need no guess, on every level", () => {
+  for (const [level, { w, h, m }] of Object.entries(LEVELS)) for (let k = 1; k <= 3; k++) {
+    const start = Math.floor(w * h / 2), g = B.noGuess(w, h, m, start, seeded(k * 97));
+    assert.ok(g, level); assert.equal(g.mine.reduce((a, b) => a + b), m); assert.equal(g.mine[start], 0); assert.ok(B.solvable(g, start));
   }
 });
-test("the step-by-step explanation reaches every answer", () => {
-  for (const p of PATTERNS) {
-    const l = Lesson.build(p.boards[0]), steps = Lesson.steps(p.boards[0]), last = steps[steps.length - 1];
-    assert.deepEqual([last.safe.length, last.mines.length], [l.safe.size, l.mines.size], p.id);
+
+async function setup() {
+  const store = Store.localStore();
+  const salt = "abc", old = { id: "old1", name: "Veteran", salt, hash: crypto.scryptSync("secret123", salt, 32).toString("hex"), gold: 500, created: 5 };
+  store.data["ms:users"] = { old1: old };
+  let now = 1_000_000;
+  const app = await App.create(store, { secret: "s", clock: () => now });
+  return { store, app, old: JSON.stringify(store.data["ms:users"]), pass: (ms) => (now += ms) };
+}
+async function win(app, conn, pass, n) {
+  await app.handle(conn, { t: "new", n, level: "beginner", mode: "ng", theme: "light" });
+  let r = await app.handle(conn, { t: "act", n, a: "o", i: 40, at: 0, path: [[0, 4.5, 4.5, 1], [0, 4.5, 4.5, 0], [0, 4, 4, 0]] });
+  for (let i = 0; i < 81 && r.state === "playing"; i++) {
+    if (conn.game.board.open[i] || conn.game.board.mine[i]) continue;
+    pass(400);
+    r = (await app.handle(conn, { t: "act", n, a: "o", i, at: conn.game.last + 400, path: [] })) || r;
   }
-  assert.equal(new Set(PATTERNS.map((p) => p.id)).size, PATTERNS.length);
+  return r;
+}
+test("old accounts sign in, old data is never written, and a win reaches the board, profile and replay", async () => {
+  const { app, store, old, pass } = await setup(), conn = { ip: "1.1.1.1" };
+  assert.equal((await app.handle(conn, { t: "login", name: "veteran", pass: "nope99" })).t, "error");
+  const auth = await app.handle(conn, { t: "login", name: "veteran", pass: "secret123" });
+  assert.equal(auth.name, "Veteran");
+  assert.equal((await app.handle({ ip: "2" }, { t: "resume", token: auth.token })).name, "Veteran");
+  assert.equal((await app.handle(conn, { t: "register", name: "VETERAN", pass: "whatever1" })).t, "error");
+  const done = await win(app, conn, pass, 1);
+  assert.equal(done.t, "act"); assert.equal(done.state, "won"); assert.ok(done.saved.ranked);
+  const top = await app.handle(conn, { t: "leaderboard", level: "beginner", mode: "ng" });
+  assert.equal(top.rows[0].name, "Veteran");
+  const { replay } = await app.handle(conn, { t: "replay", id: done.saved.id });
+  assert.equal(replay.themes[0][1], "light"); assert.deepEqual(replay.path.slice(0, 3), [[0, 4.5, 4.5, 1], [0, 4.5, 4.5, 0], [0, 4, 4, 0]]); assert.equal(replay.mines.length, 10);
+  assert.equal((await app.handle(conn, { t: "profile", name: "Veteran" })).stats[0].won, 1);
+  assert.equal(JSON.stringify(store.data["ms:users"]), old);
+  assert.deepEqual(Object.keys(store.data).filter((k) => !k.startsWith("bv5:")), ["ms:users"]);
 });
-test("the solver never calls a mine safe or a safe square a mine", () => {
-  let seed = 11; const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  for (let t = 0; t < 600; t++) {
-    const g = S.random(9, 9, 10 + (t % 8), Math.floor(rand() * 81), rand); S.reveal(g, g.start);
-    const known = new Set();
-    for (let more = true; more; ) {
-      more = false;
-      for (const d of S.deduce(g, known)) {
-        for (const i of d.safe) { assert.equal(g.mine[i], 0, d.id); if (!g.open[i]) { S.reveal(g, i); more = true; } }
-        for (const i of d.mines) { assert.equal(g.mine[i], 1, d.id); if (!known.has(i)) { known.add(i); more = true; } }
-        if (more) break;
-      }
-    }
-  }
+test("mines are not sent while a game is running, and guests save nothing", async () => {
+  const { app, store, pass } = await setup(), conn = { ip: "3" };
+  await app.handle(conn, { t: "new", n: 1, level: "expert", mode: "g", theme: "dark" });
+  const first = await app.handle(conn, { t: "act", n: 1, a: "o", i: 0, at: 0 });
+  assert.equal(first.state, "playing"); assert.equal(first.mines, undefined);
+  const done = await win(app, conn, pass, 2);
+  assert.equal(done.saved, null); assert.equal(store.data["bv5:runs"], undefined);
 });
-test("practice boards can be made for every pattern, without guesses", () => {
-  let seed = 5; const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  for (const id of Object.keys(SKILLS)) {
-    const made = S.generate(9, 9, 10, id, 4000, rand);
-    assert.ok(made, id); assert.ok(S.solve(made.game).solved, id);
-    if (id !== "clear" && id !== "count") assert.ok(S.deduce({ ...made.game, open: made.moment.open }, new Set(made.moment.known)).some((d) => d.id === id), id);
-  }
-});
-test("the server serves the site and nothing above it", async (t) => {
-  const server = require("../server"); await new Promise((r) => server.listen(0, r));
+test("the server serves the page and nothing else from the folder", async (t) => {
+  const server = await require("../server").start({}, 0);
   t.after(() => server.close());
   const get = (u) => fetch(`http://127.0.0.1:${server.address().port}${u}`, { redirect: "manual" });
-  for (const u of ["/", "/js/app.js", "/img/classic-dark.png", "/play/google992d1737a67504a2.html"]) assert.equal((await get(u)).status, 200, u);
-  for (const u of ["/server.js", "/%2e%2e%2fpackage.json", "/play", "/users/abc"]) assert.equal((await get(u)).status, 302, u);
-
-  const version = require("../package.json").version;
-  assert.ok(fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8").includes(`BVForge v${version}`));
+  for (const u of ["/", "/js/app.js", "/img/classic-dark.png", "/img/faces.svg"]) assert.equal((await get(u)).status, 200, u);
+  for (const u of ["/server.js", "/lib/app.js", "/%2e%2e%2fpackage.json"]) assert.equal((await get(u)).status, 302, u);
+  assert.ok((await (await get("/")).text()).includes(`BVForge v${require("../package.json").version}`));
 });

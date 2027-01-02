@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.0.0
+- A pure Minesweeper site: three levels, no-guess and guess modes, classic light and dark, leaderboard, profiles and exact-mouse replays.
+
 ## 4.2.0
 - Classic Minesweeper tiles and numbers (light and dark); other number sets removed.
 - Catalogue grown to 25 patterns, easy to hard, each with a preview and a step-by-step explanation.
