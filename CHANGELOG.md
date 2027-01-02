@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.15.0
+- Admin page: reports of suspicious games with their replays, bans and unbans.
+- One account for each network.
+
 ## 5.14.0
 - Custom boards from 8x8 to 50x40, each with a difficulty rating.
 - Profiles show the highest difficulty beaten, with that win ready to play.

@@ -1,0 +1,69 @@
+"use strict";
+const test = require("node:test"), assert = require("node:assert/strict"), crypto = require("crypto");
+const App = require("../lib/app"), Store = require("../lib/store"), { inspect } = require("../lib/watch"), { Game } = require("../lib/game"), B = require("../lib/board");
+const seeded = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
+// plays an intermediate board; style decides how the mouse and the clicks behave
+function played(style, seed = 5) {
+  const rand = seeded(seed), game = new Game("intermediate", "g", "dark", 0), w = 16; let now = 1000, x = 8, y = 8;
+  const click = (i) => {
+    const gap = style === "person" ? 350 + rand() * 900 : style === "fast" ? 45 : 400, t0 = game.last, tx = (i % w) + 0.5, ty = Math.floor(i / w) + 0.5, steps = style === "jump" ? 0 : 12, bend = style === "person" ? 0.3 + rand() * 0.8 : 0;
+    const d = Math.hypot(tx - x, ty - y) || 1, path = [];
+    for (let k = 1; k <= steps; k++) { const f = k / steps, b = Math.sin(f * Math.PI) * bend; path.push([t0 + gap * f * 0.9, x + (tx - x) * f + ((ty - y) / d) * b, y + (ty - y) * f - ((tx - x) / d) * b, 0]); }
+    now += gap; game.move([...path, [t0 + gap, tx, ty, 1]], now); x = tx; y = ty; game.act("o", i, game.started ? t0 + gap : 0, now);
+  };
+  click(136);
+  // a person works near the last click; order matters little to the checks, so squares are taken in a fixed shuffle
+  const todo = game.board.mine.flatMap((m, i) => (m ? [] : [i])).map((i) => [rand(), i]).sort((a, b) => a[0] - b[0]);
+  for (const [, i] of todo) if (game.state === "playing" && !game.board.open[i]) click(i);
+  return { w: 16, h: 16, mines: game.mines(), actions: game.actions, path: game.path, ms: game.ms, won: true, bbbv: game.bbbv() };
+}
+const kinds = (r) => inspect(r).map((x) => x.kind);
+test("the watcher: programs are noticed, a person is not, touch is not blamed for having no route", () => {
+  assert.deepEqual(kinds(played("person")), []);
+  assert.ok(kinds(played("robot")).includes("route")); assert.ok(kinds(played("robot")).includes("rhythm"));
+  assert.ok(kinds(played("jump")).includes("jump")); assert.ok(!kinds({ ...played("jump"), touch: true }).includes("jump"));
+  const fast = kinds(played("fast")); assert.ok(fast.includes("speed") && fast.includes("3bv") && fast.includes("guess"), String(fast));
+});
+
+async function setup(check) {
+  const store = Store.localStore(), make = (id, name, more) => ({ id, name, salt: "s", hash: crypto.scryptSync("secret123", "s", 32).toString("hex"), created: 1, ...more });
+  store.data["ms:users"] = { a: make("a", "X_x"), b: make("b", "Bob"), c: make("c", "OldBan", { bannedUntil: 9e15 }) };
+  const before = JSON.stringify(store.data["ms:users"]), app = await App.create(store, { secret: "k", check });
+  const join = async (name, ip = name) => { const conn = { ip, got: [], push: (m) => conn.got.push(m) }; conn.reply = await app.handle(conn, { t: "login", name, pass: "secret123" }); return conn; };
+  return { app, store, before, join };
+}
+test("only the existing X_x is an admin, and nobody can register the name", async () => {
+  const { app, join } = await setup(), boss = await join("x_X"), bob = await join("Bob");
+  assert.equal(boss.reply.admin, true); assert.equal(bob.reply.admin, undefined);
+  for (const t of ["admin", "admin_dismiss", "admin_ban", "admin_unban"]) assert.equal(await app.handle(bob, { t, name: "X_x", id: 1 }), null);
+  const empty = await App.create(Store.localStore(), { secret: "k" });
+  assert.match((await empty.handle({ ip: "1" }, { t: "register", name: "X_X", pass: "secret123" })).text, /reserved/);
+});
+test("a ban signs the player out, hides them and blocks signing in; unban undoes it; old data is not written", async () => {
+  const { app, store, before, join } = await setup(), boss = await join("X_x"), bob = await join("Bob"), token = bob.reply.token;
+  const r = await app.handle(boss, { t: "admin_ban", name: "bob", reason: "Bot", days: 7 });
+  assert.ok(r.banned.some((b) => b.name === "Bob" && b.reason === "Bot")); assert.equal(bob.user, null); assert.equal(bob.got.at(-1).t, "signedout");
+  assert.match((await join("Bob")).reply.text, /banned until .* Reason: Bot/); assert.equal((await app.handle({ ip: "z" }, { t: "resume", token })).t, "signedout");
+  assert.equal((await app.handle({ ip: "z" }, { t: "profile", name: "Bob" })).t, "error"); assert.equal((await app.handle(boss, { t: "profile", name: "Bob" })).banned, true);
+  assert.match((await app.handle(boss, { t: "admin_ban", name: "X_x" })).text, /admin/);
+  await app.handle(boss, { t: "admin_unban", name: "Bob" }); assert.equal((await join("Bob")).reply.t, "auth");
+  // a ban from the earlier version can be lifted too, and everything survives a restart
+  assert.equal((await join("OldBan")).reply.t, "error"); await app.handle(boss, { t: "admin_unban", name: "OldBan" });
+  const again = await App.create(store, { secret: "k" }); assert.equal((await again.handle({ ip: "q" }, { t: "login", name: "OldBan", pass: "secret123" })).t, "auth");
+  assert.equal(JSON.stringify(store.data["ms:users"]), before);
+});
+test("a suspicious game reaches the admin at once and can be dismissed", async () => {
+  const { app, join } = await setup(async () => [{ kind: "speed", text: "99 clicks" }]), boss = await join("X_x"), bob = await join("Bob");
+  await app.handle(bob, { t: "new", n: 1, level: "beginner", mode: "g", theme: "dark" }); await app.handle(bob, { t: "act", n: 1, a: "o", i: 0, at: 0 });
+  await app.handle(bob, { t: "act", n: 1, a: "o", i: bob.game.board.mine.indexOf(1), at: 5 }); const { id } = await bob.saving; await app.checked();
+  assert.equal(boss.got.at(-1).t, "alert"); assert.equal(boss.got.at(-1).reports, 1); assert.equal(bob.got.some((m) => m.t === "alert"), false);
+  const list = await app.handle(boss, { t: "admin" }); assert.equal(list.reports[0].run.id, id); assert.equal(list.reports[0].name, "Bob");
+  assert.equal((await app.handle(boss, { t: "admin_dismiss", id })).reports.length, 0);
+});
+test("one account for each network, IPv6 blocks included", async () => {
+  const { app } = await setup(), reg = (name, ip) => app.handle({ ip }, { t: "register", name, pass: "secret123" });
+  assert.equal((await reg("First", "5.5.5.5")).t, "auth"); assert.match((await reg("Second", "5.5.5.5")).text, /already an account/); assert.equal((await reg("Third", "5.5.5.6")).t, "auth");
+  assert.equal((await reg("Six", "2001:db8:1:2:aaaa::1")).t, "auth"); assert.equal((await reg("Six2", "2001:db8:1:2:bbbb::9")).t, "error"); assert.equal((await reg("Six3", "2001:db8:1:3::9")).t, "auth");
+  const both = await Promise.all([reg("Race1", "7.7.7.7"), reg("Race2", "7.7.7.7")]); assert.equal(both.filter((r) => r.t === "auth").length, 1);
+});

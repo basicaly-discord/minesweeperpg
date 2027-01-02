@@ -34,13 +34,22 @@ function connect() {
   };
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === "auth") { name = m.name; prefs.token = m.token; prefs.save(); $("#me").textContent = name; if (location.hash === "#/profile") render(); on.auth?.(); }
-    else if (m.t === "signedout") { name = ""; prefs.token = ""; prefs.save(); $("#me").textContent = "Sign in"; if (location.hash === "#/profile") render(); }
+    if (m.t === "auth") { name = m.name; prefs.token = m.token; prefs.save(); $("#me").textContent = name; office(m.admin, m.reports); if (location.hash === "#/profile") render(); on.auth?.(); }
+    else if (m.t === "alert") { office(true, m.reports); notice(m.text); on.alert?.(); }
+    else if (m.t === "signedout") { if (m.text) notice(m.text); office(false); name = ""; prefs.token = ""; prefs.save(); $("#me").textContent = "Sign in"; if (location.hash === "#/profile") render(); }
     else if (m.t === "replay") settle(m.replay.id, "resolve", m.replay);
     else if (m.t === "error" && m.replay !== undefined) settle(Number(m.replay), "reject", m.text);
     else on[m.t]?.(m);
   };
   socket.onclose = () => { waiting = []; [...asked.keys()].forEach((id) => settle(id, "reject", "Connection lost. Try again.")); on.lost?.(); setTimeout(connect, 1500); };
+}
+
+// the admin link, with the number of reports waiting
+let admin = false;
+function office(is, count = 0) { admin = Boolean(is); const a = $("#office"); a.hidden = !admin; a.textContent = count ? `Admin (${count})` : "Admin"; }
+function notice(text) {
+  const el = document.createElement("div"); el.className = "notice"; el.setAttribute("role", "status"); el.textContent = text;
+  document.body.append(el); fade(el); setTimeout(() => el.remove(), 6000);
 }
 
 const seg = (id, options, now) => `<span class="seg" id="${id}">${Object.entries(options).map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === now}">${label}</button>`).join("")}</span>`;
@@ -79,7 +88,7 @@ function play(main) {
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ...(prefs.level === "custom" && prefs.custom) });
   };
   const flush = () => { if (path.length && live()) send({ t: "path", n, path: path.splice(0, 300) }); };
-  const post = (a, i, more) => send({ t: "act", n, a, i, at: now(), path: path.splice(0, 400), ...more });
+  const post = (a, i, more) => send({ t: "act", n, a, i, ...(finger && { touch: 1 }), at: now(), path: path.splice(0, 400), ...more });
 
   // what a click does shows at once; the server then says what was under the square
   const open = (i) => {
@@ -146,9 +155,10 @@ function play(main) {
   });
   listen(window, "blur", () => { leftDown = null; both = false; sink(null); });
   // touch: tap opens, hold flags
-  let hold = 0, touch = null;
+  let hold = 0, touch = null, finger = false;
   listen(grid, "pointerdown", (e) => {
-    if (e.pointerType === "mouse" || !live()) return;
+    if (e.pointerType === "mouse" || !live()) { finger = false; return; }
+    finger = true;
     const m = measure(), i = cellAt(e, m); sample(e, 1, m); touch = i; sink(i); setFace(1);
     clearTimeout(hold); hold = setTimeout(() => { touch = null; sink(null); navigator.vibrate?.(15); view.cells[i] ? open(i) : flag(i); }, 260);
   });
@@ -256,7 +266,7 @@ function profile(main, who) {
       ${p.hardest ? `<h2>Hardest win</h2><div class="cards bests"><article class="reveal${p.hardest.w > 16 ? " wide" : ""}"><h3>${Difficulty.text(p.hardest.worth)} <b>${secs(p.hardest.ms)}</b></h3><p>${levelName(p.hardest)} · ${MODES[p.hardest.mode]}</p><div class="slot" data-run="${p.hardest.id}"></div><a href="#/replay/${p.hardest.id}">Full replay and stats</a></article></div>` : ""}
       ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
       ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
-      ${p.name === name ? '<button id="out">Sign out</button>' : ""}`;
+      ${p.name === name ? '<button id="out">Sign out</button>' : admin ? `<a href="#/admin/${encodeURIComponent(p.name)}">${p.banned ? "Banned. Manage" : "Ban or manage"} in Admin</a>` : ""}`;
     fade(main); reveal(main);
     // each board loads when it comes near the screen
     const near = new IntersectionObserver((seen) => seen.filter((e) => e.isIntersecting).forEach((e) => { near.unobserve(e.target); preview(e.target, e.target.dataset.run); }), { rootMargin: "200px" });
@@ -344,6 +354,39 @@ function replay(main, id) {
   load();
 }
 
+function adminPage(main, who) {
+  if (!admin) { main.innerHTML = "<p>Only admins can see this page.</p>"; on.auth = render; return; }
+  main.innerHTML = `<h1>Admin</h1>
+    <form class="row own ban"><input name="name" placeholder="Player" aria-label="Player" maxlength="16" required value="${esc(who ? decodeURIComponent(who) : "")}"><input name="reason" placeholder="Reason (the player sees it)" aria-label="Reason" maxlength="120">
+      <select name="days" aria-label="How long"><option value="0">Forever</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option></select><button class="go" value="admin_ban">Ban</button><button value="admin_unban">Unban</button></form>
+    <p class="say" aria-live="polite"></p><div class="lists"></div>`;
+  const form = $("form", main), say = (text, bad) => { const s = $(".say", main); s.textContent = text; s.className = "say" + (bad ? " bad" : ""); };
+  let done = "";
+  form.onsubmit = (e) => {
+    e.preventDefault(); const f = form.elements, t = e.submitter?.value || "admin_ban", player = f.name.value.trim();
+    if (t === "admin_ban" && !confirm(`Ban ${player}${f.days.value === "0" ? " forever" : ` for ${f.days.selectedOptions[0].text}`}? They are signed out and leave the leaderboard.`)) return;
+    done = `${player} is ${t === "admin_ban" ? "banned" : "no longer banned"}.`; send({ t, name: player, reason: f.reason.value, days: Number(f.days.value) });
+  };
+  on.error = (m) => { done = ""; say(m.text, true); };
+  on.admin = (m) => {
+    office(true, m.reports.length); say(done); done = "";
+    $(".lists", main).innerHTML = `<h2>Reports</h2><p class="say">Signs of a program playing. They are hints, not proof: watch the replay before you ban.</p>
+      ${m.reports.length ? m.reports.map((r) => `<article class="report"><h3>${playerLink(r.name)} <small>${new Date(r.at).toLocaleString()}</small></h3>
+        <p>${r.run ? `${levelName(r.run)} · ${MODES[r.run.mode]} · ${r.run.won ? secs(r.run.ms) : "Lost"}` : "Game no longer saved"}${r.touch ? " · says it is a touch screen" : ""}</p><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
+        ${r.run ? `<button data-pv="${r.id}">Watch</button>` : ""} <button data-ban="${esc(r.name)}">Ban…</button> <button data-drop="${r.id}">Dismiss</button><div class="slot"></div></article>`).join("") : "<p>Nothing suspicious.</p>"}
+      <h2>Banned players</h2>${m.banned.length ? `<table><tr><th>Player</th><th>Until</th><th>Reason</th><th>By</th><th></th></tr>${m.banned.map((b) => `<tr><td>${playerLink(b.name)}</td><td>${b.until > Date.now() + 50 * 365 * 864e5 ? "Forever" : day(b.until)}</td><td>${esc(b.reason)}</td><td>${esc(b.by)}</td><td><button data-unban="${esc(b.name)}">Unban</button></td></tr>`).join("")}</table>` : "<p>Nobody is banned.</p>"}`;
+  };
+  $(".lists", main).onclick = (e) => {
+    const d = e.target.dataset;
+    if (d.pv) { const slot = $(".slot", e.target.closest("article")); slot.innerHTML ? slot.replaceChildren() : preview(slot, d.pv, true); }
+    if (d.ban) { form.elements.name.value = d.ban; form.elements.reason.value ||= "Cheating"; form.scrollIntoView({ behavior: "smooth", block: "center" }); form.elements.reason.focus({ preventScroll: true }); }
+    if (d.drop) send({ t: "admin_dismiss", id: Number(d.drop) });
+    if (d.unban) { done = `${d.unban} is no longer banned.`; send({ t: "admin_unban", name: d.unban }); }
+  };
+  on.alert = on.connected = on.auth = () => send({ t: "admin" });
+  send({ t: "admin" });
+}
+
 function credits(main) {
   main.innerHTML = `<h1>Credits</h1><p>Numbers from Minesweeper graphics by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured for the dark theme and shared under the same licence.</p><p>Font: Tektur, <a href="https://openfontlicense.org">SIL Open Font License</a>.</p>`;
 }
@@ -353,7 +396,7 @@ function render() {
   const [page, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const view = document.createElement("div");
   $("main").replaceChildren(view); scrollTo({ top: 0, behavior: "instant" });
-  ({ leaderboard, profile, replay, credits }[page] || play)(view, arg); fade(view);
+  ({ leaderboard, profile, replay, credits, admin: adminPage }[page] || play)(view, arg); fade(view);
   document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", (a.hash.split("/")[1] || "") === (page || "") ? "page" : "false"));
 }
 function theme() {

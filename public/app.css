@@ -70,3 +70,6 @@ body,header,.cards article{transition:background-color .2s,border-color .2s}
 td button{min-height:28px;padding:1px 9px;font-size:13px}
 .own{max-width:none;flex-direction:row;align-items:center;margin:8px 0}.own[hidden]{display:none}.own input{width:76px}.rating{margin:4px 0;color:var(--dim);font-size:13px}
 .board{margin:0 auto}
+.notice{position:fixed;right:16px;bottom:16px;z-index:40;max-width:min(340px,calc(100vw - 32px));padding:10px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--accent)}
+.ban input[name=name]{width:150px}.ban input[name=reason]{width:240px}
+.report{max-width:640px;margin:10px auto;padding:10px 14px;text-align:left;background:var(--panel);border:1px solid var(--line)}.report h3{margin:0}.report h3 small{color:var(--dim);font-weight:400}.report p{margin:4px 0;color:var(--dim)}.report ul{margin:6px 0 10px;padding-left:20px}.report .slot{text-align:center}

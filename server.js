@@ -7,6 +7,7 @@ const { WebSocketServer } = require("ws");
 const Store = require("./lib/store");
 const App = require("./lib/app");
 const { Pool } = require("./lib/pool");
+const { Watch } = require("./lib/watch");
 const { LEVELS } = require("./lib/game");
 
 const ROOT = path.join(__dirname, "public");
@@ -29,10 +30,10 @@ function serve(req, res) {
 
 async function start(env, port) {
   // loading before listening: a server that cannot read its accounts must not go live
-  const pool = new Pool(LEVELS);
-  const app = await App.create(Store.open(env), { secret: String(env.IP_HASH_SECRET || ""), pool });
+  const pool = new Pool(LEVELS), watch = new Watch();
+  const app = await App.create(Store.open(env), { secret: String(env.IP_HASH_SECRET || ""), pool, check: (round) => watch.check(round) });
   const server = http.createServer((req, res) => { try { serve(req, res); } catch { res.writeHead(400); res.end("Bad request"); } });
-  server.on("close", () => pool.stop());
+  server.on("close", () => { pool.stop(); watch.stop(); });
   const sockets = new WebSocketServer({ server, maxPayload: 32 * 1024 });
   const perNetwork = new Map();
   const behindProxy = env.RENDER === "true" || env.TRUST_PROXY === "true";
@@ -44,9 +45,9 @@ async function start(env, port) {
     const count = (perNetwork.get(ip) || 0) + 1;
     if (count > 12) return ws.close(1008, "Too many connections");
     perNetwork.set(ip, count);
-    ws.on("close", () => perNetwork.set(ip, perNetwork.get(ip) - 1));
     ws.on("error", () => {});
     const conn = { ip, user: null, game: null, push: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)) };
+    ws.on("close", () => { app.leave(conn); const left = perNetwork.get(ip) - 1; left ? perNetwork.set(ip, left) : perNetwork.delete(ip); });
     let tokens = 200, last = Date.now(), queue = Promise.resolve();
     ws.on("message", (raw) => {
       const now = Date.now(); tokens = Math.min(200, tokens + (now - last) / 25); last = now;
