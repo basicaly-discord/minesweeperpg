@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.11.0
+- Full stats after every win, loss or abandoned game, and under every replay: 3BV, 3BV/s, ZiNi with its route, clicks, mouse, guesses and more. Hover a term to see what it means.
+- Guess mode is now Classic: an ordinary random board where only the first square is sure to be safe.
+
 ## 5.10.0
 - Board frame, counters and smiley button now use the classic proportions; the face is smaller inside its button.
 - New font: Tektur. The earlier sounds are back.

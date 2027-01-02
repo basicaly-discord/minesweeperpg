@@ -1,7 +1,7 @@
 "use strict";
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const LEVELS = { beginner: "Beginner", intermediate: "Intermediate", expert: "Expert" }, MODES = { ng: "No guess", g: "Guess" };
+const LEVELS = { beginner: "Beginner", intermediate: "Intermediate", expert: "Expert" }, MODES = { ng: "No guess", g: "Classic" };
 const secs = (ms) => (ms / 1000).toFixed(2) + "s";
 const day = (t) => (t ? new Date(t).toLocaleDateString() : "—");
 const prefs = {
@@ -38,7 +38,7 @@ const listen = (target, type, fn, options) => { target.addEventListener(type, fn
 /* ---------- playing ---------- */
 function play(main) {
   main.innerHTML = `<div class="row">${seg("level", LEVELS, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
-    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p>`;
+    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="stats" hidden></section>`;
   const grid = $(".grid", main), face = $(".smiley", main), say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
   let view, n = 0, mineTotal = 0, started = 0, over = false, path = [], timer, pending = false, ready = false;
   const now = () => (started ? Math.round(performance.now() - started) : 0);
@@ -46,7 +46,13 @@ function play(main) {
   const counter = () => Led.set($(".mines", main), mineTotal - view.flags.size);
   const clock = (s) => Led.set($(".time", main), s);
   clock(0); Led.set($(".mines", main), 0);
+  // what the stats need to know about the game being played
+  let log = { path: [], actions: [] };
+  const report = (mines, more) => Stats.show($(".stats", main), { w: view.w, h: view.h, mines, level: prefs.level, path: log.path, actions: log.actions, ...more });
+  let left = null;
   const fresh = () => {
+    left = started && !over ? { n, ms: now(), w: view.w, h: view.h, path: log.path, actions: log.actions } : null;
+    log = { path: [], actions: [] };
     n++; over = false; started = 0; path = []; ready = false; pending = false; clearInterval(timer); setFace(0); say("");
     clock(0);
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme });
@@ -67,10 +73,11 @@ function play(main) {
     if (!view || over) return;
     const [x, y] = where(e);
     // before the first click only the latest spot matters: it is where the replay's cursor starts
-    if (!started) path = [];
+    if (!started) { path = []; log.path = []; }
     const t = now(), before = path.at(-1);
     if (started && before && t - before[0] < 8 && before[3] === (held ? 1 : 0)) return;
     path.push([t, Math.round(x * 100) / 100, Math.round(y * 100) / 100, held ? 1 : 0]);
+    log.path.push(path.at(-1));
     if (path.length >= 300) flush();
   };
   listen(window, "pointermove", (e) => (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]).forEach((p) => sample(p, e.buttons)));
@@ -102,6 +109,8 @@ function play(main) {
 
   on.new = (m) => {
     if (m.n !== n) return;
+    if (left && m.last?.n === left.n) Stats.show($(".stats", main), { ...left, mines: m.last.mines, abandoned: true });
+    left = null;
     view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
     $(".frame", main).style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
     Board.build(grid, view); counter();
@@ -113,9 +122,9 @@ function play(main) {
       // the clock starts at the first click; samples taken while waiting move onto it
       started = performance.now() - m.at; path = path.map((p) => [0, p[1], p[2], p[3]]);
       clearInterval(timer); timer = setInterval(() => clock(now() / 1000), 200);
-      if (prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a guess board.", true);
+      if (prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a classic board.", true);
     }
-    Board.apply(view, m);
+    Board.apply(view, m); log.actions.push({ t: m.at, a: m.a, i: m.i, on: m.on, c: m.c, hit: m.hit });
     if (m.state !== "playing") {
       over = true; clearInterval(timer); view.mines = m.mines;
       if (m.state === "won") m.mines.forEach((i) => view.flags.add(i));
@@ -123,6 +132,7 @@ function play(main) {
       clock(m.ms / 1000);
       const replay = m.saved ? ` <a href="#/replay/${m.saved.id}">Watch replay</a>` : name ? "" : ` <a href="#/profile">Sign in</a> to save times and replays.`;
       say(`${m.state === "won" ? `Cleared in ${secs(m.ms)}.` : "Boom."}${m.state === "won" && m.saved && !m.saved.ranked ? " Not counted for the leaderboard." : ""}${replay}`, m.state !== "won");
+      report(m.mines, { won: m.state === "won", ms: m.ms });
     }
     Board.draw(grid, view); counter();
     Fx.play(grid, view, m, m.state);
@@ -180,7 +190,7 @@ function replay(main, id) {
   on.replay = ({ replay: r }) => {
     main.innerHTML = `<p>${playerLink(r.name)} · ${LEVELS[r.level]} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p>
       <div class="scroll"><div class="theatre"><div class="stagebox">${frame()}${CURSOR}</div></div></div>
-      <div class="row"><button id="pp">Pause</button><input id="seek" type="range" min="0" aria-label="Position"><select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>`;
+      <div class="row"><button id="pp">Pause</button><input id="seek" type="range" min="0" aria-label="Position"><select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div><section class="stats" hidden></section>`;
     const theatre = $(".theatre", main), grid = $(".grid", main), cursor = $(".cursor", main), face = $(".smiley", main), seek = $("#seek", main);
     const end = Math.max(r.ms, r.actions.at(-1)?.t || 0, r.path.at(-1)?.[0] || 0);
     seek.max = end;
@@ -229,6 +239,7 @@ function replay(main, id) {
     const jump = (t) => { at = t; reset(); show(); };
     $("#pp", main).onclick = (e) => { if (at >= end) jump(0); running = !running; e.currentTarget.textContent = running ? "Pause" : "Play"; };
     seek.oninput = () => jump(Number(seek.value));
+    Stats.show($(".stats", main), r, (t) => { running = false; $("#pp", main).textContent = "Play"; jump(t); $(".theatre", main).scrollIntoView({ block: "nearest" }); });
     reset(); frameId = requestAnimationFrame(tick);
     cleanup.push(() => cancelAnimationFrame(frameId));
   };
