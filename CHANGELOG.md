@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.0
+- Animations are back: openings spread from the click, flags drop in, a shake on a mine, a wave and confetti on a win.
+- Square corners everywhere. Flag mode removed (hold a square to flag on touch screens).
+
 ## 5.0.0
 - A pure Minesweeper site: three levels, no-guess and guess modes, classic light and dark, leaderboard, profiles and exact-mouse replays.
 

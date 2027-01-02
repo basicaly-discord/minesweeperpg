@@ -37,10 +37,10 @@ const listen = (target, type, fn, options) => { target.addEventListener(type, fn
 
 /* ---------- playing ---------- */
 function play(main) {
-  main.innerHTML = `<div class="row">${seg("level", LEVELS, prefs.level)}${seg("mode", MODES, prefs.mode)}<button id="flagmode" aria-pressed="false">Flag mode</button></div>
+  main.innerHTML = `<div class="row">${seg("level", LEVELS, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
     <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p>`;
   const grid = $(".grid", main), face = $(".smiley", main), say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
-  let view, n = 0, mineTotal = 0, started = 0, over = false, path = [], flagMode = false, timer, pending = false, ready = false;
+  let view, n = 0, mineTotal = 0, started = 0, over = false, path = [], timer, pending = false, ready = false;
   const now = () => (started ? Math.round(performance.now() - started) : 0);
   const setFace = (f) => face.style.setProperty("--f", f);
   const counter = () => ($(".mines", main).textContent = mineTotal - view.flags.size);
@@ -86,13 +86,12 @@ function play(main) {
   listen(window, "pointerup", (e) => {
     clearTimeout(held); sample(e, 0);
     if (!over) setFace(0);
-    if (e.button === 0 && !hold && e.target.closest(".grid") === grid) act(flagMode && view.cells[index(e)] === null ? "f" : "o", index(e));
+    if (e.button === 0 && !hold && e.target.closest(".grid") === grid) act("o", index(e));
   });
   listen(window, "pointercancel", () => clearTimeout(held));
   listen(window, "keydown", (e) => { if (e.key === "F2") { e.preventDefault(); fresh(); } });
 
   face.onclick = fresh;
-  $("#flagmode", main).onclick = (e) => { flagMode = !flagMode; e.currentTarget.setAttribute("aria-pressed", flagMode); };
   segClick($("#level", main), (v) => { prefs.level = v; prefs.save(); fresh(); });
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); fresh(); });
 
@@ -121,6 +120,7 @@ function play(main) {
       say(`${m.state === "won" ? `Cleared in ${secs(m.ms)}.` : "Boom."}${m.state === "won" && m.saved && !m.saved.ranked ? " Not counted for the leaderboard." : ""}${replay}`, m.state !== "won");
     }
     Board.draw(grid, view); counter();
+    Fx.play(grid, $(".frame", main), view, m, m.state);
   };
   on.connected = fresh;
   on.auth = () => { if (!started) fresh(); };
@@ -182,14 +182,16 @@ function replay(main, id) {
     grid.style.setProperty("--cell", size + "px");
     let view, next, at = 0, running = true, last = null, frameId;
     const reset = () => { view = Board.view(r.w, r.h); next = 0; Board.build(grid, view); };
-    const show = () => {
+    const show = (animate) => {
       // the board as it was, in the theme the player had on at that moment
       theatre.dataset.theme = r.themes.filter(([t]) => t <= at).at(-1)?.[1] || r.themes[0][1];
       let changed = false;
-      while (next < r.actions.length && r.actions[next].t <= at) { Board.apply(view, r.actions[next++]); changed = true; }
+      const fresh = [];
+      while (next < r.actions.length && r.actions[next].t <= at) { fresh.push(r.actions[next]); Board.apply(view, r.actions[next++]); changed = true; }
       const done = next === r.actions.length && at >= r.ms;
       if (done) { view.mines = r.mines; if (r.won) r.mines.forEach((i) => view.flags.add(i)); changed = true; }
       if (changed) Board.draw(grid, view);
+      if (animate) fresh.forEach((a) => Fx.play(grid, $(".frame", main), view, a, a === r.actions.at(-1) ? (r.won ? "won" : "lost") : "playing"));
       face.style.setProperty("--f", done ? (r.won ? 3 : 2) : 0);
       $(".mines", main).textContent = r.mines.length - view.flags.size;
       $(".time", main).textContent = (Math.min(at, r.ms) / 1000).toFixed(1);
@@ -209,7 +211,7 @@ function replay(main, id) {
     const tick = (time) => {
       if (running && last !== null) at = Math.min(end, at + (time - last) * Number($("#speed", main).value));
       last = time;
-      show();
+      show(running);
       if (at >= end && running) { running = false; $("#pp", main).textContent = "Replay"; }
       frameId = requestAnimationFrame(tick);
     };
