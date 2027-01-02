@@ -236,12 +236,16 @@ function replay(main, id) {
   send({ t: "replay", id });
 }
 
+function credits(main) {
+  main.innerHTML = `<h1>Credits</h1><p>Numbers from Minesweeper graphics by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured for the dark theme and shared under the same licence.</p>`;
+}
+
 function render() {
   cleanup.splice(0).forEach((f) => f()); on = {}; play.theme = null;
   const [page, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const view = document.createElement("div");
   $("main").replaceChildren(view);
-  ({ leaderboard, profile, replay }[page] || play)(view, arg);
+  ({ leaderboard, profile, replay, credits }[page] || play)(view, arg);
   document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", (a.hash.split("/")[1] || "") === (page || "") ? "page" : "false"));
 }
 function theme() {

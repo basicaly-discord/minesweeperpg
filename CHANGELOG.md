@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.9.0
+- The fat numbers from Wikimedia Commons are back (Kazukiokumura, CC BY-SA 4.0; see Credits).
+
 ## 5.8.0
 - Segmented red digits for the mine counter and timer.
 
