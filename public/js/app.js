@@ -305,7 +305,7 @@ function leaderboard(main, tab) {
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); ask(); });
   on.leaderboard = (m) => {
     if (m.level !== level || m.mode !== prefs.mode) return;
-    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button> <a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
+    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td><a href="#/replay/${r.id}">${secs(r.ms)}</a></td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
     $("#rows", main).insertAdjacentHTML("beforeend", `<p class="say">Only boards of at least ${m.min} 3BV count here.</p>`);
     fade($("#rows", main));
   };
@@ -331,21 +331,16 @@ function profile(main, who) {
   }
   on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
   on.profile = (p) => {
-    main.innerHTML = `<h1>${esc(p.name)}<span class="wearing">${chips(p.flairs.worn)}</span></h1><p class="rank"><b>${p.elo}</b> Elo · ${esc(p.title)}${p.peak > p.elo ? ` · best ${p.peak}` : ""}</p><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <b>${Difficulty.text(p.hardest.worth)}</b>` : ""}</p>
-      ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
-      <h2>Flairs <small>${Object.keys(p.flairs.got).length} of ${Flairs.LIST.length}</small></h2><p class="say">${p.name === name ? `Click the ones you want next to your name, up to ${Flairs.MAX}. Hover or tap one to see how to get it.` : "Hover or tap one to see how to get it."}</p>
+    main.innerHTML = `<h1>${esc(p.name)}<span class="wearing">${chips(p.flairs.worn)}</span></h1><p class="rank"><b>${p.elo}</b> Elo · ${esc(p.title)}${p.peak > p.elo ? ` · best ${p.peak}` : ""}</p><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <a href="#/replay/${p.hardest.id}" title="${levelName(p.hardest)}, ${secs(p.hardest.ms)}">${Difficulty.text(p.hardest.worth)}</a>` : ""}</p>
+      ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? `<a href="#/replay/${s.run}">${secs(s.best)}</a>` : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
+      <h2>Flairs <small>${Object.keys(p.flairs.got).length} of ${Flairs.LIST.length}</small></h2><p class="say">${p.name === name ? `Click the one you want next to your name. Hover or tap one to see how to get it.` : "Hover or tap one to see how to get it."}</p>
       <div class="case">${Flairs.LIST.map((f) => { const has = p.flairs.got[f.id], mine = p.name === name && has; return `<${mine ? `button data-flair="${f.id}" aria-pressed="${p.flairs.worn.includes(f.id)}"` : "div"} tabindex="0" class="slotf${has ? "" : " locked"}" data-say="${esc(f.how)}${has ? ` (got it ${day(has)})` : ""}">${chip(f.id)}<span>${f.number ? `Found a ${f.number}` : esc(f.name)}</span></${mine ? "button" : "div"}>`; }).join("")}</div>
-      ${p.hardest ? `<h2>Hardest win</h2><div class="cards bests"><article class="reveal${p.hardest.w > 16 ? " wide" : ""}"><h3>${Difficulty.text(p.hardest.worth)} <b>${secs(p.hardest.ms)}</b></h3><p>${levelName(p.hardest)} · ${MODES[p.hardest.mode]}</p><div class="slot" data-run="${p.hardest.id}"></div><a href="#/replay/${p.hardest.id}">Full replay and stats</a></article></div>` : ""}
-      ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
-      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${r.casual ? "Unranked" : r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
+      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td><a href="#/replay/${r.id}">${r.won ? secs(r.ms) : "Lost"}</a></td><td>${r.casual ? "Unranked" : r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : admin ? `<a href="#/admin/${encodeURIComponent(p.name)}">${p.banned ? "Banned. Manage" : "Ban or manage"} in Admin</a>` : ""}`;
     fade(main); reveal(main);
     let worn = p.flairs.worn;
     $(".case", main).onclick = (e) => { const id = e.target.closest("[data-flair]")?.dataset.flair; if (id) send({ t: "wear", ids: worn.includes(id) ? worn.filter((x) => x !== id) : [...worn, id].slice(-Flairs.MAX) }); };
     on.worn = (m) => { worn = m.ids; $(".wearing", main).innerHTML = chips(worn); main.querySelectorAll("[data-flair]").forEach((b) => b.setAttribute("aria-pressed", worn.includes(b.dataset.flair))); };
-    // each board loads when it comes near the screen
-    const near = new IntersectionObserver((seen) => seen.filter((e) => e.isIntersecting).forEach((e) => { near.unobserve(e.target); preview(e.target, e.target.dataset.run); }), { rootMargin: "200px" });
-    main.querySelectorAll(".slot").forEach((el) => near.observe(el)); cleanup.push(() => near.disconnect());
     const out = $("#out", main); if (out) out.onclick = () => send({ t: "logout", token: prefs.token });
   };
   on.connected = () => send({ t: "profile", name: target });

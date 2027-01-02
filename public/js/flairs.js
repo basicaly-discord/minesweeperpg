@@ -23,7 +23,7 @@ const Flairs = (() => {
     { id: "elo2000", text: "MASTER", kind: "elite", name: "Master", how: "Reach 2000 Elo" },
     number(8),
   ];
-  const BY_ID = Object.fromEntries(LIST.map((f) => [f.id, f])), MAX = 3;
+  const BY_ID = Object.fromEntries(LIST.map((f) => [f.id, f])), MAX = 1;
   // what one game earns. run: the saved summary; wins, peak: the player's totals after it; efficiency: 1 is 100%
   function earned({ run, numbers, wins, peak, efficiency, flip, worth }) {
     const ids = [], win = run.won && run.ranked, under = (s) => win && run.ms < s * 1000, at = (level) => run.level === level;

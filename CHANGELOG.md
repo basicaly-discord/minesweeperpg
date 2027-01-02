@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.23.0
+- One flair next to a name. Times in the tables open the run; the boards on profiles are gone.
+
 ## 5.22.0
 - When a safe square was there, the Elo overview shows it on the board with the numbers that prove it and the name of the pattern.
 

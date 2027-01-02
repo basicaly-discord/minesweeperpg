@@ -19,6 +19,6 @@ test("flairs come from new and earlier games, can be chosen, and not from a repo
   sus = true; await lose(1); assert.deepEqual(Object.keys((await mine()).got), ["n4"]);
   const { id } = (await app.handle(boss, { t: "admin" })).reports[0]; await app.handle(boss, { t: "admin_dismiss", id }); await wait(); assert.ok((await mine()).got.n1);
   assert.ok(bob.got.some((m) => m.t === "flair" && m.ids.includes("n1")));
-  assert.deepEqual((await app.handle(bob, { t: "wear", ids: ["n1", "n8", "n1", 7, "__proto__", "n4"] })).ids, ["n1", "n4"]); assert.deepEqual((await app.handle(bob, { t: "wear", ids: [] })).ids, []); assert.deepEqual((await mine()).worn, []);
+  assert.deepEqual((await app.handle(bob, { t: "wear", ids: ["n1", "n8", "n1", 7, "__proto__", "n4"] })).ids, ["n1"]); assert.deepEqual((await app.handle(bob, { t: "wear", ids: [] })).ids, []); assert.deepEqual((await mine()).worn, []);
   assert.equal(await app.handle({ ip: "g" }, { t: "wear", ids: ["n1"] }), null);
 });
