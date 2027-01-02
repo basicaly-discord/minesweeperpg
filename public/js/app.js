@@ -62,7 +62,7 @@ function play(main) {
   };
 
   /* the mouse, in squares from the board's top left corner, exactly as it moves */
-  const where = (e) => { const r = grid.getBoundingClientRect(), size = (r.width - 6) / view.w; return [(e.clientX - r.left - 3) / size, (e.clientY - r.top - 3) / size]; };
+  const where = (e) => { const r = grid.getBoundingClientRect(), edge = grid.clientLeft, size = (r.width - 2 * edge) / view.w; return [(e.clientX - r.left - edge) / size, (e.clientY - r.top - edge) / size]; };
   const sample = (e, held = e.buttons) => {
     if (!view || over) return;
     const [x, y] = where(e);
@@ -103,7 +103,7 @@ function play(main) {
   on.new = (m) => {
     if (m.n !== n) return;
     view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
-    grid.style.setProperty("--cell", Board.size(m.w, Math.min(1100, document.documentElement.clientWidth)) + "px");
+    $(".frame", main).style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
     Board.build(grid, view); counter();
   };
   on.act = (m) => {
@@ -184,8 +184,8 @@ function replay(main, id) {
     const theatre = $(".theatre", main), grid = $(".grid", main), cursor = $(".cursor", main), face = $(".smiley", main), seek = $("#seek", main);
     const end = Math.max(r.ms, r.actions.at(-1)?.t || 0, r.path.at(-1)?.[0] || 0);
     seek.max = end;
-    const size = Board.size(r.w, Math.min(1060, document.documentElement.clientWidth - 30));
-    grid.style.setProperty("--cell", size + "px");
+    const size = Board.size(r.w, main.clientWidth - 40);
+    $(".frame", main).style.setProperty("--cell", size + "px");
     let view, next, at = 0, running = true, last = null, frameId;
     const reset = () => { view = Board.view(r.w, r.h); next = 0; Board.build(grid, view); };
     const show = (animate) => {
@@ -212,7 +212,7 @@ function replay(main, id) {
       if (a) {
         const k = b[0] > a[0] ? Math.max(0, Math.min(1, (at - a[0]) / (b[0] - a[0]))) : 0, x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k;
         const box = $(".stagebox", main).getBoundingClientRect(), g = grid.getBoundingClientRect();
-        cursor.style.transform = `translate(${g.left - box.left + 3 + x * size}px,${g.top - box.top + 3 + y * size}px)`;
+        cursor.style.transform = `translate(${g.left - box.left + grid.clientLeft + x * size}px,${g.top - box.top + grid.clientTop + y * size}px)`;
         cursor.classList.toggle("down", Boolean(a[3]));
         const inside = x >= 0 && y >= 0 && x < r.w && y < r.h;
         Board.press(grid, a[3] && inside && at < r.ms ? Math.floor(y) * r.w + Math.floor(x) : null);
@@ -237,7 +237,7 @@ function replay(main, id) {
 }
 
 function credits(main) {
-  main.innerHTML = `<h1>Credits</h1><p>Numbers from Minesweeper graphics by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured for the dark theme and shared under the same licence.</p>`;
+  main.innerHTML = `<h1>Credits</h1><p>Numbers from Minesweeper graphics by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured for the dark theme and shared under the same licence.</p><p>Font: Tektur, <a href="https://openfontlicense.org">SIL Open Font License</a>.</p>`;
 }
 
 function render() {

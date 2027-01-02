@@ -29,5 +29,5 @@ const Board = {
     if (i !== null && i >= 0) el.children[i]?.classList.add("down");
   },
   // squares as large as fit, the same on every level where there is room
-  size(w, room) { return Math.max(17, Math.min(30, Math.floor((room - 40) / w))); },
+  size(w, room) { return Math.max(16, Math.min(32, Math.floor((room - 16) / (w + 1.5)))); },
 };

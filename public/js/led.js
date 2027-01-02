@@ -14,7 +14,7 @@ const Led = (() => {
     if (el.dataset.v === text) return;
     el.dataset.v = text;
     el.setAttribute("aria-label", String(n));
-    el.innerHTML = `<svg viewBox="0 0 45 25" width="61" height="34" aria-hidden="true">${[...text].map(digit).join("")}</svg>`;
+    el.innerHTML = `<svg viewBox="0 0 45 25" aria-hidden="true">${[...text].map(digit).join("")}</svg>`;
   }
   return { set };
 })();

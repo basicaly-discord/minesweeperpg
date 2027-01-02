@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.10.0
+- Board frame, counters and smiley button now use the classic proportions; the face is smaller inside its button.
+- New font: Tektur. The earlier sounds are back.
+
 ## 5.9.0
 - The fat numbers from Wikimedia Commons are back (Kazukiokumura, CC BY-SA 4.0; see Credits).
 
