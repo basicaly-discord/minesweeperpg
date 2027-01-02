@@ -233,16 +233,13 @@ function replay(main, id) {
   on.connected = () => send({ t: "replay", id });
   send({ t: "replay", id });
 }
-function credits(main) {
-  main.innerHTML = `<h1>Credits</h1><p>Numbers, flag and mine from <a href="https://github.com/Minesweeper-World/MS-Texture">MS-Texture</a> (WinmineXP set), recoloured for the dark theme.</p><p>MIT License. Copyright (c) 2022 Tianyi Pu</p><p><a href="/credits/MS-TEXTURE.txt">Full licence</a></p>`;
-}
 
 function render() {
   cleanup.splice(0).forEach((f) => f()); on = {}; play.theme = null;
   const [page, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const view = document.createElement("div");
   $("main").replaceChildren(view);
-  ({ leaderboard, profile, replay, credits }[page] || play)(view, arg);
+  ({ leaderboard, profile, replay }[page] || play)(view, arg);
   document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", (a.hash.split("/")[1] || "") === (page || "") ? "page" : "false"));
 }
 function theme() {

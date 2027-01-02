@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.6.0
+- Pixel numbers, flag and mine to match the faces. The borrowed tile set and its Credits page are gone.
+
 ## 5.5.0
 - Pixel smiley faces.
 

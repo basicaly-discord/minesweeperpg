@@ -57,7 +57,7 @@ test("the server serves the page and nothing else from the folder", async (t) =>
   const server = await require("../server").start({}, 0);
   t.after(() => server.close());
   const get = (u) => fetch(`http://127.0.0.1:${server.address().port}${u}`, { redirect: "manual" });
-  for (const u of ["/", "/js/app.js", "/img/classic-dark.png", "/img/faces.png", "/sounds/win.mp3", "/sounds/lose.mp3", "/credits/MS-TEXTURE.txt"]) assert.equal((await get(u)).status, 200, u);
+  for (const u of ["/", "/js/app.js", "/img/classic-dark.png", "/img/faces.png", "/sounds/win.mp3", "/sounds/lose.mp3"]) assert.equal((await get(u)).status, 200, u);
   for (const u of ["/server.js", "/lib/app.js", "/%2e%2e%2fpackage.json"]) assert.equal((await get(u)).status, 302, u);
   assert.ok((await (await get("/")).text()).includes(`BVForge v${require("../package.json").version}`));
 });

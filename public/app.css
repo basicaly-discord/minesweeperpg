@@ -1,5 +1,5 @@
 :root,[data-theme=dark]{color-scheme:dark;--bg:#16171a;--panel:#222428;--ink:#e8eaee;--dim:#8d929c;--line:#33363c;--accent:#8c9eff;--open:#3a3d42;--face:#45484d;--lit:#71767d;--shade:#202225;--grid:#25272a;--strip:url(/img/classic-dark.png)}
-[data-theme=light]{color-scheme:light;--bg:#e6e6e6;--panel:#f6f6f6;--ink:#1c1e22;--dim:#666b73;--line:#c6c8cc;--accent:#2746b8;--open:#abaeb1;--face:#c1c1c1;--lit:#fff;--shade:#5d6267;--grid:#7a7e83;--strip:url(/img/classic-light.png)}
+[data-theme=light]{color-scheme:light;--bg:#e6e6e6;--panel:#f6f6f6;--ink:#1c1e22;--dim:#666b73;--line:#c6c8cc;--accent:#2746b8;--open:#c0c0c0;--face:#c0c0c0;--lit:#fff;--shade:#7b7b7b;--grid:#7b7b7b;--strip:url(/img/classic-light.png)}
 *,::before,::after{box-sizing:border-box;border-radius:0!important}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -22,7 +22,7 @@ button{cursor:pointer}button[aria-pressed=true],.go{background:var(--accent);bor
 .smiley:active{border-color:var(--shade) var(--lit) var(--lit) var(--shade)}
 .board{display:grid;grid-template-columns:repeat(var(--w),var(--cell));grid-auto-rows:var(--cell);width:max-content;border:3px solid;border-color:var(--shade) var(--lit) var(--lit) var(--shade);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .cell{position:relative;background:var(--face);border:calc(var(--cell)*.11) solid;border-color:var(--lit) var(--shade) var(--shade) var(--lit)}
-.cell.open,.cell.down:not(.g){background:var(--open);border-width:1px 0 0 1px;border-color:var(--grid)}
+.cell.open,.cell.down:not(.g){background:var(--open);border-width:2px 0 0 2px;border-color:var(--grid)}
 .cell.boom{background:#e22}
 .cell.g::after{content:"";position:absolute;inset:0;background:var(--strip) calc(var(--g)*10%) 0/1100% 100% no-repeat}
 .cell.g:not(.open)::after{inset:calc(var(--cell)*-.11)}
