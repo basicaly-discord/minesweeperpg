@@ -5,7 +5,7 @@ const SIZES = { small: { name: "Small 9×9", w: 9, h: 9, m: 10 }, medium: { name
 
 /* ---------- what is remembered, on this device only ---------- */
 const store = {
-  data: { skills: {}, learned: {}, misses: [], theme: null, numbers: "chill", sound: false, size: "small" },
+  data: { skills: {}, learned: {}, cleared: {}, misses: [], theme: "dark", numbers: "chill", sound: false, size: "small" },
   load() { try { Object.assign(this.data, JSON.parse(localStorage.getItem("bvforge.learn") || "{}")); } catch {} },
   save() { try { localStorage.setItem("bvforge.learn", JSON.stringify(this.data)); } catch {} },
   skill(id) { return (this.data.skills[id] ||= { ok: 0, miss: 0, ms: 0, recent: [] }); },
@@ -51,25 +51,28 @@ const sized = (el, w) => { el.game_w = w; fit(el); };
 addEventListener("resize", () => document.querySelectorAll(".board").forEach((b) => b.game_w && fit(b)));
 
 const skillName = (id) => SKILLS[id] || id;
+const GOAL = 5; // real boards in a pack
+function pack(p) {
+  const learned = Boolean(store.data.learned[p.id]), cleared = Math.min(GOAL, store.data.cleared[p.id] || 0), done = (learned ? 1 : 0) + cleared;
+  const tone = p.level < 4 ? "easy" : p.level < 6 ? "mid" : "hard";
+  const state = done === 0 ? "Not started" : done > GOAL ? "Complete" : `${cleared} of ${GOAL} boards`;
+  return `<article class="pack"><header><h2>${p.name}</h2><a class="play" href="#/${learned ? "practice" : "learn"}/${p.id}">${icon("play")} ${learned ? "Practice" : "Learn"}</a></header>
+    <p>${p.short}</p><div class="bar"><i style="width:${Math.round((100 * done) / (GOAL + 1))}%"></i></div>
+    <footer><span>Lesson + ${GOAL} boards</span><span class="pips ${tone}" role="img" aria-label="Difficulty ${p.level} of 8">${Array.from({ length: 8 }, (_, k) => `<i${k < p.level ? ' class="on"' : ""}></i>`).join("")}</span><span class="state">${state}</span></footer>
+    ${learned ? `<a class="again" href="#/learn/${p.id}">Lesson again</a>` : ""}</article>`;
+}
 const pick = (id, list, now) => `<div class="seg" role="group" id="${id}">${list.map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === now}">${label}</button>`).join("")}</div>`;
 
 /* ---------- pages ---------- */
 const pages = {
-  home(main) {
-    const weak = store.weakest()[0], learned = Object.keys(store.data.learned).length;
-    main.innerHTML = `<section class="hero"><h1>Slow down. See the pattern.</h1><p>Learn one shape at a time, then meet it on a real board.</p></section>
-      <div class="cards">
-        <a class="card" href="#/learn">${icon("book")}<b>Learn</b><span>${learned} of ${PATTERNS.length} lessons done</span></a>
-        <a class="card" href="#/practice${weak ? "/" + weak.id : ""}">${icon("play")}<b>Practice</b><span>${weak ? `Work on ${weak.name}` : "A fresh board every time"}</span></a>
-        <a class="card" href="#/drill">${icon("bolt")}<b>Quick drill</b><span>One position, one answer</span></a>
-        <a class="card" href="#/progress">${icon("chart")}<b>Weak spots</b><span>${weak ? `${weak.name} needs you` : "Play a little and they show up"}</span></a>
-      </div>`;
-  },
-
+  // the front page: one pack per pattern, a lesson followed by five real boards
   learn(main, id) {
     const p = PATTERNS.find((x) => x.id === id);
     if (!p) {
-      main.innerHTML = `<h1>Patterns</h1><div class="cards">${PATTERNS.map((x, k) => `<a class="card" href="#/learn/${x.id}"><small>${k + 1}</small><b>${x.name}</b><span>${x.short}</span>${store.data.learned[x.id] ? `<i class="done">${icon("check")}</i>` : ""}</a>`).join("")}</div>`;
+      const weak = store.weakest()[0];
+      main.innerHTML = `<div class="shelf"><h1>Patterns</h1><p class="lead">Each pack is one lesson, then ${GOAL} real boards. Replay any of them as often as you like.</p>
+        <p class="count">${icon("grid")} ${PATTERNS.length} packs${weak ? ` · <a href="#/practice/${weak.id}">${weak.name} could use some work</a>` : ""}</p>
+        <div class="packs">${PATTERNS.map(pack).join("")}</div></div>`;
       return;
     }
     const next = PATTERNS[PATTERNS.indexOf(p) + 1];
@@ -125,6 +128,8 @@ const pages = {
     const known = () => new Set([...board.flags].filter((i) => game.mine[i]));
     const finish = () => {
       over = true; clearInterval(clock); chime("done");
+      // a cleared board counts for the pack it was made for
+      if (want) { store.data.cleared[want] = (store.data.cleared[want] || 0) + 1; store.save(); }
       game.mine.forEach((m, i) => m && board.flags.add(i)); board.draw(); status();
       say("Board cleared. Nice and steady.", "good");
       const rows = Object.entries(log).sort((a, b) => b[1][1] - a[1][1]);
@@ -244,19 +249,19 @@ const pages = {
     main.innerHTML = `<h1>Weak spots</h1><p class="lead">From your last 20 chances at each pattern. Saved on this device only.</p><ul class="skills">${rows.map(({ p, s, score }) => `<li><div><b>${p.name}</b><small>${s ? `${s.ok} right, ${s.miss} missed, ${(s.ms / (s.ok + s.miss) / 1000).toFixed(1)}s on average` : "Not seen yet"}</small></div>
       <div class="bar" title="${score === null ? "Needs three tries" : Math.round(score * 100) + "%"}"><i style="width:${Math.round((score ?? 0) * 100)}%"></i></div><span>${score === null ? "—" : Math.round(score * 100) + "%"}</span><a class="btn" href="#/practice/${p.id}">Practice</a></li>`).join("")}</ul>
       <button id="reset">Forget my progress</button>`;
-    $("#reset", main).onclick = () => { if (!confirm("Forget all lessons and scores on this device?")) return; store.data.skills = {}; store.data.learned = {}; store.save(); render(); };
+    $("#reset", main).onclick = () => { if (!confirm("Forget all lessons and scores on this device?")) return; store.data.skills = {}; store.data.learned = {}; store.data.cleared = {}; store.data.misses = []; store.save(); render(); };
   },
 
   about(main) {
     main.innerHTML = `<h1>About</h1><p>BVForge is a quiet place to learn Minesweeper patterns.</p>
       <h2>Controls</h2><p>Click or tap to open. Right click or long press to flag. Click a number to chord. Arrows, Space and F work from the keyboard.</p>
-      <h2>What's new in 4.0.0</h2><p>Rebuilt from scratch around lessons, practice boards, a quick drill, weak spots and a second go at positions you missed.</p>
-      <h2>Credits</h2><p>Chill numbers from the KMines themes Clean Blue and Clean Blue Dark by Nathan Upchurch, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, cut out from their tiles and shared under the same licence. Icons: <a href="/credits/PHOSPHOR.txt">Phosphor, MIT</a>.</p>`;
+      <h2>What's new in 4.1.0</h2><p>Pattern packs with progress, a new dark look and the classic numbers.</p><h2>In 4.0.0</h2><p>Rebuilt from scratch around lessons, practice boards, a quick drill, weak spots and a second go at positions you missed.</p>
+      <h2>Credits</h2><p>Chill numbers from the KMines themes Clean Blue and Clean Blue Dark by Nathan Upchurch, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, cut out from their tiles and shared under the same licence. Classic numbers by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured and shared under the same licence. Icons: <a href="/credits/PHOSPHOR.txt">Phosphor, MIT</a>.</p>`;
   },
 };
 
 function look() {
-  const theme = store.data.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const theme = store.data.theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.numbers = store.data.numbers;
   $("#theme").innerHTML = icon(theme === "dark" ? "sun" : "moon"); $("#theme").setAttribute("aria-label", theme === "dark" ? "Light mode" : "Dark mode");
@@ -268,11 +273,12 @@ function render() {
   const [page, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const main = $("main"), view = document.createElement("div");
   view.className = "page"; main.replaceChildren(view);
-  (pages[page] || pages.home)(view, arg);
-  document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.hash === `#/${page}` ? "page" : "false"));
+  (pages[page] || pages.learn)(view, arg);
+  document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.hash === `#/${page || "learn"}` ? "page" : "false"));
   scrollTo(0, 0);
 }
 store.load();
+document.querySelectorAll("[data-ico]").forEach((el) => (el.outerHTML = icon(el.dataset.ico)));
 $("#theme").onclick = () => { store.data.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.save(); look(); };
 $("#sound").onclick = () => { store.data.sound = !store.data.sound; store.save(); look(); chime("good"); };
 $("#numbers").onchange = (e) => { store.data.numbers = e.target.value; store.save(); look(); };

@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.1.0
+- Pattern packs with progress and difficulty, new dark-first look, classic numbers in light and dark.
+
 ## 4.0.0
 - Rebuilt from scratch as a place to learn patterns: interactive lessons, no-guess practice boards, quick drill (with your missed positions coming back), weak spots, light and dark.
 - The old game is kept at tag classic-3.22.0. Stored accounts and results are left untouched in the database.
