@@ -124,6 +124,7 @@ function play(main) {
     }
     Board.draw(grid, view); counter();
     Fx.play(grid, view, m, m.state);
+    Sound.play(m, m.state);
   };
   on.connected = fresh;
   on.auth = () => { if (!started) fresh(); };
@@ -194,7 +195,10 @@ function replay(main, id) {
       const done = next === r.actions.length && at >= r.ms;
       if (done) { view.mines = r.mines; if (r.won) r.mines.forEach((i) => view.flags.add(i)); changed = true; }
       if (changed) Board.draw(grid, view);
-      if (animate) fresh.forEach((a) => Fx.play(grid, view, a, a === r.actions.at(-1) ? (r.won ? "won" : "lost") : "playing"));
+      if (animate) fresh.forEach((a) => {
+        const state = a === r.actions.at(-1) ? (r.won ? "won" : "lost") : "playing";
+        Fx.play(grid, view, a, state); Sound.play(a, state);
+      });
       face.style.setProperty("--f", done ? (r.won ? 3 : 2) : 0);
       $(".mines", main).textContent = r.mines.length - view.flags.size;
       $(".time", main).textContent = (Math.min(at, r.ms) / 1000).toFixed(1);
@@ -246,6 +250,9 @@ function theme() {
   $("#theme").textContent = prefs.theme === "dark" ? "Light" : "Dark";
 }
 prefs.load(); theme();
+const soundLabel = () => ($("#sound").textContent = Sound.on ? "Sound on" : "Sound off");
+$("#sound").onclick = () => { Sound.toggle(); soundLabel(); };
+soundLabel();
 $("#theme").onclick = () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; prefs.save(); theme(); play.theme?.(); };
 addEventListener("hashchange", render);
 connect(); render();

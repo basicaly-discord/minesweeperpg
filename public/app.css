@@ -5,7 +5,7 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;color:var(--ink);text-decoration:none}.brand img{}
 nav{display:flex;gap:4px}nav a{padding:5px 11px;color:var(--dim);text-decoration:none}nav a[aria-current=page]{background:var(--panel);color:var(--ink)}
-#theme{margin-left:auto}
+#sound{margin-left:auto}
 main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:14px 12px 30px;text-align:center}
 footer{padding:12px;text-align:center;color:var(--dim);font-size:12.5px}a{color:var(--accent)}
 button,input,select{font:inherit;min-height:34px;padding:4px 12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}

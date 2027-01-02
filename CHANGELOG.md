@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.3.0
+- Sounds: soft clicks for opening and flagging, plus the win and lose sounds. "Sound on/off" is at the top; replays play them too.
+
 ## 5.2.0
 - Smoother animations: squares sink while held, open with a soft flash, flags fade in, and a win or loss spreads in a ring. The shake and confetti are gone.
 
