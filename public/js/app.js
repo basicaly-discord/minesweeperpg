@@ -234,7 +234,7 @@ function replay(main, id) {
   send({ t: "replay", id });
 }
 function credits(main) {
-  main.innerHTML = `<h1>Credits</h1><p>Numbers and flag from Minesweeper graphics by <a href="https://commons.wikimedia.org/wiki/File:Minesweeper_1.svg">Kazukiokumura</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recoloured and shared under the same licence.</p>`;
+  main.innerHTML = `<h1>Credits</h1><p>Numbers, flag and mine from <a href="https://github.com/Minesweeper-World/MS-Texture">MS-Texture</a> (WinmineXP set), recoloured for the dark theme.</p><p>MIT License. Copyright (c) 2022 Tianyi Pu</p><p><a href="/credits/MS-TEXTURE.txt">Full licence</a></p>`;
 }
 
 function render() {

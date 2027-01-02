@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.4.0
+- New classic numbers, flag and mine (MS-Texture, MIT), with matching greys and borders.
+
 ## 5.3.0
 - Sounds: soft clicks for opening and flagging, plus the win and lose sounds. "Sound on/off" is at the top; replays play them too.
 
