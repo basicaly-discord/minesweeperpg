@@ -5,7 +5,7 @@ const seeded = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647
 
 // plays an intermediate board; style decides how the mouse and the clicks behave
 function played(style, seed = 5) {
-  const rand = seeded(seed), game = new Game("intermediate", "g", "dark", 0), w = 16; let now = 1000, x = 8, y = 8;
+  const rand = seeded(seed), game = new Game("intermediate", "ng", "dark", 0), w = 16; game.made = B.random(16, 16, 40, 136, rand); let now = 1000, x = 8, y = 8;
   const click = (i) => {
     const gap = style === "person" ? 350 + rand() * 900 : style === "fast" ? 45 : 400, t0 = game.last, tx = (i % w) + 0.5, ty = Math.floor(i / w) + 0.5, steps = style === "jump" ? 0 : 12, bend = style === "person" ? 0.3 + rand() * 0.8 : 0;
     const d = Math.hypot(tx - x, ty - y) || 1, path = [];
@@ -20,10 +20,12 @@ function played(style, seed = 5) {
 }
 const kinds = (r) => inspect(r).map((x) => x.kind);
 test("the watcher: programs are noticed, a person is not, touch is not blamed for having no route", () => {
-  assert.deepEqual(kinds(played("person")), []);
+  for (let seed = 1; seed <= 40; seed++) assert.deepEqual(kinds(played("person", seed)), []); // the same boards every time
   assert.ok(kinds(played("robot")).includes("route")); assert.ok(kinds(played("robot")).includes("rhythm"));
   assert.ok(kinds(played("jump")).includes("jump")); assert.ok(!kinds({ ...played("jump"), touch: true }).includes("jump"));
-  const fast = kinds(played("fast")); assert.ok(fast.includes("speed") && fast.includes("3bv") && fast.includes("guess"), String(fast));
+  // how many risky squares come up depends on the board, so this looks at several
+  const fast = Array.from({ length: 12 }, (_, k) => kinds(played("fast", k + 1))), having = (kind) => fast.filter((f) => f.includes(kind)).length;
+  assert.equal(having("speed"), 12); assert.equal(having("3bv"), 12); assert.ok(having("guess") >= 4, `${having("guess")} of 12`);
 });
 
 async function setup(check) {
