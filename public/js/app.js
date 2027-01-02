@@ -37,6 +37,7 @@ function connect() {
     if (m.t === "auth") { name = m.name; prefs.token = m.token; prefs.save(); rated(m.elo); office(m.admin, m.reports); if (location.hash === "#/profile") render(); on.auth?.(); }
     else if (m.t === "alert") { office(true, m.reports); notice(m.text); on.alert?.(); }
     else if (m.t === "signedout") { if (m.text) notice(m.text); office(false); name = ""; prefs.token = ""; prefs.save(); $("#me").textContent = "Sign in"; if (location.hash === "#/profile") render(); }
+    else if (m.t === "flair") notice(`New flair${m.ids.length > 1 ? "s" : ""}:`, ` ${chips(m.ids)}`);
     else if (m.t === "elo" && !on.elo) { if (!m.held) rated(m.after); }
     else if (m.t === "replay") settle(m.replay.id, "resolve", m.replay);
     else if (m.t === "error" && m.replay !== undefined) settle(Number(m.replay), "reject", m.text);
@@ -56,8 +57,8 @@ function eloBox(e) {
 // the admin link, with the number of reports waiting
 let admin = false;
 function office(is, count = 0) { admin = Boolean(is); const a = $("#office"); a.hidden = !admin; a.textContent = count ? `Admin (${count})` : "Admin"; }
-function notice(text) {
-  const el = document.createElement("div"); el.className = "notice"; el.setAttribute("role", "status"); el.textContent = text;
+function notice(text, html = "") {
+  const el = document.createElement("div"); el.className = "notice"; el.setAttribute("role", "status"); el.textContent = text; el.insertAdjacentHTML("beforeend", html);
   document.body.append(el); fade(el); setTimeout(() => el.remove(), 6000);
 }
 
@@ -255,14 +256,16 @@ function play(main) {
 }
 
 /* ---------- leaderboard and profiles ---------- */
-const playerLink = (n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`;
+const chip = (id) => { const f = Flairs.BY_ID[id]; return !f ? "" : f.number ? `<i class="flair num" style="--g:${f.number - 1}" role="img" aria-label="Flair ${f.name}" title="${esc(f.how)}"></i>` : `<i class="flair ${f.kind}" title="${esc(`${f.name}: ${f.how}`)}">${esc(f.text)}</i>`; };
+const chips = (ids) => (ids?.length ? ` <span class="flairs">${ids.map(chip).join("")}</span>` : "");
+const playerLink = (n, flair) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>${chips(flair)}`;
 function leaderboard(main, tab) {
   let level = tab === "elo" ? "elo" : LEVELS[prefs.level] ? prefs.level : "beginner"; // custom boards differ too much to rank
   main.innerHTML = `<h1>Leaderboard</h1><div class="row">${seg("level", { ...LEVELS, elo: "Elo" }, level)}${seg("mode", MODES, prefs.mode)}</div><div id="rows"></div>`;
   const ask = () => { $("#mode", main).hidden = level === "elo"; send(level === "elo" ? { t: "ratings" } : { t: "leaderboard", level, mode: prefs.mode }); };
   on.ratings = (m) => {
     if (level !== "elo") return;
-    $("#rows", main).innerHTML = `${m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Elo</th><th>Title</th><th>Best</th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td><b>${r.elo}</b></td><td>${esc(r.title)}</td><td>${r.peak}</td></tr>`).join("")}</table>` : "<p>Nobody has a rating yet. Finish a game to get yours.</p>"}
+    $("#rows", main).innerHTML = `${m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Elo</th><th>Title</th><th>Best</th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td><b>${r.elo}</b></td><td>${esc(r.title)}</td><td>${r.peak}</td></tr>`).join("")}</table>` : "<p>Nobody has a rating yet. Finish a game to get yours.</p>"}
       <div class="how"><h2>How Elo works</h2><p>Everyone starts at 100. Finishing a board gives points, and harder boards give more. Being faster than your rating expects, good efficiency and very difficult boards add to that.</p>
       <p>Easy boards stop giving points as you climb: Beginner at 600, Intermediate at 1200. From there your speed decides how far you get.</p>
       <p>If you die where a square was guaranteed safe, you lose points. If you die on a 50/50 or another forced guess, you lose nothing and keep the points for what you had solved. Guessing and surviving next to a safe square costs a little.</p>
@@ -273,7 +276,7 @@ function leaderboard(main, tab) {
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); ask(); });
   on.leaderboard = (m) => {
     if (m.level !== level || m.mode !== prefs.mode) return;
-    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button> <a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
+    $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name, r.flair)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button> <a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
     $("#rows", main).insertAdjacentHTML("beforeend", `<p class="say">Only boards of at least ${m.min} 3BV count here.</p>`);
     fade($("#rows", main));
   };
@@ -299,13 +302,18 @@ function profile(main, who) {
   }
   on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
   on.profile = (p) => {
-    main.innerHTML = `<h1>${esc(p.name)}</h1><p class="rank"><b>${p.elo}</b> Elo · ${esc(p.title)}${p.peak > p.elo ? ` · best ${p.peak}` : ""}</p><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <b>${Difficulty.text(p.hardest.worth)}</b>` : ""}</p>
+    main.innerHTML = `<h1>${esc(p.name)}<span class="wearing">${chips(p.flairs.worn)}</span></h1><p class="rank"><b>${p.elo}</b> Elo · ${esc(p.title)}${p.peak > p.elo ? ` · best ${p.peak}` : ""}</p><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <b>${Difficulty.text(p.hardest.worth)}</b>` : ""}</p>
       ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
+      <h2>Flairs <small>${Object.keys(p.flairs.got).length} of ${Flairs.LIST.length}</small></h2><p class="say">${p.name === name ? `Click the ones you want next to your name, up to ${Flairs.MAX}. Hover or tap one to see how to get it.` : "Hover or tap one to see how to get it."}</p>
+      <div class="case">${Flairs.LIST.map((f) => { const has = p.flairs.got[f.id], mine = p.name === name && has; return `<${mine ? `button data-flair="${f.id}" aria-pressed="${p.flairs.worn.includes(f.id)}"` : "div"} tabindex="0" class="slotf${has ? "" : " locked"}" data-say="${esc(f.how)}${has ? ` (got it ${day(has)})` : ""}">${chip(f.id)}<span>${f.number ? `Found a ${f.number}` : esc(f.name)}</span></${mine ? "button" : "div"}>`; }).join("")}</div>
       ${p.hardest ? `<h2>Hardest win</h2><div class="cards bests"><article class="reveal${p.hardest.w > 16 ? " wide" : ""}"><h3>${Difficulty.text(p.hardest.worth)} <b>${secs(p.hardest.ms)}</b></h3><p>${levelName(p.hardest)} · ${MODES[p.hardest.mode]}</p><div class="slot" data-run="${p.hardest.id}"></div><a href="#/replay/${p.hardest.id}">Full replay and stats</a></article></div>` : ""}
       ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
       ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${r.casual ? "Unranked" : r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : admin ? `<a href="#/admin/${encodeURIComponent(p.name)}">${p.banned ? "Banned. Manage" : "Ban or manage"} in Admin</a>` : ""}`;
     fade(main); reveal(main);
+    let worn = p.flairs.worn;
+    $(".case", main).onclick = (e) => { const id = e.target.closest("[data-flair]")?.dataset.flair; if (id) send({ t: "wear", ids: worn.includes(id) ? worn.filter((x) => x !== id) : [...worn, id].slice(-Flairs.MAX) }); };
+    on.worn = (m) => { worn = m.ids; $(".wearing", main).innerHTML = chips(worn); main.querySelectorAll("[data-flair]").forEach((b) => b.setAttribute("aria-pressed", worn.includes(b.dataset.flair))); };
     // each board loads when it comes near the screen
     const near = new IntersectionObserver((seen) => seen.filter((e) => e.isIntersecting).forEach((e) => { near.unobserve(e.target); preview(e.target, e.target.dataset.run); }), { rootMargin: "200px" });
     main.querySelectorAll(".slot").forEach((el) => near.observe(el)); cleanup.push(() => near.disconnect());
@@ -383,7 +391,7 @@ function preview(el, id, auto) {
 function replay(main, id) {
   const load = () => getReplay(id).then((r) => {
     if (!main.isConnected) return;
-    main.innerHTML = `<p>${playerLink(r.name)} · ${levelName({ ...r, m: r.mines.length })} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div>${r.elo ? `<section class="elo">${eloBox(r.elo)}</section>` : ""}<section class="stats" hidden></section>`;
+    main.innerHTML = `<p>${playerLink(r.name, r.flair)} · ${levelName({ ...r, m: r.mines.length })} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div>${r.elo ? `<section class="elo">${eloBox(r.elo)}</section>` : ""}<section class="stats" hidden></section>`;
     const p = player($(".show", main), r);
     Stats.show($(".stats", main), r, (t) => { p.jump(t); $(".show", main).scrollIntoView({ behavior: "smooth", block: "start" }); });
     fade(main);
@@ -409,7 +417,7 @@ function adminPage(main, who) {
   on.admin = (m) => {
     office(true, m.reports.length); say(done); done = "";
     $(".lists", main).innerHTML = `<h2>Reports</h2><p class="say">Signs of a program playing. They are hints, not proof: watch the replay before you ban. A reported time stays off the leaderboard until you dismiss the report.</p>
-      ${m.reports.length ? m.reports.map((r) => `<article class="report"><h3>${playerLink(r.name)} <small>${new Date(r.at).toLocaleString()}</small></h3>
+      ${m.reports.length ? m.reports.map((r) => `<article class="report"><h3>${playerLink(r.name, r.run?.flair)} <small>${new Date(r.at).toLocaleString()}</small></h3>
         <p>${r.run ? `${levelName(r.run)} · ${MODES[r.run.mode]} · ${r.run.won ? secs(r.run.ms) : "Lost"}` : r.alone ? "A game that was left before the end, so there is no replay" : "Game no longer saved"}${r.touch ? " · says it is a touch screen" : ""}</p><ul>${r.reasons.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
         ${r.run ? `<button data-pv="${r.id}">Watch</button>` : ""} <button data-ban="${esc(r.name)}">Ban…</button> <button data-drop="${r.id}">Dismiss</button><div class="slot"></div></article>`).join("") : "<p>Nothing suspicious.</p>"}
       <h2>Banned players</h2>${m.banned.length ? `<table><tr><th>Player</th><th>Until</th><th>Reason</th><th>By</th><th></th></tr>${m.banned.map((b) => `<tr><td>${playerLink(b.name)}</td><td>${b.until > Date.now() + 50 * 365 * 864e5 ? "Forever" : day(b.until)}</td><td>${esc(b.reason)}</td><td>${esc(b.by)}</td><td><button data-unban="${esc(b.name)}">Unban</button></td></tr>`).join("")}</table>` : "<p>Nobody is banned.</p>"}`;

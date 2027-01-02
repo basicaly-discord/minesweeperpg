@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.21.0
+- Flairs next to names: one for each number you find, and more for milestones. Choose up to three on your profile.
+
 ## 5.20.0
 - Ranked switch: play without Elo, leaderboard or best times.
 

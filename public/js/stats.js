@@ -181,8 +181,8 @@ const Stats = (() => {
   if (typeof document !== "undefined") {
     const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.append(tip);
     const over = (e) => {
-      const term = e.target.closest?.("[data-tip]"); tip.hidden = !term; if (!term) return;
-      tip.textContent = TIPS[term.dataset.tip]; term.setAttribute("aria-describedby", "tip");
+      const term = e.target.closest?.("[data-tip],[data-say]"); tip.hidden = !term; if (!term) return;
+      tip.textContent = term.dataset.say || TIPS[term.dataset.tip]; term.setAttribute("aria-describedby", "tip");
       const b = term.getBoundingClientRect();
       tip.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - tip.offsetWidth - 8, b.left)) + "px";
       tip.style.top = (b.top > tip.offsetHeight + 12 ? b.top - tip.offsetHeight - 6 : b.bottom + 6) + "px";
