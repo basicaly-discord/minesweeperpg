@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.5.0
+- Pixel smiley faces.
+
 ## 5.4.0
 - New classic numbers, flag and mine (MS-Texture, MIT), with matching greys and borders.
 
