@@ -31,7 +31,7 @@ function serve(req, res) {
 async function start(env, port) {
   // loading before listening: a server that cannot read its accounts must not go live
   const pool = new Pool(LEVELS), watch = new Watch();
-  const app = await App.create(Store.open(env), { secret: String(env.IP_HASH_SECRET || ""), pool, check: (round) => watch.check(round) });
+  const app = await App.create(Store.open(env), { secret: String(env.IP_HASH_SECRET || ""), pool, check: (round) => watch.check(round), judge: (round) => watch.judge(round) });
   const server = http.createServer((req, res) => { try { serve(req, res); } catch { res.writeHead(400); res.end("Bad request"); } });
   server.on("close", () => { pool.stop(); watch.stop(); });
   const sockets = new WebSocketServer({ server, maxPayload: 32 * 1024 });

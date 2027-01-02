@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.18.0
+- Elo, from 100 (Beginner) to 2000 (Master), with a line-by-line overview after every game, on profiles and in its own ranking.
+
 ## 5.17.0
 - Stats now sit behind an "Advanced stats" switch, shown only after a win or a loss.
 

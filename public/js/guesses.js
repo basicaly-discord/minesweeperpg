@@ -45,12 +45,13 @@ function enumerate(cells, rules, budget) {
 }
 
 // Returns { logTotal, risk: Map(square -> mine probability), outside } for one board state.
-function solve({ w, h, total, nums, open, safe }, budget) {
+function solve({ w, h, total, nums, open, safe, mines = new Set() }, budget) {
+  total -= mines.size;
   const rules = [], frontier = new Map();
   for (const i of open) {
-    const cells = neighbors(i, w, h).filter((c) => !open.has(c) && !safe.has(c));
+    const cells = neighbors(i, w, h).filter((c) => !open.has(c) && !safe.has(c) && !mines.has(c));
     if (!cells.length) continue;
-    const rule = { need: nums[i], cells };
+    const rule = { need: nums[i] - neighbors(i, w, h).filter((c) => mines.has(c)).length, cells };
     rules.push(rule);
     for (const c of cells) { if (!frontier.has(c)) frontier.set(c, []); frontier.get(c).push(rule); }
   }
@@ -66,7 +67,7 @@ function solve({ w, h, total, nums, open, safe }, budget) {
     groups.push(enumerate(cells, [...used], budget));
   }
   let rest = 0;
-  for (let i = 0; i < w * h; i++) if (!open.has(i) && !safe.has(i) && !frontier.has(i)) rest++;
+  for (let i = 0; i < w * h; i++) if (!open.has(i) && !safe.has(i) && !mines.has(i) && !frontier.has(i)) rest++;
   const pre = [[1]], post = new Array(groups.length + 1);
   groups.forEach((g, i) => pre.push(convolve(pre[i], g.ways)));
   post[groups.length] = [1];

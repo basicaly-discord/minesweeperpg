@@ -34,9 +34,10 @@ function connect() {
   };
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.t === "auth") { name = m.name; prefs.token = m.token; prefs.save(); $("#me").textContent = name; office(m.admin, m.reports); if (location.hash === "#/profile") render(); on.auth?.(); }
+    if (m.t === "auth") { name = m.name; prefs.token = m.token; prefs.save(); rated(m.elo); office(m.admin, m.reports); if (location.hash === "#/profile") render(); on.auth?.(); }
     else if (m.t === "alert") { office(true, m.reports); notice(m.text); on.alert?.(); }
     else if (m.t === "signedout") { if (m.text) notice(m.text); office(false); name = ""; prefs.token = ""; prefs.save(); $("#me").textContent = "Sign in"; if (location.hash === "#/profile") render(); }
+    else if (m.t === "elo" && !on.elo) { if (!m.held) rated(m.after); }
     else if (m.t === "replay") settle(m.replay.id, "resolve", m.replay);
     else if (m.t === "error" && m.replay !== undefined) settle(Number(m.replay), "reject", m.text);
     else on[m.t]?.(m);
@@ -44,6 +45,14 @@ function connect() {
   socket.onclose = () => { waiting = []; [...asked.keys()].forEach((id) => settle(id, "reject", "Connection lost. Try again.")); on.lost?.(); setTimeout(connect, 1500); };
 }
 
+const signed = (n) => (n > 0 ? "+" : "") + n;
+function rated(elo) { $("#me").textContent = elo ? `${name} · ${elo}` : name; }
+// where the points of a game came from, line by line
+function eloBox(e) {
+  return `<h2>Elo <b class="${e.change < 0 ? "down" : e.change > 0 ? "up" : ""}">${signed(e.change)}</b></h2>
+    <p>${e.held ? `This game was reported as unusual. Its points are added once an admin has cleared it.` : `${e.before} → <b>${e.after}</b> · ${esc(e.title)}`}</p>
+    <ul>${e.lines.map(([n, text]) => `<li><b class="${n < 0 ? "down" : n > 0 ? "up" : ""}">${n === null ? "" : signed(n)}</b><span>${esc(text)}</span></li>`).join("")}</ul>`;
+}
 // the admin link, with the number of reports waiting
 let admin = false;
 function office(is, count = 0) { admin = Boolean(is); const a = $("#office"); a.hidden = !admin; a.textContent = count ? `Admin (${count})` : "Admin"; }
@@ -70,7 +79,7 @@ function play(main) {
   const number = (key, label, [lo, hi]) => `<label>${label} <input type="number" name="${key}" min="${lo}" max="${hi}" inputmode="numeric" value="${prefs.custom[key]}"></label>`;
   main.innerHTML = `<div class="row">${seg("level", { ...LEVELS, custom: "Custom" }, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
     <form class="row own" hidden>${number("w", "Width", Difficulty.LIMITS.w)}${number("h", "Height", Difficulty.LIMITS.h)}${number("m", "Mines", [1, 1000])}<button class="go">Start</button></form><p class="rating"></p>
-    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><label class="switch" hidden><input type="checkbox" role="switch">Advanced stats</label><section class="stats" hidden></section>`;
+    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="elo" aria-live="polite" hidden></section><label class="switch" hidden><input type="checkbox" role="switch">Advanced stats</label><section class="stats" hidden></section>`;
   const grid = $(".grid", main), box = $(".frame", main), face = $(".smiley", main), panel = $(".stats", main);
   const say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
   // the numbers of a finished game stay out of sight until the switch is on; the choice is remembered
@@ -89,7 +98,7 @@ function play(main) {
 
   const fresh = () => {
     sendTaps();
-    round = null; stats();
+    round = null; stats(); $(".elo", main).hidden = true;
     n++; over = false; started = 0; path = []; log = { path: [], actions: [] }; ready = false; clearInterval(timer); setFace(0); say(""); clock(0);
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ...(prefs.level === "custom" && prefs.custom) });
   };
@@ -225,7 +234,13 @@ function play(main) {
   };
   on.saved = (m) => {
     const spot = m.n === n && over && $(".say span", main);
+    if (spot && !m.failed && $(".elo", main).hidden) { $(".elo", main).innerHTML = "<p>Working out your Elo…</p>"; $(".elo", main).hidden = false; }
     if (spot) spot.innerHTML = m.failed ? " This game could not be saved." : `${m.low ? ` This board was only ${m.low} 3BV, and times count from ${m.min}.` : view.hit < 0 && !m.ranked ? " Not counted for the leaderboard." : ""} <a href="#/replay/${m.id}">Watch replay</a>`;
+  };
+  on.elo = (m) => {
+    if (!m.held) rated(m.after);
+    const el = $(".elo", main); if (m.n !== n || !over) return;
+    el.innerHTML = eloBox(m); el.hidden = false; fade(el);
   };
   on.connected = fresh;
   on.auth = () => { if (!started) fresh(); };
@@ -240,9 +255,18 @@ function play(main) {
 const playerLink = (n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`;
 function leaderboard(main) {
   let level = LEVELS[prefs.level] ? prefs.level : "beginner"; // custom boards differ too much to rank
-  main.innerHTML = `<h1>Leaderboard</h1><div class="row">${seg("level", LEVELS, level)}${seg("mode", MODES, prefs.mode)}</div><div id="rows"></div>`;
-  const ask = () => send({ t: "leaderboard", level, mode: prefs.mode });
-  segClick($("#level", main), (v) => { level = prefs.level = v; prefs.save(); ask(); });
+  main.innerHTML = `<h1>Leaderboard</h1><div class="row">${seg("level", { ...LEVELS, elo: "Elo" }, level)}${seg("mode", MODES, prefs.mode)}</div><div id="rows"></div>`;
+  const ask = () => { $("#mode", main).hidden = level === "elo"; send(level === "elo" ? { t: "ratings" } : { t: "leaderboard", level, mode: prefs.mode }); };
+  on.ratings = (m) => {
+    if (level !== "elo") return;
+    $("#rows", main).innerHTML = `${m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Elo</th><th>Title</th><th>Best</th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td><b>${r.elo}</b></td><td>${esc(r.title)}</td><td>${r.peak}</td></tr>`).join("")}</table>` : "<p>Nobody has a rating yet. Finish a game to get yours.</p>"}
+      <div class="how"><h2>How Elo works</h2><p>Everyone starts at 100. Finishing a board gives points, and harder boards give more. Being faster than your rating expects, good efficiency and very difficult boards add to that.</p>
+      <p>Easy boards stop giving points as you climb: Beginner at 600, Intermediate at 1200. From there your speed decides how far you get.</p>
+      <p>If you die where a square was guaranteed safe, you lose points. If you die on a 50/50 or another forced guess, you lose nothing and keep the points for what you had solved. Guessing and surviving next to a safe square costs a little.</p>
+      <p>${m.titles.map(([min, t]) => `${min || 100}: ${esc(t)}`).reverse().join(" · ")}</p></div>`;
+    fade($("#rows", main));
+  };
+  segClick($("#level", main), (v) => { level = v; if (LEVELS[v]) { prefs.level = v; prefs.save(); } ask(); });
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); ask(); });
   on.leaderboard = (m) => {
     if (m.level !== level || m.mode !== prefs.mode) return;
@@ -272,11 +296,11 @@ function profile(main, who) {
   }
   on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
   on.profile = (p) => {
-    main.innerHTML = `<h1>${esc(p.name)}</h1><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <b>${Difficulty.text(p.hardest.worth)}</b>` : ""}</p>
+    main.innerHTML = `<h1>${esc(p.name)}</h1><p class="rank"><b>${p.elo}</b> Elo · ${esc(p.title)}${p.peak > p.elo ? ` · best ${p.peak}` : ""}</p><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <b>${Difficulty.text(p.hardest.worth)}</b>` : ""}</p>
       ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
       ${p.hardest ? `<h2>Hardest win</h2><div class="cards bests"><article class="reveal${p.hardest.w > 16 ? " wide" : ""}"><h3>${Difficulty.text(p.hardest.worth)} <b>${secs(p.hardest.ms)}</b></h3><p>${levelName(p.hardest)} · ${MODES[p.hardest.mode]}</p><div class="slot" data-run="${p.hardest.id}"></div><a href="#/replay/${p.hardest.id}">Full replay and stats</a></article></div>` : ""}
       ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
-      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
+      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Elo</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${r.elo === null ? "—" : `<b class="${r.elo < 0 ? "down" : r.elo > 0 ? "up" : ""}">${signed(r.elo)}</b>`}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : admin ? `<a href="#/admin/${encodeURIComponent(p.name)}">${p.banned ? "Banned. Manage" : "Ban or manage"} in Admin</a>` : ""}`;
     fade(main); reveal(main);
     // each board loads when it comes near the screen
@@ -356,7 +380,7 @@ function preview(el, id, auto) {
 function replay(main, id) {
   const load = () => getReplay(id).then((r) => {
     if (!main.isConnected) return;
-    main.innerHTML = `<p>${playerLink(r.name)} · ${levelName({ ...r, m: r.mines.length })} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div><section class="stats" hidden></section>`;
+    main.innerHTML = `<p>${playerLink(r.name)} · ${levelName({ ...r, m: r.mines.length })} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div>${r.elo ? `<section class="elo">${eloBox(r.elo)}</section>` : ""}<section class="stats" hidden></section>`;
     const p = player($(".show", main), r);
     Stats.show($(".stats", main), r, (t) => { p.jump(t); $(".show", main).scrollIntoView({ behavior: "smooth", block: "start" }); });
     fade(main);
