@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.17.0
+- Stats now sit behind an "Advanced stats" switch, shown only after a win or a loss.
+
 ## 5.16.0
 - Auto clickers are noticed live, also in short, lost or abandoned games. Reported times wait off the leaderboard.
 - Leaderboard times need at least 5, 30 or 100 3BV.

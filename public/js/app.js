@@ -6,9 +6,9 @@ const levelName = (r) => LEVELS[r.level] || (r.w ? `Custom ${r.w}×${r.h}, ${r.m
 const secs = (ms) => (ms / 1000).toFixed(2) + "s";
 const day = (t) => (t ? new Date(t).toLocaleDateString() : "—");
 const prefs = {
-  level: "beginner", mode: "ng", theme: "dark", token: "", custom: { w: 20, h: 20, m: 70 },
+  level: "beginner", mode: "ng", theme: "dark", token: "", custom: { w: 20, h: 20, m: 70 }, stats: false,
   load() { try { Object.assign(this, JSON.parse(localStorage.getItem("bvforge") || "{}")); } catch {} },
-  save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token, custom: this.custom })); } catch {} },
+  save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token, custom: this.custom, stats: this.stats })); } catch {} },
 };
 let name = "", socket, waiting = [], on = {};
 const replays = new Map(), asked = new Map(); // number -> promise; number -> how to settle it
@@ -70,10 +70,15 @@ function play(main) {
   const number = (key, label, [lo, hi]) => `<label>${label} <input type="number" name="${key}" min="${lo}" max="${hi}" inputmode="numeric" value="${prefs.custom[key]}"></label>`;
   main.innerHTML = `<div class="row">${seg("level", { ...LEVELS, custom: "Custom" }, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
     <form class="row own" hidden>${number("w", "Width", Difficulty.LIMITS.w)}${number("h", "Height", Difficulty.LIMITS.h)}${number("m", "Mines", [1, 1000])}<button class="go">Start</button></form><p class="rating"></p>
-    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="stats" hidden></section>`;
+    <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><label class="switch" hidden><input type="checkbox" role="switch">Advanced stats</label><section class="stats" hidden></section>`;
   const grid = $(".grid", main), box = $(".frame", main), face = $(".smiley", main), panel = $(".stats", main);
   const say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
-  let view, n = 0, mineTotal = 0, started = 0, over = false, ready = false, timer, left = null;
+  // the numbers of a finished game stay out of sight until the switch is on; the choice is remembered
+  const toggle = $(".switch", main), input = $("input", toggle); let round = null;
+  const stats = () => { toggle.hidden = !round; if (round && prefs.stats) Stats.show(panel, round); else Stats.hide(panel); };
+  input.checked = prefs.stats;
+  input.onchange = () => { prefs.stats = input.checked; prefs.save(); stats(); if (prefs.stats) toggle.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  let view, n = 0, mineTotal = 0, started = 0, over = false, ready = false, timer;
   let path = [], log = { path: [], actions: [] }; // path: still to send; log: the whole game, for the stats
   const now = () => (started ? Math.round(performance.now() - started) : 0);
   const setFace = (f) => face.style.setProperty("--f", f);
@@ -84,7 +89,7 @@ function play(main) {
 
   const fresh = () => {
     sendTaps();
-    left = started && !over ? { n, ms: now(), w: view.w, h: view.h, ...log } : null;
+    round = null; stats();
     n++; over = false; started = 0; path = []; log = { path: [], actions: [] }; ready = false; clearInterval(timer); setFace(0); say(""); clock(0);
     send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ...(prefs.level === "custom" && prefs.custom) });
   };
@@ -191,8 +196,7 @@ function play(main) {
 
   on.new = (m) => {
     if (m.n !== n) return;
-    if (left && m.last?.n === left.n) Stats.show(panel, { ...left, mines: m.last.mines, abandoned: true });
-    left = null; const other = !view || view.w !== m.w || view.h !== m.h; rate({ w: m.w, h: m.h, m: m.mines }); view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
+    const other = !view || view.w !== m.w || view.h !== m.h; rate({ w: m.w, h: m.h, m: m.mines }); view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
     box.style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
     grid.classList.add("live"); Board.build(grid, view); counter(); if (other) fade(box);
   };
@@ -217,7 +221,7 @@ function play(main) {
     Board.draw(grid, view); counter();
     Fx.play(grid, view, m, m.state); Sound.play(m, m.state, true);
     // the stats wait until the ending has played
-    if (over) { const round = { w: view.w, h: view.h, mines: m.mines, won: m.state === "won", ms: m.ms, ...log }, game = n; setTimeout(() => panel.isConnected && (n === game || panel.hidden) && Stats.show(panel, round), 350); }
+    if (over) { const done = { w: view.w, h: view.h, mines: m.mines, won: m.state === "won", ms: m.ms, ...log }, game = n; setTimeout(() => { if (main.isConnected && n === game) { round = done; stats(); } }, 350); }
   };
   on.saved = (m) => {
     const spot = m.n === n && over && $(".say span", main);

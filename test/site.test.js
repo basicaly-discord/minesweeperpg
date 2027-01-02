@@ -47,11 +47,10 @@ test("old accounts sign in, old data is never written, and a win reaches the boa
   assert.equal(JSON.stringify(store.data["ms:users"]), old);
   assert.deepEqual(Object.keys(store.data).filter((k) => !k.startsWith("bv5:")), ["ms:users"]);
 });
-test("leaving a game half way shows its mines; an unstarted one has none to show", async () => {
+test("leaving a game half way gives nothing away about its mines", async () => {
   const { app } = await setup(), conn = { ip: "4" }, start = (n) => app.handle(conn, { t: "new", n, level: "expert", mode: "ng", theme: "dark" });
-  assert.equal((await start(1)).last, undefined); await app.handle(conn, { t: "act", n: 1, a: "o", i: 200, at: 0 });
-  const next = await start(2); assert.equal(next.last.n, 1); assert.equal(next.last.mines.length, 99);
-  assert.equal((await start(3)).last, undefined);
+  await start(1); await app.handle(conn, { t: "act", n: 1, a: "o", i: 200, at: 0 });
+  assert.deepEqual(Object.keys(await start(2)).sort(), ["h", "mines", "n", "t", "w"]);
 });
 test("mines are not sent while a game is running, and guests save nothing", async () => {
   const { app, store, pass } = await setup(), conn = { ip: "3" };

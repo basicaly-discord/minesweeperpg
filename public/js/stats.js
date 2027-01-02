@@ -1,5 +1,5 @@
 "use strict";
-// Everything worth knowing about the board just played. A round: { w, h, mines, actions, path, ms, won, abandoned }.
+// Everything worth knowing about the board just played. A round: { w, h, mines, actions, path, ms, won }.
 const Stats = (() => {
   // the secret behind each term
   const TIPS = {
@@ -95,7 +95,7 @@ const Stats = (() => {
   function show(el, r, go) {
     const m = measure(r), s = r.ms / 1000, speed = m.done / s, loser = !r.won;
     el.hidden = false; clearInterval(el.timer);
-    el.innerHTML = `<h2>${r.abandoned ? "The game you left" : r.won ? (go ? "The win, in numbers" : "Your win, in numbers") : "What happened there"}</h2><p class="say">Hover or tap a term to see what it means.</p><div class="cards">
+    el.innerHTML = `<h2>${r.won ? (go ? "The win, in numbers" : "Your win, in numbers") : "What happened there"}</h2><p class="say">Hover or tap a term to see what it means.</p><div class="cards">
       ${group("Result", [["Time", sec(r.ms)], ["3BV", r.won ? m.bbbv : `${m.done} / ${m.bbbv}`], ["3BV/s", speed.toFixed(2)], ["Difficulty", Difficulty.text(r.won ? Difficulty.earned(r.w, r.h, r.mines.length, m.bbbv) : Difficulty.score(r.w, r.h, r.mines.length))], loser && m.done && ["Estimated time", sec((r.ms * m.bbbv) / m.done)], loser && ["Cleared", pct(m.opened / m.safe)],
         r.won && ["RQP", (s / speed).toFixed(2)], r.won && ["QG", (s ** 1.7 / m.bbbv).toFixed(2)], ["Speed by thirds", m.thirds.map((v) => v.toFixed(1)).join(" · ")]])}
       <article class="reveal zini${r.w > 16 ? " wide" : ""}"><h3>ZiNi</h3><p>Working it out…</p></article>
@@ -190,6 +190,7 @@ const Stats = (() => {
     for (const type of ["mouseover", "focusin", "click"]) document.addEventListener(type, over);
     for (const type of ["scroll", "hashchange"]) addEventListener(type, () => (tip.hidden = true), true);
   }
-  return { show, measure, TIPS };
+  function hide(el) { el.worker?.terminate(); clearInterval(el.timer); el.timer = 0; el.hidden = true; el.replaceChildren(); }
+  return { show, hide, measure, TIPS };
 })();
 if (typeof module !== "undefined") module.exports = Stats;
