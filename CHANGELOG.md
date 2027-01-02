@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.7.0
+- New sounds for opening, flagging, winning and losing, by Kenney (CC0).
+
 ## 5.6.0
 - Pixel numbers, flag and mine to match the faces. The borrowed tile set and its Credits page are gone.
 
