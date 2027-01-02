@@ -2,12 +2,13 @@
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const LEVELS = { beginner: "Beginner", intermediate: "Intermediate", expert: "Expert" }, MODES = { ng: "No guess", g: "Classic" };
+const levelName = (r) => LEVELS[r.level] || (r.w ? `Custom ${r.w}×${r.h}, ${r.m} mines` : "Custom");
 const secs = (ms) => (ms / 1000).toFixed(2) + "s";
 const day = (t) => (t ? new Date(t).toLocaleDateString() : "—");
 const prefs = {
-  level: "beginner", mode: "ng", theme: "dark", token: "",
+  level: "beginner", mode: "ng", theme: "dark", token: "", custom: { w: 20, h: 20, m: 70 },
   load() { try { Object.assign(this, JSON.parse(localStorage.getItem("bvforge") || "{}")); } catch {} },
-  save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token })); } catch {} },
+  save() { try { localStorage.setItem("bvforge", JSON.stringify({ level: this.level, mode: this.mode, theme: this.theme, token: this.token, custom: this.custom })); } catch {} },
 };
 let name = "", socket, waiting = [], on = {};
 const replays = new Map(), asked = new Map(); // number -> promise; number -> how to settle it
@@ -57,7 +58,9 @@ const listen = (target, type, fn, options) => { target.addEventListener(type, fn
 
 /* ---------- playing ---------- */
 function play(main) {
-  main.innerHTML = `<div class="row">${seg("level", LEVELS, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
+  const number = (key, label, [lo, hi]) => `<label>${label} <input type="number" name="${key}" min="${lo}" max="${hi}" inputmode="numeric" value="${prefs.custom[key]}"></label>`;
+  main.innerHTML = `<div class="row">${seg("level", { ...LEVELS, custom: "Custom" }, prefs.level)}${seg("mode", MODES, prefs.mode)}</div>
+    <form class="row own" hidden>${number("w", "Width", Difficulty.LIMITS.w)}${number("h", "Height", Difficulty.LIMITS.h)}${number("m", "Mines", [1, 1000])}<button class="go">Start</button></form><p class="rating"></p>
     <div class="scroll">${frame()}</div><p class="say" aria-live="polite"></p><section class="stats" hidden></section>`;
   const grid = $(".grid", main), box = $(".frame", main), face = $(".smiley", main), panel = $(".stats", main);
   const say = (text, bad) => { const s = $(".say", main); s.innerHTML = text; s.className = "say" + (bad ? " bad" : ""); };
@@ -73,7 +76,7 @@ function play(main) {
   const fresh = () => {
     left = started && !over ? { n, ms: now(), w: view.w, h: view.h, ...log } : null;
     n++; over = false; started = 0; path = []; log = { path: [], actions: [] }; ready = false; clearInterval(timer); setFace(0); say(""); clock(0);
-    send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme });
+    send({ t: "new", n, level: prefs.level, mode: prefs.mode, theme: prefs.theme, ...(prefs.level === "custom" && prefs.custom) });
   };
   const flush = () => { if (path.length && live()) send({ t: "path", n, path: path.splice(0, 300) }); };
   const post = (a, i, more) => send({ t: "act", n, a, i, at: now(), path: path.splice(0, 400), ...more });
@@ -157,19 +160,33 @@ function play(main) {
   listen(window, "keydown", (e) => { if (e.key === "F2") { e.preventDefault(); fresh(); } });
 
   face.onclick = fresh;
-  segClick($("#level", main), (v) => { prefs.level = v; prefs.save(); fresh(); });
-  segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); fresh(); });
+  const own = $(".own", main), typed = () => Object.fromEntries(["w", "h", "m"].map((k) => [k, own.elements[k].value]));
+  // the rating of what is typed in, before it is even started
+  const rate = (b) => {
+    const wish = Difficulty.fit(b.w, b.h, b.m), share = wish.m / (wish.w * wish.h);
+    $(".rating", main).textContent = `Difficulty: ${Difficulty.text(Difficulty.score(wish.w, wish.h, wish.m))}${prefs.mode === "ng" && share > 0.23 ? ". This crowded, a no-guess board may not exist; you would get a classic one." : ""}`;
+  };
+  const chosen = () => { own.hidden = prefs.level !== "custom"; if (!own.hidden) rate(typed()); };
+  own.oninput = () => rate(typed());
+  own.onsubmit = (e) => { e.preventDefault(); prefs.custom = Difficulty.fit(...Object.values(typed())); prefs.save(); for (const k of ["w", "h", "m"]) own.elements[k].value = prefs.custom[k]; document.activeElement.blur(); fresh(); };
+  segClick($("#level", main), (v) => { prefs.level = v; prefs.save(); chosen(); fresh(); });
+  segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); chosen(); fresh(); });
+  chosen();
 
   on.new = (m) => {
     if (m.n !== n) return;
     if (left && m.last?.n === left.n) Stats.show(panel, { ...left, mines: m.last.mines, abandoned: true });
-    left = null; const other = !view || view.w !== m.w; view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
+    left = null; const other = !view || view.w !== m.w || view.h !== m.h; rate({ w: m.w, h: m.h, m: m.mines }); view = Board.view(m.w, m.h); mineTotal = m.mines; ready = true;
     box.style.setProperty("--cell", Board.size(m.w, main.clientWidth) + "px");
     grid.classList.add("live"); Board.build(grid, view); counter(); if (other) fade(box);
   };
   on.nothing = (m) => { if (m.n === n && view) { view.wait.delete(m.i); Board.draw(grid, view); } };
   on.act = (m) => {
     if (m.n !== n) return;
+    if (!log.actions.length && performance.now() - started > 600) {
+      // the board took a while to make: the clock starts now, as it did on the server
+      started = performance.now(); path = path.map((p) => [0, ...p.slice(1)]); log.path = log.path.map((p) => [0, ...p.slice(1)]);
+    }
     if (!log.actions.length && prefs.mode === "ng" && m.mode === "g") say("No board without a guess came up in time, so this one is a classic board.", true);
     log.actions.push({ t: m.at, a: m.a, i: m.i, on: m.on, c: m.c, hit: m.hit });
     view.wait.delete(m.i);
@@ -202,12 +219,13 @@ function play(main) {
 /* ---------- leaderboard and profiles ---------- */
 const playerLink = (n) => `<a href="#/profile/${encodeURIComponent(n)}">${esc(n)}</a>`;
 function leaderboard(main) {
-  main.innerHTML = `<h1>Leaderboard</h1><div class="row">${seg("level", LEVELS, prefs.level)}${seg("mode", MODES, prefs.mode)}</div><div id="rows"></div>`;
-  const ask = () => send({ t: "leaderboard", level: prefs.level, mode: prefs.mode });
-  segClick($("#level", main), (v) => { prefs.level = v; prefs.save(); ask(); });
+  let level = LEVELS[prefs.level] ? prefs.level : "beginner"; // custom boards differ too much to rank
+  main.innerHTML = `<h1>Leaderboard</h1><div class="row">${seg("level", LEVELS, level)}${seg("mode", MODES, prefs.mode)}</div><div id="rows"></div>`;
+  const ask = () => send({ t: "leaderboard", level, mode: prefs.mode });
+  segClick($("#level", main), (v) => { level = prefs.level = v; prefs.save(); ask(); });
   segClick($("#mode", main), (v) => { prefs.mode = v; prefs.save(); ask(); });
   on.leaderboard = (m) => {
-    if (m.level !== prefs.level || m.mode !== prefs.mode) return;
+    if (m.level !== level || m.mode !== prefs.mode) return;
     $("#rows", main).innerHTML = m.rows.length ? `<table><tr><th>#</th><th>Player</th><th>Time</th><th>3BV/s</th><th>Date</th><th></th></tr>${m.rows.map((r, k) => `<tr><td>${k + 1}</td><td>${playerLink(r.name)}</td><td>${secs(r.ms)}</td><td>${(r.bbbv / (r.ms / 1000)).toFixed(2)}</td><td>${day(r.at)}</td><td><button data-pv="${r.id}" aria-expanded="false">Preview</button> <a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : "<p>No times yet. The first one is yours to take.</p>";
     fade($("#rows", main));
   };
@@ -233,10 +251,11 @@ function profile(main, who) {
   }
   on.error = (m) => (main.innerHTML = `<p>${esc(m.text)}</p>`);
   on.profile = (p) => {
-    main.innerHTML = `<h1>${esc(p.name)}</h1><p class="say">Joined ${day(p.joined)}</p>
-      ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${LEVELS[s.level]} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
+    main.innerHTML = `<h1>${esc(p.name)}</h1><p class="say">Joined ${day(p.joined)}${p.hardest ? ` · Highest difficulty: <b>${Difficulty.text(p.hardest.worth)}</b>` : ""}</p>
+      ${p.stats.length ? `<table><tr><th>Board</th><th>Played</th><th>Won</th><th>Best</th></tr>${p.stats.map((s) => `<tr><td>${levelName(s)} · ${MODES[s.mode]}</td><td>${s.played}</td><td>${s.won}</td><td>${s.best ? secs(s.best) : "—"}</td></tr>`).join("")}</table>` : "<p>No games yet.</p>"}
+      ${p.hardest ? `<h2>Hardest win</h2><div class="cards bests"><article class="reveal${p.hardest.w > 16 ? " wide" : ""}"><h3>${Difficulty.text(p.hardest.worth)} <b>${secs(p.hardest.ms)}</b></h3><p>${levelName(p.hardest)} · ${MODES[p.hardest.mode]}</p><div class="slot" data-run="${p.hardest.id}"></div><a href="#/replay/${p.hardest.id}">Full replay and stats</a></article></div>` : ""}
       ${p.stats.some((s) => s.run) ? `<h2>Personal bests</h2><div class="cards bests">${p.stats.filter((s) => s.run).map((s) => `<article class="reveal${s.level === "expert" ? " wide" : ""}"><h3>${LEVELS[s.level]} · ${MODES[s.mode]} <b>${secs(s.best)}</b></h3><div class="slot" data-run="${s.run}"></div><a href="#/replay/${s.run}">Full replay and stats</a></article>`).join("")}</div>` : ""}
-      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${LEVELS[r.level]} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
+      ${p.runs.length ? `<h2>Recent games</h2><table class="reveal"><tr><th>Board</th><th>Result</th><th>Date</th><th></th></tr>${p.runs.map((r) => `<tr><td>${levelName(r)} · ${MODES[r.mode]}</td><td>${r.won ? secs(r.ms) : "Lost"}</td><td>${day(r.at)}</td><td><a href="#/replay/${r.id}">Replay</a></td></tr>`).join("")}</table>` : ""}
       ${p.name === name ? '<button id="out">Sign out</button>' : ""}`;
     fade(main); reveal(main);
     // each board loads when it comes near the screen
@@ -316,7 +335,7 @@ function preview(el, id, auto) {
 function replay(main, id) {
   const load = () => getReplay(id).then((r) => {
     if (!main.isConnected) return;
-    main.innerHTML = `<p>${playerLink(r.name)} · ${LEVELS[r.level]} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div><section class="stats" hidden></section>`;
+    main.innerHTML = `<p>${playerLink(r.name)} · ${levelName({ ...r, m: r.mines.length })} · ${MODES[r.mode]} · ${r.won ? secs(r.ms) : "Lost"} · ${day(r.at)}</p><div class="show"></div><section class="stats" hidden></section>`;
     const p = player($(".show", main), r);
     Stats.show($(".stats", main), r, (t) => { p.jump(t); $(".show", main).scrollIntoView({ behavior: "smooth", block: "start" }); });
     fade(main);

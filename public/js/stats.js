@@ -7,6 +7,7 @@ const Stats = (() => {
     "3BV": "The fewest left clicks that clear this board with no flags: one for each opening, plus one for each number no opening reaches. Solved / total.",
     "3BV/s": "3BV solved per second. Your real speed, whether the board was kind or cruel. Above 1 is solid, above 3 is scary.",
     "Estimated time": "What the full board would have taken at the pace you were going. Dangerous to look at after a loss.",
+    Difficulty: "Mines times 10, weighted by how crowded the board is. Beginner is 38, Expert about 1,050. Past 10,000 you get a skull. A win also needs the 3BV to back it up, so one-click trick boards score low.",
     Cleared: "Share of the safe squares you opened. 99% still counts as a loss. Sorry.",
     RQP: "Time divided by 3BV/s. Rewards being fast on a board that was big as well. Lower is better.",
     QG: "Time to the power 1.7, divided by 3BV. A fairer way to compare an easy board with a hard one. Lower is better.",
@@ -95,7 +96,7 @@ const Stats = (() => {
     const m = measure(r), s = r.ms / 1000, speed = m.done / s, loser = !r.won;
     el.hidden = false; clearInterval(el.timer);
     el.innerHTML = `<h2>${r.abandoned ? "The game you left" : r.won ? (go ? "The win, in numbers" : "Your win, in numbers") : "What happened there"}</h2><p class="say">Hover or tap a term to see what it means.</p><div class="cards">
-      ${group("Result", [["Time", sec(r.ms)], ["3BV", r.won ? m.bbbv : `${m.done} / ${m.bbbv}`], ["3BV/s", speed.toFixed(2)], loser && m.done && ["Estimated time", sec((r.ms * m.bbbv) / m.done)], loser && ["Cleared", pct(m.opened / m.safe)],
+      ${group("Result", [["Time", sec(r.ms)], ["3BV", r.won ? m.bbbv : `${m.done} / ${m.bbbv}`], ["3BV/s", speed.toFixed(2)], ["Difficulty", Difficulty.text(r.won ? Difficulty.earned(r.w, r.h, r.mines.length, m.bbbv) : Difficulty.score(r.w, r.h, r.mines.length))], loser && m.done && ["Estimated time", sec((r.ms * m.bbbv) / m.done)], loser && ["Cleared", pct(m.opened / m.safe)],
         r.won && ["RQP", (s / speed).toFixed(2)], r.won && ["QG", (s ** 1.7 / m.bbbv).toFixed(2)], ["Speed by thirds", m.thirds.map((v) => v.toFixed(1)).join(" · ")]])}
       <article class="reveal zini${r.w > 16 ? " wide" : ""}"><h3>ZiNi</h3><p>Working it out…</p></article>
       ${group("Clicks", [["Clicks", m.clicks], ["Clicks/s", (m.clicks / s).toFixed(2)], ["Efficiency", pct(m.done / m.clicks)], ["Correctness", pct(m.useful / m.clicks)], ["Throughput", (m.done / m.useful).toFixed(2)], ["Opened", m.opens], ["Chords", m.chords], ["Flags", m.flags], ["Flags removed", m.unflags], ["Wrong flags", m.wrong], ["Wasted clicks", m.clicks - m.useful]])}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.14.0
+- Custom boards from 8x8 to 50x40, each with a difficulty rating.
+- Profiles show the highest difficulty beaten, with that win ready to play.
+
 ## 5.13.0
 - Personal bests play right on the profile, and leaderboard rows have a preview.
 - Pages, tabs and stats fade in smoothly, also while scrolling.

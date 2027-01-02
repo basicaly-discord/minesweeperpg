@@ -82,3 +82,23 @@ test("a click on a square that has just opened becomes a chord; a flag says what
   assert.equal(game.act("f", mine, 1, 2, 1).on, 1); assert.equal(game.act("f", mine, 1, 2, 1), null); assert.equal(g.flag[mine], 1);
   const r = game.act("o", i, 2, 3); assert.ok(r === null || r.a === "c");
 });
+test("custom boards: bad sizes are made playable, a win sets the highest difficulty and survives trimming", async () => {
+  const { app, pass } = await setup(), conn = { ip: "9" }, D = require("../public/js/difficulty");
+  await app.handle(conn, { t: "login", name: "Veteran", pass: "secret123" });
+  const odd = await app.handle(conn, { t: "new", n: 1, level: "custom", mode: "g", w: 9999, h: "x", m: -4, theme: "dark" });
+  assert.deepEqual([odd.w, odd.h, odd.mines], [50, 16, 1]);
+  await app.handle(conn, { t: "new", n: 2, level: "custom", mode: "g", w: 12, h: 10, m: 24, theme: "dark" });
+  let r = await app.handle(conn, { t: "act", n: 2, a: "o", i: 0, at: 0, path: [[0, 1, 1, 0], [0, 1, 1, 1], [0, 1, 1, 0]] });
+  for (let i = 0; i < 120 && r.state === "playing"; i++) { if (conn.game.board.open[i] || conn.game.board.mine[i]) continue; pass(400); r = (await app.handle(conn, { t: "act", n: 2, a: "o", i, at: conn.game.last + 400 })) || r; }
+  const { id } = await conn.saving, want = D.earned(12, 10, 24, conn.game.bbbv());
+  for (let n = 3; n < 36; n++) await win(app, conn, pass, n);
+  const p = await app.handle(conn, { t: "profile", name: "Veteran" });
+  assert.equal(p.hardest.id, id); assert.equal(p.hardest.worth, want); assert.equal(p.hardest.w, 12);
+  assert.equal(p.stats.find((s) => s.level === "custom").won, 1);
+  assert.equal(await app.handle(conn, { t: "leaderboard", level: "custom", mode: "g" }), null);
+});
+test("difficulty: standard levels rank in order and a one-click trick board is worth little", () => {
+  const D = require("../public/js/difficulty"), s = Object.values(LEVELS).map(({ w, h, m }) => D.score(w, h, m));
+  assert.deepEqual(s.map(D.name), ["Easy", "Medium", "Hard"]);
+  assert.equal(D.name(D.earned(50, 40, 1000, 3)), "Easy"); assert.match(D.name(D.earned(50, 40, 620, 500)), /Skull/);
+});
